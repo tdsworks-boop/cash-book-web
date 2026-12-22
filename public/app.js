@@ -1,0 +1,1232 @@
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:2,maximumFractionDigits:2});
+const money=n=>inr.format(n||0);
+const num=n=>(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
+const pd=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const dayLbl=s=>pd(s).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+const shortDay=s=>pd(s).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+const monLbl=s=>pd(s+'-01').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+const t12=t=>{if(!t)return '';let [h,m]=t.split(':').map(Number);const ap=h<12?'am':'pm';h=h%12||12;return h+':'+pad(m)+' '+ap};
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const r2=n=>Math.round(n*100)/100;
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+const sameCi=(list,v)=>list.find(x=>x.toLowerCase()===String(v).toLowerCase());
+
+const DEF={cats:['Sales','Salary','Fees received','Profit share','Rent','Food','Travel','Fuel','Electricity','Phone and internet','Office','Materials','Shopping','Medical','Education','Household','Other'],modes:['Cash','Bank transfer','UPI','Card','Cheque'],parties:[]};
+const S={db:null,uid:null,mode:'wait',books:new Map(),entries:new Map(),ptg:new Map(),settings:JSON.parse(JSON.stringify(DEF)),setReady:false,got:{b:false,e:false},cur:null,
+  f:{q:'',dur:'all',type:'',cat:'',mode:'',party:'',from:'',to:''},tab:'entries',rep:'daily',sel:new Set(),selecting:false,limit:300,dl:null,assets:null,desktop:null,noSave:false,sTab:'cats'};
+try{const p=JSON.parse(localStorage.getItem('cb.prefs')||'{}');if(p.cur)S.cur=p.cur;if(p.rep)S.rep=p.rep;if(p.f)for(const k of ['dur','type','cat','mode','party','from','to'])if(typeof p.f[k]==='string')S.f[k]=p.f[k]}catch(e){}
+function savePrefs(){try{const {q,...f}=S.f;localStorage.setItem('cb.prefs',JSON.stringify({cur:S.cur,rep:S.rep,f}))}catch(e){}}
+
+/* ---------- toast ---------- */
+let tT=0;
+function toast(msg,undo){let t=$('.toast');if(!t){t=document.createElement('div');t.className='toast';t.setAttribute('role','status');document.body.appendChild(t)}
+  t.textContent=msg;if(undo){const b=document.createElement('button');b.textContent='Undo';b.onclick=()=>{t.remove();undo()};t.appendChild(b)}
+  clearTimeout(tT);tT=setTimeout(()=>t.remove(),undo?7000:3500)}
+
+/* ---------- storage ---------- */
+let LK='cb.local.v1';
+const pk=s=>String(s||'').trim().toLowerCase();
+function loadLocal(){S.lsCur='';try{const o=JSON.parse(localStorage.getItem(LK)||'null');if(o){S.books=new Map((o.books||[]).map(b=>[b.id,b]));S.entries=new Map((o.entries||[]).map(e=>[e.id,e]));S.ptg=new Map((o.ptg||[]).filter(p=>p&&p.book&&pk(p.party)).map(p=>[p.book+'|'+pk(p.party),p]));if(o.settings)S.settings=o.settings;S.lsCur=o.cur||''}}catch(e){}}
+function saveLocal(){if(S.noSave)return;try{localStorage.setItem(LK,JSON.stringify({books:[...S.books.values()],entries:[...S.entries.values()],ptg:[...S.ptg.values()],settings:S.settings,cur:SV.user?SV.cursor:''}))}catch(e){if(WEB&&SV.user){soon(50);if(!S.lsFull){S.lsFull=true;toast('This browser is out of space, so entries are kept on your server only.')}}else toast('Could not save on this device')}}
+const C={};
+function refs(){const base='data/users/'+S.uid;C.books=S.db.collection(base+'/lists/books');C.entries=S.db.collection(base+'/lists/entries');C.set=S.db.collection(base).doc('settings')}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function w(fn){for(let i=0;i<4;i++){try{return await fn()}catch(e){const c=e&&e.code;
+  if((c==='unavailable'||c==='resource_exhausted')&&i<3){await wait(700+Math.random()*900*(i+1));continue}
+  if(c==='quota_exceeded')toast('Storage is full. Delete old entries or books to add more.');else toast('Could not save. Check your connection and try again.');throw e}}}
+const store={
+  async putBook(b){S.books.set(b.id,b);render();if(S.mode==='cloud')await w(()=>C.books.doc(b.id).set(b));else{saveLocal();Q('b',b.id)}},
+  putPtg(p){const k=p.book+'|'+pk(p.party);S.ptg.set(k,p);render();saveLocal();Q('p',k)},
+  delPtg(k){const old=S.ptg.get(k);if(!old)return;S.ptg.delete(k);render();saveLocal();Q('p',k,old)},
+  async delBook(id){for(const k of [...S.ptg.keys()])if(k.startsWith(id+'|'))S.ptg.delete(k);const old=S.books.get(id);S.books.delete(id);render();if(S.mode==='cloud')await w(()=>C.books.doc(id).delete());else{saveLocal();Q('b',id,old)}},
+  async putEntry(e){if(!canWrite(e)){toast('This book is shared with you for viewing only.');throw new Error('view only')}S.entries.set(e.id,e);render();if(S.mode==='cloud')await w(()=>C.entries.doc(e.id).set(e));else{saveLocal();Q('e',e.id)}},
+  async delEntry(id){const old=S.entries.get(id);if(old&&!canWrite(old)){toast('This book is shared with you for viewing only.');throw new Error('view only')}S.entries.delete(id);render();if(S.mode==='cloud')await w(()=>C.entries.doc(id).delete());else{saveLocal();Q('e',id,old)}},
+  async putSettings(){render();if(S.mode==='cloud'){if(!S.setReady){toast('Settings are still loading. Try again in a moment.');return}await w(()=>C.set.set(S.settings))}else{saveLocal();Q('s','s')}}
+};
+async function batch(items,fn){
+  if(S.mode!=='cloud'){S.noSave=true;try{for(const x of items)await fn(x)}finally{S.noSave=false;saveLocal();if(SV.user){saveOut();soon()}}return}
+  let n=0;const big=items.length>20;for(const x of items){await fn(x);n++;if(big&&n%10===0)toast('Working… '+n+' of '+items.length)}}
+function subscribe(){
+  const note=$('#note');
+  const timer=setTimeout(()=>{if(!S.got.b||!S.got.e){note.textContent='Your books are taking a while to load. Check your internet connection; they will appear once it is back.';note.hidden=false}},10000);
+  const done=()=>{if(S.got.b&&S.got.e){clearTimeout(timer);note.hidden=true}};
+  const fail=()=>{clearTimeout(timer);note.textContent='Your saved books could not be reached right now. Reopen the app in a little while.';note.hidden=false};
+  C.books.onSnapshot(s=>{S.books=new Map(s.docs.map(d=>[d.id,d.data()]));if(!s.metadata.fromCache)S.got.b=true;done();render()},fail);
+  C.entries.onSnapshot(s=>{S.entries=new Map(s.docs.map(d=>[d.id,d.data()]));if(!s.metadata.fromCache)S.got.e=true;done();render()},fail);
+  C.set.onSnapshot(s=>{if(s.exists){const d=s.data();S.settings={cats:[...(d.cats||DEF.cats)],modes:[...(d.modes||DEF.modes)],parties:[...(d.parties||[])]}}if(!s.metadata.fromCache)S.setReady=true;render()},()=>{});
+}
+
+/* ---------- server sync (Supabase): sign-in, profiles and per-user data ---------- */
+window.CB_SERVER={url:'https://cprwkmafopijplolaenl.supabase.co',key:'sb_publishable_vB_rS2inzSBGvZ_eY_or1w_6tHd55rk'};
+const SV={sb:null,user:null,out:{},cursor:'',last:0,busy:false,again:false,timer:0,err:'',ready:false,manualOut:false};
+const DEVK='cb.local.v1';
+const BAKED=!!(window.CB_SERVER&&window.CB_SERVER.url&&window.CB_SERVER.key);
+function svCfg(){if(BAKED)return {url:window.CB_SERVER.url,key:window.CB_SERVER.key};try{const c=JSON.parse(localStorage.getItem('cb.server')||'null');if(c&&c.url&&c.key)return c}catch(e){}return null}
+function keyKind(k){k=String(k||'').trim();if(/^sb_secret_/i.test(k))return 'secret';if(/^sb_publishable_/i.test(k))return 'ok';
+  const p=k.split('.');if(p.length===3){try{const o=JSON.parse(atob(p[1].replace(/-/g,'+').replace(/_/g,'/')));if(o.role==='service_role')return 'secret';if(o.role==='anon')return 'ok'}catch(e){}}return 'bad'}
+function normUrl(u){u=String(u||'').trim().replace(/\/+$/,'').replace(/\/rest\/v1$/,'');if(/^[a-z0-9]{20}$/.test(u))u='https://'+u+'.supabase.co';return /^https:\/\/[^\s/]+$/.test(u)?u:''}
+const uk=p=>'cb.'+p+'.'+SV.user.id;
+function saveOut(){if(!SV.user)return;try{localStorage.setItem(uk('out'),JSON.stringify(SV.out));localStorage.setItem(uk('cur'),SV.cursor||'');localStorage.setItem(uk('last'),String(SV.last||0))}catch(e){}}
+let qn=0;
+function Q(k,id,row){if(!SV.user)return;const key=k+':'+id,prev=SV.out[key];SV.out[key]={k,id,v:Date.now()+'.'+(++qn),row:row||(prev&&prev.row)||null};if(!S.noSave){saveOut();soon()}}
+function soon(ms){clearTimeout(SV.timer);SV.timer=setTimeout(()=>sync(),ms||1500)}
+const pending=()=>Object.keys(SV.out).length;
+const myId=()=>SV.user&&SV.user.id;
+const ownerOf=b=>(b&&b.owner)||myId();
+const mine=b=>!b||!b.owner||b.owner===myId();
+const bRow=(b,del)=>{const r={user_id:myId(),id:String(b.id),name:String(b.name||'Book').slice(0,60),created:Math.round(+b.created)||null,deleted:!!del};if(!SV.noTargets&&SV.tgtTable!==true){r.recv_target=+b.tin>0?r2(+b.tin):null;r.exp_budget=+b.tout>0?r2(+b.tout):null}return r};
+const eRow=(e,del,owner)=>({...(SV.noKind?{}:{kind:e.type==='wd'||isLoan(e.type)?e.type:'',link:String(e.link||'')}),user_id:owner,id:String(e.id),book:String(e.book||''),type:isIn(e.type)?'in':'out',amt:Math.max(0,r2(+e.amt||0)),date:/^\d{4}-\d{2}-\d{2}$/.test(e.date)?e.date:ymd(new Date()),time:String(e.time||''),party:String(e.party||'').slice(0,80),note:String(e.note||'').slice(0,200),cat:String(e.cat||'').slice(0,80),mode:String(e.mode||'').slice(0,80),att:String(e.att||''),att_type:String(e.attType||''),created:Math.round(+e.created)||null,updated:Math.round(+e.updated)||null,deleted:!!del});
+const fromB=(r,prev)=>({id:r.id,name:r.name,created:+r.created||0,owner:r.user_id,tin:(r.recv_target!==undefined&&SV.tgtTable!==true)?(r.recv_target==null?null:+r.recv_target):(prev?prev.tin:null),tout:(r.exp_budget!==undefined&&SV.tgtTable!==true)?(r.exp_budget==null?null:+r.exp_budget):(prev?prev.tout:null)});
+const fromE=r=>({id:r.id,book:r.book,type:['wd','lg','rp'].includes(r.kind)&&r.type==='out'||['lr','rr'].includes(r.kind)&&r.type==='in'?r.kind:r.type,link:r.link||'',amt:+r.amt,date:r.date,time:r.time||'',party:r.party||'',note:r.note||'',cat:r.cat||'',mode:r.mode||'',att:r.att||'',attType:r.att_type||'',created:+r.created||0,updated:+r.updated||0,by:r.created_by||r.user_id||'',srv:{o:r.user_id,b:r.book,i:r.id}});
+function entryOwner(e){const b=S.books.get(e.book);if(b)return ownerOf(b);return (e.srv&&e.srv.i===e.id&&e.srv.o)||myId()}
+const cleanAdds=a=>(Array.isArray(a)?a:[]).filter(x=>x&&+x.amt>0).slice(0,300).map(x=>({id:String(x.id||newId()).slice(0,40),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:'',amt:r2(+x.amt),note:String(x.note||'').slice(0,120)}));
+async function push(){
+  const items=Object.entries(SV.out);if(!items.length)return;
+  const bs=[],es=[],done=[];let st=false;
+  const ps=[];
+  for(const [,o] of items){if(o.k==='s'){st=true;continue}
+    if(o.k==='p'){ps.push([o.id,S.ptg.get(o.id),o.row]);continue}
+    if(o.k==='b'){const cur=S.books.get(o.id),src=cur||o.row||{id:o.id};if(!mine(src))continue;bs.push(bRow(src,!cur));continue}
+    const cur=S.entries.get(o.id),src=cur||o.row||{id:o.id};
+    const ow=cur?entryOwner(cur):((src.srv&&src.srv.i===src.id&&src.srv.o)||entryOwner(src));
+    es.push(eRow(src,!cur,ow));
+    if(src.srv&&src.srv.i===src.id&&(src.srv.o!==ow)&&src.srv.o)es.push(eRow({...src,book:src.srv.b},true,src.srv.o));
+    if(cur)done.push([cur,ow])}
+  const up=async(t,rows)=>{for(let i=0;i<rows.length;i+=400){let part=rows.slice(i,i+400);let {error}=await SV.sb.from(t).upsert(part,{onConflict:'user_id,id'});
+    if(error&&t==='cb_entries'&&/kind|link/.test(error.message||'')&&!SV.noKind){SV.noKind=true;part=part.map(({kind,link,...x})=>x);({error}=await SV.sb.from(t).upsert(part,{onConflict:'user_id,id'}))}
+    if(error&&t==='cb_books'&&/recv_target|exp_budget/.test(error.message||'')){SV.noTargets=true;part=part.map(({recv_target,exp_budget,...x})=>x);({error}=await SV.sb.from(t).upsert(part,{onConflict:'user_id,id'}))}
+    if(error)throw error}};
+  await up('cb_books',bs);
+  if(SV.tgtTable===true){const tr=bs.filter(r=>!r.deleted).map(r=>{const b=S.books.get(r.id);return {user_id:myId(),book_id:r.id,recv_target:b&&+b.tin>0?r2(+b.tin):null,exp_budget:b&&+b.tout>0?r2(+b.tout):null}});
+    if(tr.length){const {error}=await SV.sb.from('cb_book_targets').upsert(tr,{onConflict:'user_id,book_id'});if(error)throw error}}
+  try{await up('cb_entries',es)}catch(err){
+    if(!/row-level security|42501/i.test((err.message||'')+(err.code||'')))throw err;
+    let skipped=0;for(const r of es){const {error}=await SV.sb.from('cb_entries').upsert([r],{onConflict:'user_id,id'});if(error){skipped++;delete SV.out['e:'+r.id]}}
+    if(skipped){toast(plural(skipped,'change')+' could not be saved because the book owner limits what you can change.');SV.cursor=''}}
+  if(ps.length&&SV.ptTable!==false){let pd=false;
+    for(const [key,cur,row] of ps){const src=cur||row;if(!src)continue;const b=S.books.get(src.book);if(b&&!mine(b))continue;
+      const T=SV.sb.from('cb_party_targets');let r;
+      if(cur)r=await T.upsert({user_id:myId(),book_id:src.book,party_key:pk(src.party),party:String(src.party).trim().slice(0,80),kind:src.kind==='get'?'get':'pay',total:+src.total>0?r2(+src.total):null,additions:cleanAdds(src.adds)},{onConflict:'user_id,book_id,party_key'});
+      else r=await T.delete().eq('user_id',myId()).eq('book_id',src.book).eq('party_key',pk(src.party));
+      if(r.error){if(/cb_party_targets|schema cache|does not exist|42P01|PGRST20/i.test((r.error.message||'')+(r.error.code||''))){SV.ptTable=false;break}throw r.error}
+      if(cur){cur.sv=true;pd=true}}
+    if(pd)saveLocal()}
+  if(st){const s=S.settings;const {error}=await SV.sb.from('cb_settings').upsert({user_id:myId(),cats:s.cats,modes:s.modes,parties:s.parties},{onConflict:'user_id'});if(error)throw error}
+  for(const [e,ow] of done){e.srv={o:ow,b:e.book,i:e.id};if(!e.by)e.by=myId()}
+  for(const [key,o] of items)if(SV.out[key]&&SV.out[key].v===o.v)delete SV.out[key];
+  if(done.length)saveLocal();
+  saveOut()}
+function applyRow(k,r){const map=k==='b'?S.books:S.entries,l=map.get(r.id);
+  if(SV.out[k+':'+r.id])return false;
+  const lo=l?(k==='b'?ownerOf(l):(l.srv&&l.srv.o)):null;
+  if(r.deleted){if(l&&(!lo||lo===r.user_id)){if(k==='b')dropBookLocal(r.id);else map.delete(r.id);return true}return false}
+  if(k==='e'&&l&&l.srv&&l.srv.o&&l.srv.o!==r.user_id&&S.books.has(l.book)&&ownerOf(S.books.get(l.book))===l.srv.o)return false;
+  map.set(r.id,k==='b'?fromB(r,l):fromE(r));return true}
+function dropBookLocal(id){S.books.delete(id);for(const [eid,e] of [...S.entries])if(e.book===id){S.entries.delete(eid);delete SV.out['e:'+eid]}delete SV.out['b:'+id];for(const k of [...S.ptg.keys()])if(k.startsWith(id+'|')){S.ptg.delete(k);delete SV.out['p:'+k]}}
+async function pullMembers(){
+  const {data,error}=await SV.sb.from('cb_book_members').select('*');
+  if(error){if(/cb_book_members|schema cache|does not exist|42P01|PGRST20/i.test((error.message||'')+(error.code||''))){SV.noShare=true;return null}throw error}
+  SV.noShare=false;S.members=data||[];try{localStorage.setItem(uk('mem'),JSON.stringify(S.members))}catch(e){}
+  return S.members}
+function people(){const m=new Map();for(const r of S.members||[]){m.set(r.member_id,r.member_name||r.member_email);m.set(r.book_owner,r.owner_name||r.owner_email)}if(SV.user)m.set(myId(),'You');return m}
+function myAccess(b){if(!b||mine(b)||!SV.user)return null;return (S.members||[]).find(m=>m.book_owner===b.owner&&m.book_id===b.id&&m.member_id===myId())||null}
+function partyOnly(b){const m=myAccess(b);return m&&m.scope==='party'?m:null}
+const samePartyName=(a,b)=>String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase();
+function canWrite(e){const b=S.books.get(e.book),m=partyOnly(b);return !m||(m.can_add&&samePartyName(e.party,m.party))}
+function bookMembers(b){const o=ownerOf(b);return (S.members||[]).filter(m=>m.book_owner===o&&m.book_id===b.id)}
+async function pull(){
+  let since=SV.cursor?new Date(Date.parse(SV.cursor)-5000).toISOString():'1970-01-01T00:00:00Z',max=SV.cursor,ch=false;
+  const later=(a,b)=>!b||Date.parse(a)>Date.parse(b);
+  const mem=await pullMembers();
+  for(const [t,k] of [['cb_books','b'],['cb_entries','e']]){
+    let from=since;
+    for(let guard=0;guard<500;guard++){
+      const {data,error}=await SV.sb.from(t).select('*').gte('updated_at',from).order('updated_at').order('id').limit(1000);
+      if(error)throw error;
+      for(const r of data){if(later(r.updated_at,max))max=r.updated_at;if(applyRow(k,r))ch=true}
+      if(data.length<1000)break;
+      const last=data[data.length-1].updated_at;if(last===from)break;from=last}
+  }
+  if(mem){
+    const me=myId(),keys=new Set(mem.filter(m=>m.member_id===me).map(m=>m.book_owner+'|'+m.book_id));
+    for(const key of keys){const [o,bid]=key.split('|');const l=S.books.get(bid);if(l&&ownerOf(l)===o)continue;
+      const {data:bk,error:e1}=await SV.sb.from('cb_books').select('*').eq('user_id',o).eq('id',bid).maybeSingle();if(e1)throw e1;
+      if(!bk||bk.deleted)continue;S.books.set(bid,fromB(bk,S.books.get(bid)));ch=true;
+      for(let i=0;;i+=1000){const {data,error}=await SV.sb.from('cb_entries').select('*').eq('user_id',o).eq('book',bid).order('id').range(i,i+999);if(error)throw error;
+        for(const r of data)applyRow('e',r);if(data.length<1000)break}}
+    for(const b of [...S.books.values()])if(!mine(b)&&!keys.has(b.owner+'|'+b.id)){dropBookLocal(b.id);ch=true}
+  }
+  {const {data,error}=await SV.sb.from('cb_book_targets').select('*');
+    if(error){if(/cb_book_targets|schema cache|does not exist|42P01|PGRST20/i.test((error.message||'')+(error.code||'')))SV.tgtTable=false;else throw error}
+    else{SV.tgtTable=true;const tm=new Map(data.map(t=>[t.user_id+'|'+t.book_id,t]));
+      for(const b of S.books.values()){if(SV.out['b:'+b.id])continue;const t=tm.get(ownerOf(b)+'|'+b.id);const ti=t&&t.recv_target!=null?+t.recv_target:null,to=t&&t.exp_budget!=null?+t.exp_budget:null;
+        if((b.tin||null)!==ti||(b.tout||null)!==to){b.tin=ti;b.tout=to;ch=true}}}}
+  {const {data,error}=await SV.sb.from('cb_party_targets').select('*');
+    if(error){if(/cb_party_targets|schema cache|does not exist|42P01|PGRST20/i.test((error.message||'')+(error.code||'')))SV.ptTable=false;else throw error}
+    else{SV.ptTable=true;const seen=new Set();
+      for(const r of data){const b=S.books.get(r.book_id);if(!b||ownerOf(b)!==r.user_id)continue;const k=r.book_id+'|'+pk(r.party);seen.add(k);if(SV.out['p:'+k])continue;
+        const l=S.ptg.get(k),t=r.total==null?null:+r.total,ad=cleanAdds(r.additions);
+        if(!l||!l.sv||l.party!==r.party||l.kind!==r.kind||(l.total==null?null:+l.total)!==t||JSON.stringify(cleanAdds(l.adds))!==JSON.stringify(ad)){S.ptg.set(k,{book:r.book_id,party:r.party,kind:r.kind,total:t,adds:ad,sv:true});ch=true}}
+      for(const [k,p] of [...S.ptg]){if(seen.has(k)||SV.out['p:'+k])continue;const b=S.books.get(p.book);
+        if(b&&mine(b)&&!p.sv){Q('p',k);continue}
+        if(!b&&!p.sv)continue;
+        S.ptg.delete(k);ch=true}}}
+  if(!SV.out['s:s']){const {data,error}=await SV.sb.from('cb_settings').select('cats,modes,parties').eq('user_id',myId()).maybeSingle();if(error)throw error;
+    if(data){const a=(v,d)=>Array.isArray(v)?v.filter(x=>typeof x==='string'):d;S.settings={cats:a(data.cats,[...DEF.cats]),modes:a(data.modes,[...DEF.modes]),parties:a(data.parties,[])};ch=true}}
+  if(max)SV.cursor=max;
+  if(ch){saveLocal();render()}else render();
+  saveOut()}
+function live(){try{if(SV.ch)SV.sb.removeChannel(SV.ch);SV.ch=null;if(!SV.user||!SV.sb.channel)return;
+  const kick=()=>soon(700);
+  SV.ch=SV.sb.channel('cb-live-'+myId()).on('postgres_changes',{event:'*',schema:'public',table:'cb_entries'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_books'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_book_members'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_party_targets'},kick).subscribe()}catch(e){}}
+/* ---------- sharing a book ---------- */
+function openShare(bid){S.shareBook=bid;S.shareAcc='all';for(const x of $('#shAcc').querySelectorAll('button'))x.className=x.dataset.acc==='all'?'on in':'';$('#shPty').hidden=true;$('#shP').value='';$('#shAdd').checked=false;$('#shM').textContent='';$('#shM').className='err';drawShare();if(!$('#shd').open)$('#shd').showModal();if(SV.user&&!SV.busy)sync()}
+function drawShare(){
+  const b=S.books.get(S.shareBook),el=$('#shBody');if(!b){$('#shd').close();return}
+  $('#shT').textContent=(mine(b)?'Share ':'')+b.name;
+  if(!SV.user){el.innerHTML='<div class="sec"><p>Sign in first. Shared books need everyone to have a Cash Book account.</p><button type="button" class="btn pri" data-goacct>Sign in</button></div>';$('#shF').hidden=true;return}
+  if(SV.noShare){el.innerHTML='<div class="sec"><h3>One more server step</h3><p>Your server needs the shared books update before books can be shared. Run it once in your Supabase SQL Editor.</p></div>';$('#shF').hidden=true;return}
+  const P=people(),o=ownerOf(b),ms=bookMembers(b),own=mine(b);
+  const row=(name,sub,btn)=>'<div class="li"><span class="nm">'+esc(name)+'<small>'+esc(sub)+'</small></span>'+(btn||'')+'</div>';
+  const po=partyOnly(b);let h='<div class="sec"><p>'+(own?'Add people by the email of their Cash Book account. Choose whether they see the whole book or only one party’s entries.':po?'You can see only the entries for '+po.party+(po.can_add?', and add new ones for them.':'.'):'This book is shared with you. Everyone here sees the same entries.')+'</p><div class="list">';
+  h+=row(own?'You':(P.get(o)||'Owner'),'Owner');
+  for(const m of ms){const me=m.member_id===myId();const acc=m.scope==='party'?'Only entries for '+m.party+(m.can_add?' · can add':' · view only'):'Whole book · can add and edit';h+=row(me?'You':(m.member_name||m.member_email),(m.member_name?m.member_email+' · ':'')+acc,own?'<button type="button" class="btn sm dan" data-unshare="'+esc(m.member_id)+'">Remove</button>':me?'<button type="button" class="btn sm dan" data-leave="'+esc(b.id)+'">Leave</button>':'')}
+  if(!ms.length)h+='<p style="margin:6px 2px 0">Not shared with anyone yet.</p>';
+  el.innerHTML=h+'</div></div>';$('#shF').hidden=!own}
+async function shareAdd(email){
+  const m=$('#shM'),go=$('#shGo');m.className='err';m.textContent='';
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){m.textContent='Type the email address that person signed up with.';return}
+  go.disabled=true;
+  try{await sync();if(pending()&&SV.out['b:'+S.shareBook])throw new Error('This book has not reached the server yet. Check your connection and try again.');
+    const acc=S.shareAcc||'all',pty=$('#shP').value.trim();
+    if(acc==='party'&&!pty){m.textContent='Choose the party this person can see.';return}
+    let {data,error}=await SV.sb.rpc('cb_share_book',{p_book:S.shareBook,p_email:email,p_scope:acc,p_party:acc==='party'?pty:'',p_can_add:acc==='party'?$('#shAdd').checked:false});
+    if(error&&/function|schema cache|PGRST202/i.test((error.message||'')+(error.code||''))){if(acc==='party')throw new Error('Your server needs the party sharing update before you can share one party only.');({data,error}=await SV.sb.rpc('cb_share_book',{p_book:S.shareBook,p_email:email}))}
+    if(error)throw error;
+    $('#shE').value='';m.className='ok';m.textContent='Added '+((data&&(data.name||data.email))||email)+'. The book shows up on their phone within a minute.';
+    await pullMembers();drawShare();render()}
+  catch(e){const s=String(e&&e.message||e);m.className='err';m.textContent=/fetch|network/i.test(s)?'Could not reach the server. Check your connection.':s}
+  finally{go.disabled=false}}
+async function shareRemove(mid,leave){
+  const b=S.books.get(S.shareBook);if(!b)return;
+  const r=await ask(leave?{title:'Leave '+b.name+'?',text:'The book and its entries leave this '+DEV+'. The owner and others keep them. You can be added again later.',ok:'Leave book',danger:true}:{title:'Remove this person?',text:'They can no longer see or change '+b.name+'.',ok:'Remove',danger:true});
+  if(!$('#shd').open)$('#shd').showModal();if(!r)return;
+  try{const {error}=await SV.sb.from('cb_book_members').delete().eq('book_owner',ownerOf(b)).eq('book_id',b.id).eq('member_id',mid);if(error)throw error;
+    if(leave){dropBookLocal(b.id);saveLocal();saveOut();$('#shd').close();toast('You left '+b.name)}else toast('Removed');
+    await pullMembers();if($('#shd').open)drawShare();render()}
+  catch(e){toast('Could not change sharing. Check your connection.')}}
+async function sync(manual){
+  if(!SV.user||!SV.sb)return;
+  if(SV.busy){SV.again=true;return}
+  if(!navigator.onLine){SV.err='offline';drawSync();if(manual)toast('You are offline. Changes will upload when you are back online.');return}
+  SV.busy=true;drawSync();
+  try{await push();await pull();SV.last=Date.now();SV.err='';saveOut();if(manual)toast('Everything is synced')}
+  catch(e){const m=String(e&&(e.message||e.msg)||e||'');SV.err=/fetch|network|Failed/i.test(m)?'offline':m||'error';
+    if(/JWT|token|auth/i.test(m)){try{await SV.sb.auth.refreshSession()}catch(x){}}
+    if(manual)toast(SV.err==='offline'?'Could not reach the server. Changes stay on this '+DEV+' for now.':'Sync stopped: '+m.slice(0,120))}
+  finally{SV.busy=false;drawSync();if(SV.again){SV.again=false;soon(800)}}}
+function drawSync(){
+  const dot=$('#syncDot'),lbl=$('#acctLbl'),btn=$('#acctBtn');if(!btn)return;
+  btn.hidden=!APP;
+  const n=pending();
+  if(dot)dot.className='sync '+(!SV.user?'':SV.busy?'wait':SV.err?(SV.err==='offline'?'wait':'bad'):n?'wait':'ok');
+  if(lbl)lbl.textContent=SV.user?(SV.user.name||SV.user.email||'Account').split(' ')[0]:'Sign in';
+  if(btn)btn.setAttribute('aria-label',SV.user?'Account, '+(SV.busy?'syncing':SV.err?'not synced':n?n+' changes waiting':'synced'):'Account, signed out');
+  if(APP)setNote();
+  if($('#sd').open&&S.sTab==='acct')drawSettings()}
+function setNote(){const n=$('#note');
+  if(!SV.user&&WEB){n.innerHTML='<span>You are not signed in. Entries stay in this browser only, and the '+DEV+' can clear them.</span><button class="btn sm pri" data-goacct>Sign in</button>';n.hidden=false;return}
+  if(!SV.user){n.innerHTML='Your entries are saved on this '+DEV+' only. <button class="btn sm pri" data-goacct>Sign in</button>';n.hidden=false;return}
+  const c=pending();
+  if(SV.err&&SV.err!=='offline'){n.textContent='Sync has a problem: '+SV.err.slice(0,140);n.hidden=false;return}
+  if(SV.err==='offline'&&c){n.textContent='You are offline. '+plural(c,'change')+' will upload when you are back online.';n.hidden=false;return}
+  let tip=WEB&&IOS&&!HOME;try{if(localStorage.getItem('cb.homeTip'))tip=false}catch(e){}
+  if(tip){n.innerHTML='<span>Open Cash Book from its own icon, like an app.</span><button class="btn sm" data-hometip="how">Show me how</button><button class="x" data-hometip="no" aria-label="Hide this">✕</button>';n.hidden=false;return}
+  n.hidden=true}
+function resetData(){S.books=new Map();S.entries=new Map();S.ptg=new Map();S.settings=JSON.parse(JSON.stringify(DEF))}
+async function useUser(u){
+  SV.user={id:u.id,email:u.email||'',name:(u.user_metadata&&u.user_metadata.full_name)||u.name||''};
+  try{localStorage.setItem('cb.lastUser',JSON.stringify(SV.user))}catch(e){}
+  LK='cb.u.'+SV.user.id;resetData();loadLocal();
+  try{SV.out=JSON.parse(localStorage.getItem(uk('out'))||'{}')||{}}catch(e){SV.out={}}
+  SV.cursor=WEB?S.lsCur:localStorage.getItem(uk('cur'))||'';SV.last=+localStorage.getItem(uk('last'))||0;
+  try{S.members=JSON.parse(localStorage.getItem(uk('mem'))||'[]')||[]}catch(e){S.members=[]}
+  if(WEB)try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
+  live();
+  render();drawSync();
+  await offerMove();
+  sync()}
+async function offerMove(){
+  let dev=null;try{dev=JSON.parse(localStorage.getItem(DEVK)||'null')}catch(e){}
+  const nb=dev&&Array.isArray(dev.books)?dev.books.length:0,ne=dev&&Array.isArray(dev.entries)?dev.entries.length:0;if(!nb&&!ne)return;
+  const r=await ask({title:'Add this '+DEV+'’s entries to your account?',text:'This '+DEV+' has '+plural(nb,'book')+' and '+plural(ne,'entry').replace('entrys','entries')+' saved without an account. Add them to '+(SV.user.email||'your account')+' so they are kept on the server too?',ok:'Add to my account',alt:'Not now'});
+  if(!r||r.b!=='ok')return;
+  S.noSave=true;
+  try{for(const b of dev.books||[])if(b&&b.id&&!S.books.has(b.id)){S.books.set(b.id,b);Q('b',b.id)}
+    for(const e of dev.entries||[])if(e&&e.id&&!S.entries.has(e.id)){S.entries.set(e.id,e);Q('e',e.id)}
+    for(const p of dev.ptg||[])if(p&&p.book&&pk(p.party)){const k=p.book+'|'+pk(p.party);if(!S.ptg.has(k)){S.ptg.set(k,{...p,sv:false});Q('p',k)}}
+    const st=dev.settings||{};for(const k of ['cats','modes','parties'])if(Array.isArray(st[k]))for(const v of st[k])if(typeof v==='string'&&v&&!sameCi(S.settings[k],v))S.settings[k].push(v);
+    Q('s','s')}
+  finally{S.noSave=false}
+  saveLocal();saveOut();
+  try{localStorage.setItem(DEVK+'.moved',JSON.stringify(dev));localStorage.removeItem(DEVK)}catch(e){}
+  render();toast('Added to your account. Uploading now…');soon(300)}
+function deviceMode(){SV.user=null;SV.out={};SV.cursor='';LK=DEVK;resetData();loadLocal();render();drawSync()}
+async function svStart(){
+  const c=svCfg();if(!c)return false;
+  try{await lib('lib/supabase.js')}catch(e){return false}
+  if(!window.supabase||!window.supabase.createClient)return false;
+  SV.sb=window.supabase.createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'implicit',storageKey:'cb.auth'}});
+  SV.sb.auth.onAuthStateChange((ev,ses)=>{
+    if(ev==='SIGNED_OUT'&&SV.user&&!SV.manualOut){SV.err='You were signed out. Sign in again to keep syncing.';drawSync()}
+    if(ev==='USER_UPDATED'&&ses&&SV.user){SV.user.name=(ses.user.user_metadata&&ses.user.user_metadata.full_name)||SV.user.name;drawSync()}});
+  let last=null;try{last=JSON.parse(localStorage.getItem('cb.lastUser')||'null')}catch(e){}
+  let ses=null,err=null;try{const r=await SV.sb.auth.getSession();ses=r.data&&r.data.session;err=r.error}catch(e){err=e}
+  if(ses&&ses.user){await useUser(ses.user)}
+  else if(last&&last.id&&(err||!navigator.onLine)){await useUser(last);SV.err='offline';drawSync()}
+  else if(last&&last.id){try{localStorage.removeItem('cb.lastUser')}catch(e){}}
+  SV.ready=true;drawSync();
+  window.cbDeepLink=()=>{const l=AND&&AND.takeLink?AND.takeLink():'';if(l)handleLink(l)};
+  if(AND&&AND.takeLink)window.cbDeepLink();
+  if(DESK&&/^#link=/.test(location.hash)){const l=decodeURIComponent(location.hash.slice(6).replace(/\+/g,'%20'));try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}handleLink(l)}
+  if(WEB){const u=location.href;if(/[#&?](access_token|error_description|code)=/.test(u)){try{history.replaceState(null,'',location.pathname)}catch(e){}await handleLink(u)}
+    if(!SV.user){S.acctMode='in';S.sTab='acct';drawSettings();if(!$('#sd').open)$('#sd').showModal()}}
+  else if(!SV.user){let asked=null;try{asked=localStorage.getItem('cb.askedSignIn')}catch(e){}if(!asked){try{localStorage.setItem('cb.askedSignIn','1')}catch(e){}S.acctMode='up';S.sTab='acct';drawSettings();if(!$('#sd').open)$('#sd').showModal()}}
+  addEventListener('online',()=>soon(300));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)soon(300)});
+  setInterval(()=>{if(!document.hidden&&SV.user)sync()},20000);
+  return true}
+async function signIn(email,pw){
+  const {data,error}=await SV.sb.auth.signInWithPassword({email,password:pw});
+  if(error)throw error;SV.manualOut=false;SV.err='';await useUser(data.user)}
+async function signUp(name,email,pw){
+  const {data,error}=await SV.sb.auth.signUp({email,password:pw,options:{data:{full_name:name}}});
+  if(error)throw error;
+  if(data.session){SV.manualOut=false;await useUser(data.user);return 'in'}
+  const t=await SV.sb.auth.signInWithPassword({email,password:pw});
+  if(!t.error&&t.data&&t.data.user){SV.manualOut=false;SV.err='';await useUser(t.data.user);return 'in'}
+  const m=String(t.error&&t.error.message||'');
+  if(/invalid login/i.test(m))return 'exists';
+  return 'confirm'}
+async function signOut(){
+  if(pending())await sync();
+  const n=pending();
+  if(n){const r=await ask({title:'Some changes are not on the server yet',text:plural(n,'change')+' on this '+DEV+' have not reached the server. If you sign out now they will be lost from this '+DEV+'. Download a backup first, or sign out anyway?',ok:'Sign out anyway',danger:true});if(!r)return false}
+  SV.manualOut=true;
+  try{if(SV.ch)SV.sb.removeChannel(SV.ch);SV.ch=null}catch(e){}
+  try{localStorage.removeItem(uk('mem'))}catch(e){}S.members=[];
+  try{await SV.sb.auth.signOut({scope:'local'})}catch(e){}
+  try{for(const p of ['out','cur','last'])localStorage.removeItem(uk(p));localStorage.removeItem(LK);localStorage.removeItem('cb.lastUser')}catch(e){}
+  S.cur=null;savePrefs();deviceMode();toast('Signed out');return true}
+function drawAcct(el){
+  const c=svCfg();
+  if(!c||(S.editSrv&&!BAKED)){
+    el.innerHTML='<div class="sec"><h3>Connect your server</h3><p>Paste the Project URL and the publishable key (also called the anon key) from your Supabase project, under Project Settings, then API. Never paste the secret or service role key here.</p>'+
+      '<form id="srvF" class="dbody" style="padding:0"><label class="fl">Project URL<input id="srvU" class="inp" inputmode="url" autocomplete="off" placeholder="https://yourproject.supabase.co" value="'+esc(c?c.url:'')+'"></label>'+
+      '<label class="fl">Publishable key<input id="srvK" class="inp" autocomplete="off" placeholder="sb_publishable_… or eyJ…" value="'+esc(c?c.key:'')+'"></label><div id="srvE" class="err" role="alert"></div>'+
+      '<div class="btns"><button class="btn pri">Save and continue</button>'+(c?'<button type="button" class="btn" id="srvX">Cancel</button>':'')+'</div></form></div>';return}
+  if(!SV.ready){el.innerHTML='<div class="sec"><p>Connecting to your server…</p></div>';return}
+  if(!SV.user){const up=S.acctMode==='up';
+    el.innerHTML='<div class="sec"><h3>'+(up?'Create your account':'Sign in')+'</h3><p>'+(up?'Each person gets their own private books. Nobody else can see your entries.':'Sign in to keep your books on your server and use them on more than one phone.')+'</p>'+
+      '<div class="seg" style="margin-bottom:12px"><button type="button" data-am="in" class="'+(up?'':'on in')+'">Sign in</button><button type="button" data-am="up" class="'+(up?'on in':'')+'">Create account</button></div>'+
+      '<form id="authF" class="dbody" style="padding:0">'+(up?'<label class="fl">Your name<input id="auN" class="inp" autocomplete="name" maxlength="60" required></label>':'')+
+      '<label class="fl">Email<input id="auE" class="inp" type="email" autocomplete="email" required></label>'+
+      '<label class="fl">Password'+(up?' (at least 6 characters)':'')+'<input id="auP" class="inp" type="password" autocomplete="'+(up?'new-password':'current-password')+'" minlength="6" required></label>'+
+      '<div id="auM" class="err" role="alert"></div><div class="btns"><button class="btn pri" id="auGo">'+(up?'Create account':'Sign in')+'</button>'+(up?'':'<button type="button" class="tglink" id="auForgot" style="margin:0">Forgot password?</button>')+'</div></form>'+
+      (BAKED?'':'<p style="margin-top:16px">Server: '+esc(c.url.replace(/^https:\/\//,''))+' · <button type="button" class="btn sm" id="srvEdit">Change server</button></p>')+'</div>';return}
+  const u=SV.user,n=pending(),ini=(u.name||u.email||'?').trim().charAt(0).toUpperCase();
+  const st=SV.busy?'Syncing now…':SV.err?(SV.err==='offline'?'Offline, will retry':'Problem: '+SV.err.slice(0,80)):n?plural(n,'change')+' waiting':'All synced';
+  el.innerHTML='<div class="sec"><div class="acard"><span class="av">'+esc(ini)+'</span><span><b>'+esc(u.name||'Your account')+'</b><small>'+esc(u.email)+'</small></span></div>'+
+    '<div class="stat"><div>Status<b>'+esc(st)+'</b></div><div>Last synced<b>'+(SV.last?esc(new Date(SV.last).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})):'Not yet')+'</b></div><div>On this '+DEV+'<b>'+esc(plural(S.books.size,'book'))+', '+esc(plural(S.entries.size,'entry').replace('entrys','entries'))+'</b></div></div>'+
+    '<div class="btns"><button class="btn pri" id="syNow">Sync now</button><button class="btn" id="acName">Change name</button><button class="btn" id="syAll">Download everything again</button><button class="btn dan" id="acOut">Sign out</button></div>'+
+    '<p style="margin-top:14px">Your books, entries and lists are saved on your server and on this '+DEV+', so the app still works offline. '+(WEB?'Bill photos stay in this browser only, so keep the originals.':'Bill photos stay on the phone where you took them.')+'</p></div>'}
+function authMsg(e){const m=String(e&&e.message||e||'');
+  if(/invalid login/i.test(m))return 'That email and password do not match. Check them and try again.';
+  if(/not confirmed/i.test(m))return 'This email is not confirmed yet on your server. Open the confirmation email, or ask the server owner to confirm it, then sign in again.';
+  if(/already registered|already been registered/i.test(m))return 'That email already has an account. Use Sign in instead.';
+  if(/fetch|network/i.test(m))return 'Could not reach the server. Check your internet connection.';
+  if(/Invalid API key|apikey/i.test(m))return 'The server key looks wrong. Use Change server to fix it.';
+  return m||'Something went wrong. Try again.'}
+async function forgotPw(email){
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return 'Type your account email above, then tap Forgot password.';
+  if(!navigator.onLine)return 'You are offline. Connect to the internet and try again.';
+  try{const {error}=await SV.sb.auth.resetPasswordForEmail(email,{redirectTo:WEB?location.origin+'/?reset=1':'cashbook://reset'});
+    if(error){const m=String(error.message||'');if(/rate|limit|seconds|429/i.test(m+(error.status||'')))return 'Too many emails were sent recently. Wait a few minutes and try again.';return m||'Could not send the reset email.'}
+    return null}catch(e){return 'Could not reach the server. Check your connection.'}}
+function parseLink(u){const s=String(u||''),h=s.indexOf('#'),q=s.indexOf('?');
+  const hp=new URLSearchParams(h>=0?s.slice(h+1):''),qp=new URLSearchParams(q>=0?s.slice(q+1,h>q?h:undefined):'');
+  const g=k=>hp.get(k)||qp.get(k)||'';return {at:g('access_token'),rt:g('refresh_token'),type:g('type'),code:g('code'),err:g('error_description')}}
+async function handleLink(u){
+  if(!SV.sb)return;const L=parseLink(u);
+  if(L.err){toast('The reset link did not work: '+L.err.slice(0,120)+'. Ask for a new one from Sign in.');return}
+  try{let user=null;
+    if(L.at&&L.rt){const {data,error}=await SV.sb.auth.setSession({access_token:L.at,refresh_token:L.rt});if(error)throw error;user=data.user}
+    else if(L.code){const {data,error}=await SV.sb.auth.exchangeCodeForSession(L.code);if(error)throw error;user=data.user}
+    else return;
+    if(!user)throw new Error('no user');
+    if(!SV.user||SV.user.id!==user.id){SV.manualOut=false;SV.err='';await useUser(user)}
+    if(L.type==='recovery'||L.code)openNewPw()}
+  catch(e){toast('That reset link has expired or was already used. Ask for a new one from Sign in.')}}
+function openNewPw(){$('#npA').value='';$('#npB').value='';$('#npErr').textContent='';$('#npWho').textContent=SV.user?SV.user.email:'';$('#npd').showModal();$('#npA').focus()}
+function wireAcct(){
+  $('#npf').onsubmit=async ev=>{ev.preventDefault();const a=$('#npA').value,b=$('#npB').value,er=$('#npErr');
+    if(a.length<6){er.textContent='Use at least 6 characters.';return}
+    if(a!==b){er.textContent='The two passwords are different. Type the same one twice.';return}
+    $('#npGo').disabled=true;
+    try{const {error}=await SV.sb.auth.updateUser({password:a});if(error)throw error;$('#npd').close();toast('Password changed. Your books and entries are unchanged.')}
+    catch(e){er.textContent=/fetch|network/i.test(String(e&&e.message))?'Could not reach the server. Check your connection.':String(e&&e.message||'Could not change the password.')}
+    finally{$('#npGo').disabled=false}};
+  const body=$('#sBody');
+  body.addEventListener('submit',async ev=>{const f=ev.target;
+    if(f.id==='srvF'){ev.preventDefault();const u=normUrl($('#srvU').value),k=$('#srvK').value.trim(),kind=keyKind(k);
+      if(!u){$('#srvE').textContent='Enter the Project URL, like https://yourproject.supabase.co';return}
+      if(kind==='secret'){$('#srvE').textContent='That is a secret key. It gives full access to every account, so it must never go in an app. Paste the publishable or anon key instead.';$('#srvK').value='';return}
+      if(kind==='bad'){$('#srvE').textContent='That does not look like a publishable or anon key.';return}
+      try{localStorage.setItem('cb.server',JSON.stringify({url:u,key:k}))}catch(e){}
+      S.editSrv=false;SV.ready=false;drawSettings();
+      if(SV.sb&&SV.user){await signOut()}
+      SV.sb=null;const ok=await svStart();if(!ok){SV.ready=true;toast('Could not load the sign-in module')}drawSettings();return}
+    if(f.id==='authF'){ev.preventDefault();const up=S.acctMode==='up',m=$('#auM'),go=$('#auGo');m.className='err';m.textContent='';go.disabled=true;
+      const em=$('#auE').value.trim(),pw=$('#auP').value;
+      try{if(up){const r=await signUp($('#auN').value.trim(),em,pw);if(r==='exists'){S.acctMode='in';drawSettings();const m3=$('#auM');m3.className='err';m3.textContent='This email already has an account. Type its password and tap Sign in.';$('#auE').value=em;return}
+        if(r==='confirm'){S.acctMode='in';drawSettings();const m2=$('#auM');m2.className='ok';m2.textContent='Your account is made, but your server wants the email confirmed first. Open the email sent to '+em+', then sign in here.';$('#auE').value=em;return}}
+        else await signIn(em,pw);
+        toast('Signed in as '+(SV.user&&(SV.user.name||SV.user.email)));drawSettings()}
+      catch(e){m.textContent=authMsg(e)}finally{const g=$('#auGo');if(g)g.disabled=false}}});
+  body.addEventListener('input',ev=>{if(ev.target.closest('#authF')){const m=$('#auM');if(m&&m.textContent){m.textContent='';m.className='err'}}});
+  body.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;const sd=$('#sd');
+    if(b.dataset.am){S.acctMode=b.dataset.am;drawSettings();return}
+    if(b.id==='auForgot'){const m=$('#auM'),em=$('#auE').value.trim();b.disabled=true;const r=await forgotPw(em);b.disabled=false;
+      if(r){m.className='err';m.textContent=r}else{m.className='ok';m.textContent='A reset link is on its way to '+em+'. Open the email on this '+DEV+' and tap the link. Cash Book opens so you can choose a new password. Your books and entries stay as they are.'}return}
+    if(b.id==='srvEdit'){S.editSrv=true;drawSettings();return}
+    if(b.id==='srvX'){S.editSrv=false;drawSettings();return}
+    if(b.id==='syNow'){sync(true);return}
+    if(b.id==='syAll'){SV.cursor='';saveOut();sync(true);return}
+    if(b.id==='acOut'){await signOut();if(!sd.open)sd.showModal();drawSettings();return}
+    if(b.id==='acName'){const r=await ask({title:'Your name',input:SV.user.name||'',ok:'Save'});if(!sd.open)sd.showModal();
+      if(r&&r.v){try{const {error}=await SV.sb.auth.updateUser({data:{full_name:r.v.slice(0,60)}});if(error)throw error;
+        await SV.sb.from('cb_profiles').upsert({id:SV.user.id,full_name:r.v.slice(0,60),email:SV.user.email},{onConflict:'id'});
+        SV.user.name=r.v.slice(0,60);localStorage.setItem('cb.lastUser',JSON.stringify(SV.user));toast('Name saved')}catch(e){toast('Could not save the name. Check your connection.')}}
+      drawSettings();drawSync();return}});
+  document.addEventListener('click',ev=>{if(ev.target.closest('[data-goacct]')||ev.target.closest('#acctBtn')){S.sTab='acct';drawSettings();$('#sd').showModal()}})}
+
+/* ---------- maths ---------- */
+function calc(s){s=String(s).replace(/,/g,'').replace(/[×x]/gi,'*').replace(/÷/g,'/').replace(/₹/g,'').trim();if(!s)return NaN;let i=0;
+  const ws=()=>{while(s[i]===' ')i++};
+  function atom(){ws();if(s[i]==='('){i++;const v=expr();ws();if(s[i]!==')')throw 0;i++;return v}if(s[i]==='-'){i++;return -atom()}const m=/^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));if(!m)throw 0;i+=m[0].length;return parseFloat(m[0])}
+  function term(){let v=atom();for(;;){ws();const c=s[i];if(c==='*'||c==='/'){i++;const r=atom();v=c==='*'?v*r:v/r}else return v}}
+  function expr(){let v=term();for(;;){ws();const c=s[i];if(c==='+'||c==='-'){i++;const r=term();v=c==='+'?v+r:v-r}else return v}}
+  try{const v=expr();ws();return i<s.length||!isFinite(v)?NaN:v}catch(e){return NaN}}
+function bookList(){return [...S.books.values()].sort((a,b)=>(a.created||0)-(b.created||0))}
+const isIn=t=>t==='in'||t==='lr'||t==='rr',isLoan=t=>t==='lg'||t==='lr'||t==='rp'||t==='rr',isLoanOut=t=>t==='lg'||t==='rp';
+function ledger(bookId){
+  const arr=[...S.entries.values()].filter(e=>e.book===bookId).sort((a,b)=>((a.date||'')+(a.time||'')).localeCompare((b.date||'')+(b.time||''))||(a.created||0)-(b.created||0));
+  const bal=new Map();let b=0;for(const e of arr){b=r2(b+(isIn(e.type)?+e.amt:-e.amt));bal.set(e.id,b)}return {arr,bal,end:b}}
+function range(){const t=new Date(),f=S.f,T=ymd(t);let a='',b='';
+  switch(f.dur){
+    case 'today':a=b=T;break;
+    case 'yest':{const y=new Date(t);y.setDate(y.getDate()-1);a=b=ymd(y);break}
+    case 'week':{const y=new Date(t);y.setDate(y.getDate()-6);a=ymd(y);b=T;break}
+    case 'month':a=ymd(new Date(t.getFullYear(),t.getMonth(),1));b=T;break;
+    case 'lmonth':a=ymd(new Date(t.getFullYear(),t.getMonth()-1,1));b=ymd(new Date(t.getFullYear(),t.getMonth(),0));break;
+    case 'fy':{const y=t.getMonth()>=3?t.getFullYear():t.getFullYear()-1;a=y+'-04-01';b=(y+1)+'-03-31';break}
+    case 'custom':a=f.from||'';b=f.to||'';break}
+  return [a,b]}
+function rangeText(){const [a,b]=range();const L={all:'All entries',today:'Today',yest:'Yesterday',week:'Last 7 days',month:'This month',lmonth:'Last month',fy:'This financial year'};
+  if(S.f.dur==='custom'){if(a&&b)return shortDay(a)+' to '+shortDay(b);if(a)return 'From '+shortDay(a);if(b)return 'Up to '+shortDay(b);return 'All entries'}
+  return L[S.f.dur]||'All entries'}
+function filtersOn(){const f=S.f;return f.dur!=='all'||f.type||f.cat||f.mode||f.party||f.q.trim()}
+function applyFilters(arr,withBook){const [a,b]=range(),f=S.f,ws=f.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return arr.filter(e=>(!a||e.date>=a)&&(!b||e.date<=b)&&(!f.type||e.type===f.type||(f.type==='loan'&&isLoan(e.type)))&&(!f.cat||e.cat===f.cat)&&(!f.mode||e.mode===f.mode)&&(!f.party||e.party===f.party)&&
+    (!ws.length||(h=>ws.every(w=>h.includes(w)))([e.party,e.cat,e.mode,e.note,String(e.amt),num(e.amt),e.date,shortDay(e.date),e.type==='wd'?'profit share withdrawal':isLoan(e.type)?tyName(e.type).toLowerCase()+' loan':'',withBook?(S.books.get(e.book)||{}).name:''].join(' ').toLowerCase())))}
+const sumIOW=arr=>{let i=0,o=0,w=0,lg=0,lr=0;for(const e of arr){const a=+e.amt;e.type==='in'?i+=a:e.type==='wd'?w+=a:isLoanOut(e.type)?lg+=a:isLoan(e.type)?lr+=a:o+=a}return {i:r2(i),o:r2(o),w:r2(w),lg:r2(lg),lr:r2(lr)}};
+const tyName=t=>t==='in'?'Cash in':t==='wd'?'Profit share':t==='lg'?'Loan given':t==='lr'?'Loan received':t==='rp'?'Loan repaid':t==='rr'?'Repayment received':t==='loan'?'Loans':'Cash out',tyCls=t=>t==='in'?'in':t==='wd'?'wd':isLoan(t)?'ln':'out',tySign=t=>isIn(t)?'+':'−';
+function view(){const L=ledger(S.cur);const F=applyFilters(L.arr);const t=sumIOW(F);return {L,F,tin:t.i,tout:t.o,twd:t.w,tlg:t.lg,tlr:t.lr}}
+function usedVals(k){const s=new Set();for(const e of S.entries.values())if(e[k])s.add(e[k]);return s}
+function allCats(){const s=[...S.settings.cats];for(const v of usedVals('cat'))if(!sameCi(s,v))s.push(v);return s}
+function allModes(){const s=[...S.settings.modes];for(const v of usedVals('mode'))if(!sameCi(s,v))s.push(v);return s}
+function allParties(){const s=[...S.settings.parties];for(const v of usedVals('party'))if(!sameCi(s,v))s.push(v);return s.sort((a,b)=>a.localeCompare(b))}
+function groupBy(F,key){const m=new Map();for(const e of F){const k=key(e)||'Not set';const o=m.get(k)||{k,i:0,o:0,w:0,l:0,n:0};const a=+e.amt;e.type==='in'?o.i+=a:e.type==='wd'?o.w+=a:isLoan(e.type)?(isIn(e.type)?o.l+=a:o.l-=a):o.o+=a;o.n++;m.set(k,o)}return [...m.values()].map(o=>({...o,i:r2(o.i),o:r2(o.o),w:r2(o.w),l:r2(o.l)}))}
+function report(F,kind){
+  if(kind==='daily')return groupBy(F,e=>e.date).sort((a,b)=>b.k.localeCompare(a.k)).map(r=>({...r,label:dayLbl(r.k)}));
+  if(kind==='monthly')return groupBy(F,e=>(e.date||'').slice(0,7)).sort((a,b)=>b.k.localeCompare(a.k)).map(r=>({...r,label:monLbl(r.k)}));
+  const key={cat:'cat',mode:'mode',party:'party'}[kind];
+  return groupBy(F,e=>e[key]).sort((a,b)=>(b.i+b.o)-(a.i+a.o)).map(r=>({...r,label:r.k}))}
+const REPN={daily:'Daily summary',monthly:'Monthly summary',cat:'Category summary',mode:'Payment mode summary',party:'Party summary'};
+
+/* ---------- render ---------- */
+/* ---------- in-app back and forward, like a file explorer ---------- */
+const NAV={list:[],i:-1};let dlgN=0;
+{const sm=HTMLDialogElement.prototype.showModal;HTMLDialogElement.prototype.showModal=function(){this.dataset.ot=String(++dlgN);const r=sm.apply(this,arguments);navButtons();return r};
+  document.addEventListener('close',()=>setTimeout(navButtons,0),true)}
+function navState(){const {q,...f}=S.f;return {tab:S.tab,cur:S.cur,f}}
+const navKey=st=>JSON.stringify(st);
+function navRecord(){if(!S.cur&&!NAV.list.length){navButtons();return}const st=navState(),k=navKey(st),top=NAV.list[NAV.i];
+  if(!top||navKey(top)!==k){NAV.list=NAV.list.slice(0,NAV.i+1);NAV.list.push(st);if(NAV.list.length>60)NAV.list.shift();NAV.i=NAV.list.length-1}navButtons()}
+function topDialog(){let t=null;for(const d of document.querySelectorAll('dialog[open]'))if(!t||(+d.dataset.ot||0)>(+t.dataset.ot||0))t=d;return t}
+function navGo(st){S.tab=st.tab;if(st.cur&&S.books.has(st.cur))S.cur=st.cur;Object.assign(S.f,st.f);S.sel.clear();S.selecting=false;S.limit=300;savePrefs();render()}
+function navBack(){
+  const xm=$('#xMenu');if(xm&&!xm.hidden){xm.hidden=true;navButtons();return true}
+  const d=topDialog();if(d){d.close();navButtons();return true}
+  if(S.selecting){S.selecting=false;S.sel.clear();render();return true}
+  if(NAV.i>0){NAV.i--;navGo(NAV.list[NAV.i]);return true}
+  return false}
+function navFwd(){if(topDialog())return false;if(NAV.i<NAV.list.length-1){NAV.i++;navGo(NAV.list[NAV.i]);return true}return false}
+function navButtons(){const b=$('#navBack'),f=$('#navFwd');if(!b)return;b.disabled=!(NAV.i>0||document.querySelector('dialog[open]')||S.selecting);f.disabled=!!document.querySelector('dialog[open]')||NAV.i>=NAV.list.length-1}
+window.cbBack=()=>navBack();
+let rq=0;function render(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;draw()})}
+function setOpts(el,first,vals,cur){const h='<option value="">'+esc(first)+'</option>'+vals.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}el.value=vals.includes(cur)?cur:''}
+function draw(){
+  const books=bookList();
+  if(!S.books.has(S.cur))S.cur=books[0]?.id||null;
+  const book=S.books.get(S.cur);
+  $('#bookName').textContent=book?book.name:(S.mode==='wait'?'Loading…':'No book yet');
+  const shMs=book&&SV.user?bookMembers(book):[],shared=!!book&&(!mine(book)||shMs.length>0),PP=shared?people():null;
+  const PO=partyOnly(book);$('#bookSub').textContent=!book?'Switch book':PO?'Shared by '+(PP.get(book.owner)||'someone')+' · only '+PO.party:!mine(book)?'Shared by '+(PP.get(book.owner)||'someone'):shMs.length?'Shared with '+(shMs.length===1?'1 person':shMs.length+' people'):'Switch book';
+  const loading=S.mode==='wait'||(!S.got.b&&!books.length);
+  const {L,F,tin,tout,twd,tlg,tlr}=view();const G=!!(S.f.all&&S.f.q.trim());
+  {const qa=$('#qAll');qa.setAttribute('aria-pressed',!!S.f.all);$('#q').placeholder=S.f.all?'Search all books':'Search remark, party, amount'}
+  const net=r2(tin-tout-twd-tlg+tlr),on=filtersOn();
+  const nb=$('#net');nb.textContent=money(net);nb.classList.toggle('neg',net<0);
+  $('#netLbl').textContent=on?'Net balance for this view':'Net balance';
+  $('#rangeLbl').textContent=rangeText()+' · '+plural(F.length,'entry').replace('entrys','entries')+(on&&book?' · Book balance '+money(L.end):'');
+  $('#tin').textContent=money(tin);$('#tout').textContent=money(tout);$('#twdBox').hidden=!twd;$('#twd').textContent=money(twd);$('#tlnBox').hidden=!(tlg||tlr);$('#tln').textContent=(tlr?'Received '+money(tlr):'')+(tlr&&tlg?' · ':'')+(tlg?'Given '+money(tlg):'');
+  // spark
+  const days=[];for(let k=13;k>=0;k--){const d=new Date();d.setDate(d.getDate()-k);days.push(ymd(d))}
+  const sm=new Map(days.map(d=>[d,{i:0,o:0}]));for(const e of L.arr){const o=sm.get(e.date);if(o&&e.type!=='wd')e.type==='in'?o.i+=+e.amt:o.o+=+e.amt}
+  const mx=Math.max(1,...[...sm.values()].flatMap(o=>[o.i,o.o]));
+  $('#spark').innerHTML=days.map(d=>{const o=sm.get(d);return '<div title="'+esc(dayLbl(d))+'"><i class="si" style="height:'+(o.i/mx*100)+'%"></i><i class="so" style="height:'+(o.o/mx*100)+'%"></i></div>'}).join('');
+  // targets: compact summary
+  {const tg=$('#tgt');let h='';
+    if(book&&!loading){const T=sumIOW(L.arr),rec=T.i,sp=T.o,wdr=T.w;
+      const ti=+book.tin>0?+book.tin:0,to=+book.tout>0?+book.tout:0,cells=[];
+      const bar=(done,tot)=>'<span class="pb"><i style="width:'+Math.min(100,tot>0?done/tot*100:0)+'%"></i></span>';
+      if(ti){const left=r2(ti-rec);cells.push('<div class="tc i"><span>'+(left>=0?'Left to receive':'Received extra')+'</span><b>'+money(Math.abs(left))+'</b>'+bar(rec,ti)+'<small>'+money(rec)+' of '+money(ti)+'</small></div>')}
+      if(to){const left=r2(to-sp);cells.push('<div class="tc o"><span>'+(left>=0?'Budget left':'Over budget')+'</span><b class="'+(left<0?'neg':'')+'">'+money(Math.abs(left))+'</b>'+bar(sp,to)+'<small>'+money(sp)+' of '+money(to)+' spent</small></div>')}
+      if(ti&&to){const ex=r2(ti-to),ac=r2(rec-sp);cells.push('<div class="tc p"><span>Expected profit</span><b class="'+(ex<0?'neg':'')+'">'+money(ex)+'</b><small>So far '+money(ac)+'</small></div>')}
+      if(wdr&&(ti||to)){const ac=r2(rec-sp);cells.push('<div class="tc w"><span>Profit share withdrawn</span><b>'+money(wdr)+'</b><small>Profit left '+money(r2(ac-wdr))+'</small></div>')}
+      if(cells.length)h='<div class="tgrid">'+cells.join('')+'</div>';
+      if(mine(book))h+='<button type="button" class="tglink" id="tgEdit">'+(cells.length?'Edit targets':'+ Add amount to receive and budget')+'</button>';}
+    if(tg.dataset.h!==h){tg.innerHTML=h;tg.dataset.h=h}}
+  // filters
+  setOpts($('#fCat'),'All categories',allCats(),S.f.cat);
+  setOpts($('#fMode'),'All payment modes',allModes(),S.f.mode);
+  setOpts($('#fParty'),'All parties',allParties(),S.f.party);
+  $('#fDur').value=S.f.dur;$('#fType').value=S.f.type;
+  $('#fFrom').hidden=$('#fTo').hidden=S.f.dur!=='custom';$('#fFrom').value=S.f.from;$('#fTo').value=S.f.to;
+  $('#fClear').hidden=!on;{const ft=$('#ftot'),show=on&&!!book&&S.tab==='entries'&&!G;ft.hidden=!show;if(show)ft.innerHTML='<div>Entries shown<b>'+F.length+'</b></div><div class="i">Cash in<b>'+money(tin)+'</b></div><div class="o">Cash out<b>'+money(tout)+'</b></div>'+(twd?'<div class="w">Profit share<b>'+money(twd)+'</b></div>':'')+((tlg||tlr)?'<div class="l">Loans<b>'+(tlr-tlg>=0?'+':'−')+money(Math.abs(r2(tlr-tlg)))+'</b></div>':'')+'<div>Net<b>'+money(r2(tin-tout-twd-tlg+tlr))+'</b></div>';}{const fc=['type','cat','mode','party'].filter(k=>S.f[k]).length+(S.f.dur!=='all'?1:0);$('#fCount').textContent=fc;$('#fCount').hidden=!fc}
+  $('#pl').innerHTML=allParties().map(v=>'<option value="'+esc(v)+'">').join('');
+  $('#cl').innerHTML=allCats().map(v=>'<option value="'+esc(v)+'">').join('');
+  navRecord();
+  // tabs
+  for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.tab===S.tab);
+  $('#entriesView').hidden=S.tab!=='entries';$('#reportsView').hidden=S.tab!=='reports';$('#partiesView').hidden=S.tab!=='parties';$('#loansView').hidden=S.tab!=='loans';drawLoans(loading?null:book);
+  drawParties(loading?null:book);drawPcard();
+  $('#selBtn').hidden=S.tab!=='entries'||S.selecting||G;
+  $('#selbar').hidden=!S.selecting;$('#selN').textContent=S.sel.size+' selected';
+  const list=$('#list');
+  if(loading){list.innerHTML='<div class="empty"><h2>Loading your books…</h2><p>This takes a moment the first time.</p></div>';drawReport(F);return}
+  if(!book){list.innerHTML='<div class="empty"><h2>Start your first cash book</h2><p>Give it a name. You can add more books later, such as one for home and one for the studio.</p><form id="firstBook"><input id="fbName" value="My Cash Book" maxlength="60" aria-label="Book name"><button class="btn pri">Create book</button></form></div>';drawReport(F);return}
+  if(G){drawGlobal(list);drawReport(F);return}
+  if(!F.length){list.innerHTML=L.arr.length?'<div class="empty"><h2>No entries match</h2><p>Try another date range or clear the filters.</p><button class="btn pri" data-clear>Clear filters</button></div>':'<div class="empty"><h2>No entries yet</h2><p>Tap Cash in or Cash out below to record your first transaction.</p></div>';drawReport(F);return}
+  const desc=F.slice().reverse(),shown=desc.slice(0,S.limit);
+  const dt=new Map();for(const e of F){const o=dt.get(e.date)||{i:0,o:0,w:0,l:0};const a=+e.amt;e.type==='in'?o.i+=a:e.type==='wd'?o.w+=a:isLoan(e.type)?(isIn(e.type)?o.l+=a:o.l-=a):o.o+=a;dt.set(e.date,o)}
+  let h='',cur=null;
+  for(const e of shown){
+    if(e.date!==cur){if(cur!==null)h+='</div>';cur=e.date;const o=dt.get(cur);h+='<div class="day"><div class="dayh"><span>'+esc(dayLbl(cur))+'</span><span><span class="cin">+'+num(o.i)+'</span> · <span class="cout">−'+num(o.o)+'</span>'+(o.w?' · <span class="cwd">−'+num(o.w)+'</span>':'')+(o.l?' · <span class="cln">'+(o.l>0?'+':'−')+num(Math.abs(o.l))+'</span>':'')+'</span></div>'}
+    const sel=S.sel.has(e.id);
+    const title=e.party||e.cat||tyName(e.type);
+    h+='<button class="ent '+tyCls(e.type)+(sel?' sel':'')+'" data-id="'+esc(e.id)+'"><span class="dot">'+(S.selecting?(sel?'✓':''):tySign(e.type))+'</span><span><span class="t1">'+esc(title)+'</span><span class="chips">'+
+      (e.type==='wd'?'<span class="chip wd">Profit share</span>':'')+(isLoan(e.type)?'<span class="chip ln">'+tyName(e.type)+'</span>':'')+(e.mode?'<span class="chip m">'+esc(e.mode)+'</span>':'')+(e.cat&&e.party?'<span class="chip">'+esc(e.cat)+'</span>':'')+(e.att?'<span class="chip">Bill attached</span>':'')+(shared&&e.by?'<span class="chip">by '+esc(PP.get(e.by)||'someone')+'</span>':'')+'</span>'+
+      (e.note?'<span class="rm">'+esc(e.note)+'</span>':'')+'</span><span class="amt"><b>'+tySign(e.type)+money(e.amt)+'</b><small>'+esc(t12(e.time))+'<span> · Balance '+money(L.bal.get(e.id))+'</span></small></span></button>';
+  }
+  h+='</div>';
+  if(desc.length>S.limit)h+='<button class="btn more" data-more>Show more ('+(desc.length-S.limit)+' older)</button>';
+  list.innerHTML=h;
+  drawReport(F);
+}
+/* ---------- parties: agreed total, paid so far and balance for each party ---------- */
+const PW={pay:{tot:'Final work value',done:'Paid so far',left:'Balance to pay',over:'Paid more than agreed',side:'To pay'},get:{tot:'Final work value',done:'Received so far',left:'Balance to receive',over:'Received more than agreed',side:'To receive'}};
+function partyGroups(bookId){const L=ledger(bookId),m=new Map();
+  const get=name=>{const k=pk(name);let g=m.get(k);if(!g){g={key:k,name:String(name).trim(),ename:'',pin:0,pout:0,pwd:0,n:0,arr:[],t:null};m.set(k,g)}return g};
+  for(const e of L.arr){if(!pk(e.party)||isLoan(e.type))continue;const g=get(e.party);e.type==='in'?g.pin+=+e.amt:e.type==='wd'?g.pwd+=+e.amt:g.pout+=+e.amt;g.n++;g.arr.push(e);g.name=g.ename=String(e.party).trim()}
+  for(const p of S.ptg.values())if(p.book===bookId&&pk(p.party)){const g=get(p.party);g.t=p;g.name=String(p.party).trim()}
+  for(const g of m.values()){g.pin=r2(g.pin);g.pout=r2(g.pout);g.pwd=r2(g.pwd);const t=g.t;g.kind=t&&(t.kind==='get'||t.kind==='pay')?t.kind:(g.pout>=g.pin?'pay':'get');
+    g.done=r2(g.kind==='pay'?g.pout-g.pin:g.pin-g.pout);g.base=t&&+t.total>0?r2(+t.total):null;
+    g.adds=(t&&Array.isArray(t.adds)?t.adds:[]).filter(a=>a&&+a.amt>0).slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+    g.addSum=r2(g.adds.reduce((x,a)=>x+ +a.amt,0));g.total=g.base!=null||g.adds.length?r2((g.base||0)+g.addSum):null;g.left=g.total==null?null:r2(g.total-g.done)}
+  return [...m.values()]}
+const pbar=g=>'<span class="pb"><i style="width:'+Math.max(0,Math.min(100,g.total>0?g.done/g.total*100:0))+'%"></i></span>';
+const ents=n=>plural(n,'entry').replace('entrys','entries');
+function drawParties(book){const el=$('#plist');let h='';
+  if(!book)h='';
+  else{const q=S.f.q.trim().toLowerCase(),gs=partyGroups(book.id).filter(g=>!q||g.name.toLowerCase().includes(q));
+    gs.sort((a,b)=>((b.left!=null)-(a.left!=null))||(Math.abs(b.left??b.done)-Math.abs(a.left??a.done))||a.name.localeCompare(b.name));
+    if(!gs.length)h=q?'<div class="empty"><h2>No party matches</h2><p>Try another name in the search box.</p></div>':'<div class="empty"><h2>No parties yet</h2><p>Add a party name to your entries, like a vendor or a client. Each one gets its own balance here.</p></div>';
+    else{let pay=0,get=0,np=0,ng=0;for(const g of gs)if(g.left>0){if(g.kind==='pay'){pay+=g.left;np++}else{get+=g.left;ng++}}
+      const pl=n=>plural(n,'party').replace('partys','parties');
+      if(np||ng)h+='<div class="tgrid psum">'+(np?'<div class="tc o"><span>Still to pay</span><b>'+money(r2(pay))+'</b><small>'+pl(np)+'</small></div>':'')+(ng?'<div class="tc i"><span>Still to receive</span><b>'+money(r2(get))+'</b><small>'+pl(ng)+'</small></div>':'')+'</div>';
+      h+=gs.map(g=>{const w=PW[g.kind];let right,sub;
+        if(g.left!=null){const over=g.left<0;right='<span>'+(over?w.over:w.left)+'</span><b class="'+(over?'neg':'')+'">'+money(Math.abs(g.left))+'</b>';sub=w.done+' '+money(g.done)+' of '+money(g.total)}
+        else if(g.pwd&&!g.pin&&!g.pout){right='<span>Profit share withdrawn</span><b class="cwd">'+money(g.pwd)+'</b>';sub='Profit share'}
+        else{right='<span>'+w.done+'</span><b>'+money(g.done)+'</b>';sub=w.side+' · no work value set'}
+        if(g.pwd&&(g.pin||g.pout))sub+=' · profit share '+money(g.pwd)
+        return '<button type="button" class="prow '+g.kind+'" data-pk="'+esc(g.key)+'"><span class="pn"><b>'+esc(g.name)+'</b><small>'+esc(sub)+' · '+ents(g.n)+'</small>'+(g.left!=null?pbar(g):'')+'</span><span class="pv">'+right+'</span></button>'}).join('')}}
+  if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}
+function curParty(){const book=S.books.get(S.cur);return book?partyGroups(book.id).find(x=>x.key===S.pc)||null:null}
+function drawPcard(){const d=$('#pcd');if(!d.open)return;const book=S.books.get(S.cur),g=curParty();
+  if(!g){d.close();return}
+  const w=PW[g.kind],own=mine(book),po=partyOnly(book);let h='';
+  $('#pcT').textContent=g.name;
+  if(g.total!=null){const over=g.left<0;
+    h='<div class="pcard '+g.kind+'"><span>'+(over?w.over:w.left)+'</span><b class="'+(over?'neg':'')+'">'+money(Math.abs(g.left))+'</b>'+pbar(g)+'<div class="pc3"><div><small>'+w.tot+'</small><b>'+money(g.total)+'</b></div><div><small>'+w.done+'</small><b>'+money(g.done)+'</b></div></div></div>'}
+  else h='<div class="pcard '+g.kind+'"><span>'+w.done+'</span><b>'+money(g.done)+'</b><small>'+(own?'Set the principal work value to see the balance left.':'No work value has been set for this party.')+'</small></div>';
+  if(g.pwd)h+='<p class="hint" style="margin:6px 0 0">Profit share withdrawn: <b class="cwd">'+money(g.pwd)+'</b>. This is not counted as a payment or an expense.</p>';
+  const S1=$('#pcS');if(S1.dataset.h!==h){S1.innerHTML=h;S1.dataset.h=h}
+  let wv='';if(g.total!=null){wv='<div class="pwv">'+(own?'<button type="button" class="pwr" data-wbase>':'<div class="pwr">')+'<span>Principal work value</span><b>'+money(g.base||0)+'</b>'+(own?'</button>':'</div>')+
+      g.adds.map(a=>(own?'<button type="button" class="pwr" data-wa="'+esc(a.id)+'">':'<div class="pwr">')+'<span>'+esc(a.note||'Added work')+'<small>Added '+esc(a.date?shortDay(a.date):'')+'</small></span><b>+'+money(a.amt)+'</b>'+(own?'</button>':'</div>')).join('')+
+      '<div class="pwr tot"><span>Final work value</span><b>'+money(g.total)+'</b></div></div>'}
+  const W1=$('#pcWV');if(W1.dataset.h!==wv){W1.innerHTML=wv;W1.dataset.h=wv}
+  const editing=!$('#pcF').hidden||!$('#pcW').hidden;$('#pcOwn').hidden=!own||editing;$('#pcEd').textContent=g.base!=null?'Edit principal work value':'Set principal work value';
+  $('#pcAdd').hidden=!!(po&&!po.can_add);$('#pcShow').hidden=!g.n;
+  const rows=g.arr.slice().reverse().slice(0,300);
+  const lh=rows.length?rows.map(e=>'<button type="button" class="pce" data-id="'+esc(e.id)+'"><span><b>'+esc(shortDay(e.date))+'</b><small>'+esc([e.type==='wd'?'Profit share':'',e.mode,e.note].filter(Boolean).join(' · ')||tyName(e.type))+'</small></span><b class="'+(e.type==='in'?'cin':e.type==='wd'?'cwd':'cout')+'">'+tySign(e.type)+money(e.amt)+'</b></button>').join('')+(g.arr.length>300?'<p class="hint">Showing the latest 300.</p>':''):'<p class="hint" style="margin:0">No payments or receipts for this party yet.</p>';
+  const L1=$('#pcL');if(L1.dataset.h!==lh){L1.innerHTML=lh;L1.dataset.h=lh}}
+function openParty(key){S.pc=key;$('#pcF').hidden=true;$('#pcW').hidden=true;$('#pcErr').textContent='';const d=$('#pcd');if(!d.open)d.showModal();drawPcard()}
+function pcKind(k){S.pcK=k;for(const b of $('#pcK').querySelectorAll('button'))b.classList.toggle('on',b.dataset.k===k)}
+function drawGlobal(list){
+  const all=applyFilters([...S.entries.values()].filter(e=>S.books.has(e.book)),true)
+    .sort((a,b)=>((b.date||'')+(b.time||'')).localeCompare((a.date||'')+(a.time||''))||(b.created||0)-(a.created||0));
+  if(!all.length){list.innerHTML='<div class="empty"><h2>No entries match in any book</h2><p>Try fewer or different words.</p></div>';return}
+  const T=sumIOW(all),i=T.i,o=T.o,w=T.w;const bs=new Set(all.map(e=>e.book));
+  const shown=all.slice(0,S.limit);
+  let h='<p class="gsum"><b>'+ents(all.length)+'</b> in '+plural(bs.size,'book')+' · In <span class="cin">'+money(r2(i))+'</span> · Out <span class="cout">'+money(r2(o))+'</span>'+(w?' · Profit share <span class="cwd">'+money(w)+'</span>':'')+(T.lg||T.lr?' · Loans <span class="cln">+'+money(T.lr)+' / −'+money(T.lg)+'</span>':'')+'</p><div class="day">';
+  for(const e of shown){const bk=S.books.get(e.book),title=e.party||e.cat||tyName(e.type);
+    h+='<button class="ent '+tyCls(e.type)+'" data-id="'+esc(e.id)+'" data-gbook="'+esc(e.book)+'"><span class="dot">'+tySign(e.type)+'</span><span><span class="t1">'+esc(title)+'</span><span class="chips"><span class="chip bk">'+esc(bk?bk.name:'')+'</span>'+(e.mode?'<span class="chip m">'+esc(e.mode)+'</span>':'')+(e.cat&&e.party?'<span class="chip">'+esc(e.cat)+'</span>':'')+'</span>'+(e.note?'<span class="rm">'+esc(e.note)+'</span>':'')+'</span><span class="amt"><b>'+tySign(e.type)+money(e.amt)+'</b><small>'+esc(shortDay(e.date))+'</small></span></button>'}
+  h+='</div>';if(all.length>S.limit)h+='<button class="btn more" data-more>Show more ('+(all.length-S.limit)+')</button>';
+  list.innerHTML=h}
+function drawReport(F){
+  for(const b of document.querySelectorAll('#repKinds button'))b.setAttribute('aria-pressed',b.dataset.k===S.rep);
+  const rows=report(F,S.rep),el=$('#rep');
+  if(!rows.length){el.innerHTML='<div class="empty"><h2>Nothing to sum up yet</h2><p>Reports fill in as you add entries.</p></div>';return}
+  const mx=Math.max(1,...rows.flatMap(r=>[r.i,r.o,r.w||0]));
+  el.innerHTML=rows.map(r=>'<div class="rr"><div><b>'+esc(r.label)+'</b><small>'+esc(plural(r.n,'entry').replace('entrys','entries'))+'</small></div><div class="bars"><i class="bi" style="width:'+(r.i/mx*100)+'%"></i><i class="bo" style="width:'+(r.o/mx*100)+'%"></i>'+(r.w?'<i class="bw" style="width:'+(r.w/mx*100)+'%"></i>':'')+'</div><div class="rn"><span class="cin">+'+num(r.i)+'</span> <span class="cout">−'+num(r.o)+'</span>'+(r.w?' <span class="cwd">−'+num(r.w)+'</span>':'')+(r.l?' <span class="cln">'+(r.l>0?'+':'−')+num(Math.abs(r.l))+'</span>':'')+'<b>'+money(r2(r.i-r.o-(r.w||0)+(r.l||0)))+'</b></div></div>').join('');
+}
+
+/* ---------- ask dialog ---------- */
+function ask({title,text='',input=null,select=null,ok='OK',alt=null,danger=false}){
+  const d=$('#ad');$('#aT').textContent=title;$('#aP').textContent=text;$('#aP').hidden=!text;
+  const I=$('#aI'),Se=$('#aS');I.hidden=input===null;I.value=input??'';Se.hidden=!select;
+  if(select)Se.innerHTML=select.map(o=>'<option value="'+esc(o.v)+'">'+esc(o.t)+'</option>').join('');
+  $('#aOk').textContent=ok;$('#aOk').className='btn '+(danger?'dan':'pri');$('#aAlt').hidden=!alt;$('#aAlt').textContent=alt||'';
+  return new Promise(res=>{
+    const f=$('#af');
+    const fin=v=>{f.onsubmit=null;$('#aNo').onclick=null;d.onclose=null;if(d.open)d.close();res(v)};
+    f.onsubmit=ev=>{ev.preventDefault();fin({b:(ev.submitter&&ev.submitter.value)||'ok',v:I.value.trim(),s:Se.value})};
+    $('#aNo').onclick=()=>fin(null);d.onclose=()=>fin(null);
+    d.showModal();if(input!==null){I.focus();I.select()}
+  })}
+
+/* ---------- loans between books: Loan given in one book and Loan received in the other, entered once.
+   A repayment is a pair too (Loan repaid / Repayment received), linked to its loan as loanLink:repaymentId. ---------- */
+const bookWritable=b=>!!b&&(mine(b)||((m=>m&&m.scope==='all')(myAccess(b))));
+const loanOf=link=>String(link||'').split(':')[0];
+function loanPair(e){if(!e||!e.link)return null;for(const x of S.entries.values())if(x.link===e.link&&x.id!==e.id&&x.book!==e.book&&isLoan(x.type)&&isIn(x.type)!==isIn(e.type))return x;return null}
+function loanStatement(bookId){const es=[...S.entries.values()].filter(e=>e.book===bookId&&isLoan(e.type));
+  const loans=es.filter(e=>(e.type==='lg'||e.type==='lr')&&e.link&&!e.link.includes(':')).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  const out=loans.map(l=>{const reps=es.filter(e=>(e.type==='rp'||e.type==='rr')&&loanOf(e.link)===l.link&&e.link!==l.link).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+    const paid=r2(reps.reduce((s,e)=>s+ +e.amt,0)),due=r2(+l.amt-paid);return {loan:l,given:l.type==='lg',other:l.party||'Another book',reps,paid,due}});
+  const orphan=es.filter(e=>(e.type==='rp'||e.type==='rr')&&!loans.some(l=>l.link===loanOf(e.link)));
+  return {loans:out,orphan}}
+let TR={};
+function openTransfer(e,repayOf){const cur=S.books.get(e?e.book:S.cur);if(!cur){toast('Create a book first');return}
+  const others=bookList().filter(b=>b.id!==cur.id&&bookWritable(b));
+  if(!e&&!repayOf){if(!bookWritable(cur)){toast('This book is shared with you for viewing only.');return}if(!others.length){toast('Add a second book first. A loan moves money from this book to another of your books.');return}}
+  let giver=null,taker=null,fromB=cur,toB=null,title='Loan to another book',lead='';
+  if(e){const p=loanPair(e);giver=isIn(e.type)?p:e;taker=isIn(e.type)?e:p;fromB=giver?S.books.get(giver.book):null;toB=taker?S.books.get(taker.book):null;title=tyName(e.type)}
+  else if(repayOf){const lg=repayOf.given?repayOf.loan:loanPair(repayOf.loan),lr=repayOf.given?loanPair(repayOf.loan):repayOf.loan;
+    const lender=S.books.get((lg||{}).book)||(repayOf.given?cur:null),borrower=S.books.get((lr||{}).book)||(!repayOf.given?cur:null);
+    if(!lender||!borrower){toast('The other book of this loan is not available to you, so a repayment cannot be recorded here.');return}
+    if(!bookWritable(lender)||!bookWritable(borrower)){toast('One of the two books is shared with you for viewing only.');return}
+    fromB=borrower;toB=lender;title='Repay loan';lead='From <b>'+esc(borrower.name)+'</b> back to <b>'+esc(lender.name)+'</b>. Still due '+money(Math.max(0,repayOf.due))+'.'}
+  TR={e,giver,taker,from:fromB,to:toB,repay:repayOf||null};
+  $('#trT').textContent=title;
+  $('#trP').innerHTML=lead||(e?(fromB?'From <b>'+esc(fromB.name)+'</b>':'From a book you can no longer see')+' to '+(toB?'<b>'+esc(toB.name)+'</b>':'a book you can no longer see'):'From <b>'+esc(cur.name)+'</b>. Its balance goes down and the other book’s goes up.');
+  const pick=!e&&!repayOf,sel=$('#trTo');sel.innerHTML=(pick?others:[toB].filter(Boolean)).map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('');sel.disabled=!pick;sel.closest('label').hidden=!pick;
+  const src=e||{};const now=new Date();$('#trAmt').value=e?String(e.amt):repayOf?String(Math.max(0,repayOf.due)||''):'';$('#trDate').value=src.date||ymd(now);$('#trTime').value=e?(src.time||''):hm(now);$('#trNote').value=src.note||'';$('#trErr').textContent='';
+  const can=!e||[giver,taker].filter(Boolean).every(x=>bookWritable(S.books.get(x.book)));
+  for(const id of ['#trAmt','#trDate','#trTime','#trNote'])$(id).disabled=!can;$('#trGo').hidden=!can;$('#trDel').hidden=!e||!can;
+  $('#trDel').textContent=e&&(e.type==='lg'||e.type==='lr')?'Delete loan':'Delete both';
+  if(e&&!can)$('#trErr').textContent='You can view this but not change it, because one of the two books is shared with you for viewing only.';
+  if($('#ed').open)$('#ed').close();$('#trd').showModal();$('#trAmt').focus()}
+async function saveTransfer(){const amt=r2(calc($('#trAmt').value));if(!(isFinite(amt)&&amt>0)){$('#trErr').textContent='Enter an amount more than zero.';return}
+  const date=$('#trDate').value||ymd(new Date()),time=$('#trTime').value||'',note=$('#trNote').value.trim().slice(0,200),now=Date.now();
+  const {e,giver,taker,repay}=TR;
+  if(!e){const from=repay?TR.from:S.books.get(S.cur),to=repay?TR.to:S.books.get($('#trTo').value);if(!from||!to){$('#trErr').textContent='Choose the book that receives the money.';return}
+    const link=repay?repay.loan.link+':'+newId():newId(),base={amt,date,time,note,cat:'Loan',mode:'',att:'',attType:'',created:now,updated:now,link};
+    $('#trd').close();try{await store.putEntry({...base,id:newId(),book:from.id,type:repay?'rp':'lg',party:to.name});await store.putEntry({...base,id:newId(),book:to.id,type:repay?'rr':'lr',party:from.name});
+      toast(repay?(amt>repay.due?'Repayment saved. It is '+money(r2(amt-repay.due))+' more than was due.':'Repayment saved in both books'):'Loan saved in both books')}catch(x){}return}
+  $('#trd').close();try{for(const x of [giver,taker].filter(Boolean)){const other=x===giver?taker:giver;await store.putEntry({...x,amt,date,time,note,updated:now,party:other?(S.books.get(other.book)||{}).name||x.party:x.party})}toast('Updated in both books')}catch(x){}}
+async function deleteTransfer(){const {e,giver,taker}=TR;const both=[giver,taker].filter(Boolean);
+  const isLoanMain=e&&(e.type==='lg'||e.type==='lr')&&e.link&&!e.link.includes(':');
+  const reps=isLoanMain?[...S.entries.values()].filter(x=>(x.type==='rp'||x.type==='rr')&&loanOf(x.link)===e.link):[];
+  $('#trd').close();
+  const r=await ask({title:isLoanMain?'Delete this loan?':'Delete this repayment?',text:(both.length>1?'This removes it from both books.':'This removes it from this book.')+(reps.length?' Its '+plural(reps.length/2>=1?Math.round(reps.length/2):reps.length,'repayment')+' will be deleted too.':''),ok:'Delete',danger:true});if(!r)return;
+  try{for(const x of [...both,...reps]){const b=S.books.get(x.book);if(!b||bookWritable(b))await store.delEntry(x.id)}toast(isLoanMain?'Loan deleted':'Repayment deleted')}catch(x){}}
+function drawLoans(book){const el=$('#lnlist'),tabB=$('#loanTab');if(!book){el.innerHTML='';tabB.hidden=true;return}
+  const st=loanStatement(book.id);tabB.hidden=!st.loans.length&&!st.orphan.length;if(tabB.hidden&&S.tab==='loans'){S.tab='entries'}
+  let lent=0,borrowed=0;for(const x of st.loans)if(x.due>0)x.given?lent+=x.due:borrowed+=x.due;
+  let h='<div class="tgrid psum"><div class="tc l"><span>Others owe this book</span><b class="cln">'+money(r2(lent))+'</b></div><div class="tc l"><span>This book owes others</span><b class="cln">'+money(r2(borrowed))+'</b></div></div>';
+  h+=st.loans.slice().reverse().map(x=>{const l=x.loan,clear=x.due<=0;
+    return '<div class="lncard'+(clear?' clear':'')+'"><div class="lnh"><b>'+(x.given?'Loan given to ':'Loan received from ')+esc(x.other)+'</b><span class="badge2'+(clear?' ok':'')+'">'+(clear?'Cleared':'Due '+money(x.due))+'</span></div>'+
+      '<div class="lnr"><span>'+esc(shortDay(l.date))+(l.note?' · '+esc(l.note):'')+'</span><b>'+money(l.amt)+'</b></div>'+
+      x.reps.map(r=>'<button type="button" class="lnr rep" data-id="'+esc(r.id)+'"><span>'+esc(shortDay(r.date))+' · '+(x.given?'Repaid by '+esc(x.other):'Repaid to '+esc(x.other))+(r.note?' · '+esc(r.note):'')+'</span><b>−'+money(r.amt)+'</b></button>').join('')+
+      '<div class="lnr lsum"><span>'+(x.due<0?'Repaid more than the loan by':'Still due')+'</span><b>'+money(Math.abs(x.due))+'</b></div>'+
+      '<div class="pcb"><button type="button" class="btn sm" data-lopen="'+esc(l.id)+'">Loan details</button>'+(clear?'':'<button type="button" class="btn sm pri" data-repay="'+esc(l.id)+'">Record repayment</button>')+'</div></div>'}).join('');
+  if(st.orphan.length)h+='<p class="hint">'+plural(st.orphan.length,'repayment')+' here belong to a loan that is no longer in this book.</p>';
+  if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}
+/* ---------- entry dialog ---------- */
+let ED={};
+function modeChips(){$('#eModes').innerHTML=allModes().map(m=>'<button type="button" data-m="'+esc(m)+'" class="'+(m===ED.mode?'on':'')+'">'+esc(m)+'</button>').join('')+'<button type="button" data-addm>+ Add mode</button>'}
+function setType(t){const was=ED.type;ED.type=t;$('#tIn').classList.toggle('on',t==='in');$('#tOut').classList.toggle('on',t==='out');$('#tWd').classList.toggle('on',t==='wd');$('#edT').textContent=(ED.id?'Edit ':'Add ')+tyName(t).toLowerCase();
+  $('#wdHint').hidden=t!=='wd';if(t==='wd'&&SV.user&&SV.noKind)$('#wdHint').textContent='Your server needs the profit share update. Until then this saves as cash out on other devices.';
+  const c=$('#eCat');if(t==='wd'&&!c.value.trim())c.value='Profit share';else if(was==='wd'&&t!=='wd'&&c.value==='Profit share')c.value=''}
+const idb={h:null,open(){return this.h||(this.h=new Promise((r,j)=>{const q=indexedDB.open('cashbook',1);q.onupgradeneeded=()=>q.result.createObjectStore('bills');q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)}))},
+  async run(mode,fn){const d=await this.open();return new Promise((r,j)=>{const t=d.transaction('bills',mode);const q=fn(t.objectStore('bills'));t.oncomplete=()=>r(q&&q.result);t.onerror=()=>j(t.error)})},
+  put(k,v){return this.run('readwrite',s=>s.put(v,k))},get(k){return this.run('readonly',s=>s.get(k))},del(k){return this.run('readwrite',s=>s.delete(k))}};
+function attView(){const p=$('#attPrev');if(!ED.att){p.innerHTML=ED.busy?'<span>Saving the bill…</span>':'';$('#eFile').hidden=!!ED.busy;return}
+  $('#eFile').hidden=true;
+  if(ED.att.startsWith('local:')){const key=ED.att;p.innerHTML=(ED.attType==='application/pdf'?'<span>PDF bill attached</span>':'<img id="locImg" alt="Attached bill">')+'<button type="button" class="btn sm" data-rmatt>Remove</button>';
+    if(ED.attType!=='application/pdf')idb.get(key).then(b=>{const im=$('#locImg');if(b&&im&&ED.att===key)im.src=URL.createObjectURL(b)}).catch(()=>{});return}
+  const url='/_blob/'+encodeURIComponent(ED.att);
+  p.innerHTML=(ED.attType==='application/pdf'?'<a href="'+url+'" target="_blank" rel="noopener">Open bill (PDF)</a>':'<a href="'+url+'" target="_blank" rel="noopener"><img src="'+url+'" alt="Attached bill"></a>')+'<button type="button" class="btn sm" data-rmatt>Remove</button>'}
+function openEntry(e,type,draft){
+  if(e&&isLoan(e.type)){openTransfer(e);return}
+  $('#toTr').hidden=!!e;
+  if(!S.cur){toast('Create a book first');return}
+  const po=partyOnly(S.books.get(S.cur));
+  if(po&&!e&&!po.can_add){toast('This book is shared with you for viewing only. Ask the owner if you need to add entries.');return}
+  const now=new Date();
+  ED=e?{id:e.id,book:e.book,type:e.type,mode:e.mode||'',att:e.att||'',attType:e.attType||'',created:e.created}:{type:type||'in',mode:S.settings.modes[0]||'',att:'',attType:''};
+  if(draft){Object.assign(ED,{type:draft.type||ED.type,mode:draft.mode??ED.mode,att:draft.att??ED.att,attType:draft.attType??ED.attType})}
+  const src=draft||e||{};
+  $('#eAmt').value=draft?draft.amt:(e?String(e.amt):'');$('#eDate').value=src.date||ymd(now);$('#eTime').value=src.time??(e?'':hm(now));
+  $('#eParty').value=src.party||'';$('#eNote').value=src.note||'';$('#eCat').value=src.cat||'';$('#eFile').value='';$('#eErr').textContent='';
+  $('#eDel').hidden=!ED.id;$('#eNew').hidden=!!ED.id;
+  if(po){if(!e||!$('#eParty').value)$('#eParty').value=po.party}$('#eParty').readOnly=!!po;
+  const ro=!!(po&&e&&!canWrite(e));for(const id of ['#eNew','#eDel'])if(ro)$(id).hidden=true;$('#ef button[type=submit]').hidden=ro;
+  setType(ED.type);modeChips();attView();showCalc();
+  $('#ed').showModal();if(!e)$('#eAmt').focus();
+}
+function readForm(){return {id:ED.id||null,type:ED.type,mode:ED.mode,att:ED.att,attType:ED.attType,amt:$('#eAmt').value,date:$('#eDate').value,time:$('#eTime').value,party:$('#eParty').value,note:$('#eNote').value,cat:$('#eCat').value}}
+function showCalc(){const v=$('#eAmt').value;const x=calc(v);$('#calc').textContent=/[+\-*/×x÷]/i.test(v.replace(/^-/,''))&&isFinite(x)?'= '+money(r2(x)):''}
+async function saveEntry(again){
+  const amt=r2(calc($('#eAmt').value));
+  if(!(amt>0)){$('#eErr').textContent='Enter an amount above zero.';$('#eAmt').focus();return}
+  const date=$('#eDate').value;if(!date){$('#eErr').textContent='Pick a date.';return}
+  if(ED.busy){$('#eErr').textContent='The bill is still uploading.';return}
+  let cat=$('#eCat').value.trim(),party=$('#eParty').value.trim();
+  const ch=[];const ec=cat&&sameCi(allCats(),cat);if(ec)cat=ec;else if(cat){S.settings.cats.push(cat);ch.push(1)}
+  const ep=party&&sameCi(allParties(),party);if(ep)party=ep;else if(party){S.settings.parties.push(party);ch.push(1)}
+  const old=ED.id&&S.entries.get(ED.id);const e={...(old?{by:old.by,srv:old.srv}:{}),id:ED.id||newId(),book:ED.book||S.cur,type:ED.type,amt,date,time:$('#eTime').value||'',party,note:$('#eNote').value.trim().slice(0,200),cat,mode:ED.mode||'',att:ED.att||'',attType:ED.attType||'',created:ED.created||Date.now(),updated:Date.now()};
+  const was=!!ED.id,keepType=ED.type;
+  if(again){openEntry(null,keepType);$('#eDate').value=date}else $('#ed').close();
+  try{if(ch.length&&(S.setReady||S.mode!=='cloud'))store.putSettings().catch(()=>{});await store.putEntry(e);toast(was?'Entry updated':'Entry saved · '+money(amt))}catch(err){}
+}
+async function compress(file){
+  if(!file.type.startsWith('image/')||file.type==='image/gif'||file.type==='image/svg+xml')return file;
+  try{const bmp=await createImageBitmap(file);const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+    c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',.75))}catch(e){return file}}
+
+/* ---------- books ---------- */
+/* ---------- delete a book forever ---------- */
+async function wipeLocalBook(id){const es=[...S.entries.values()].filter(e=>e.book===id),keys=new Set(es.map(e=>e.att).filter(a=>a&&a.startsWith('local:')));
+  const names=new Set([...es.map(e=>pk(e.party)),...[...S.ptg.values()].filter(p=>p.book===id).map(p=>pk(p.party))].filter(Boolean));
+  for(const [k,o] of Object.entries(SV.out)){const r=o&&o.row;if(k==='b:'+id||k.startsWith('p:'+id+'|')||(r&&(r.book===id||(r.srv&&r.srv.b===id))))delete SV.out[k]}
+  dropBookLocal(id);
+  for(const a of keys)if(![...S.entries.values()].some(e=>e.att===a))idb.del(a).catch(()=>{});
+  try{const mk=DEVK+'.moved',m=JSON.parse(localStorage.getItem(mk)||'null');if(m){m.books=(m.books||[]).filter(b=>b&&b.id!==id);m.entries=(m.entries||[]).filter(e=>e&&e.book!==id);m.ptg=(m.ptg||[]).filter(p=>p&&p.book!==id);localStorage.setItem(mk,JSON.stringify(m))}}catch(e){}
+  const used=new Set([...S.entries.values()].map(e=>pk(e.party)));const kept=S.settings.parties.filter(v=>!names.has(pk(v))||used.has(pk(v)));
+  if(kept.length!==S.settings.parties.length){S.settings.parties=kept;if(SV.user)Q('s','s')}
+  if(S.cur===id)S.cur=null;saveLocal();saveOut();render()}
+async function deleteForever(b){
+  const n=ledger(b.id).arr.length,signed=!!SV.user;
+  const r=await ask({title:'Delete '+b.name+' forever?',text:'This removes the book, its '+plural(n,'entry').replace('entrys','entries')+', bills, targets, party work values and the people it is shared with'+(signed?', from the server and this '+DEV:', from this '+DEV)+'. It cannot be undone. Download a PDF or Excel copy first if you may need it. Type the book name to confirm.',input:'',ok:'Delete forever',danger:true});
+  if(!r)return;if(r.v.trim().toLowerCase()!==String(b.name).trim().toLowerCase()){toast('The name did not match, so nothing was deleted.');return}
+  if(!signed){await wipeLocalBook(b.id);toast(b.name+' deleted forever');return}
+  if(!navigator.onLine){toast('Connect to the internet to delete a book forever. Nothing was deleted.');return}
+  for(const [k,o] of Object.entries(SV.out)){const row=o&&o.row,e=k.startsWith('e:')?S.entries.get(o.id):null;if(k==='b:'+b.id||k.startsWith('p:'+b.id+'|')||(e&&e.book===b.id)||(row&&row.book===b.id))delete SV.out[k]}saveOut();
+  for(let i=0;i<40&&SV.busy;i++)await wait(250);
+  toast('Deleting '+b.name+'…');
+  const {data,error}=await SV.sb.rpc('cb_purge_book',{p_book:b.id});
+  if(error){const m=(error.message||'')+(error.code||'');
+    if(/cb_purge_book|PGRST202|schema cache|does not exist|42883/i.test(m)){await ask({title:'One more server step',text:'Your server needs the delete-forever update before a book can be removed from it. Run it once in your Supabase SQL Editor, then try again. Nothing was deleted.',ok:'OK'});return}
+    toast(/fetch|network|Failed/i.test(m)?'Could not reach the server. Nothing was deleted.':'Could not delete: '+(error.message||'').slice(0,120));return}
+  await wipeLocalBook(b.id);toast(b.name+' deleted forever'+(data&&data.entries!=null?' ('+plural(+data.entries,'entry').replace('entrys','entries')+' removed)':''))}
+function drawBooks(){
+  const bs=bookList(),P=people();
+  $('#bl').innerHTML=bs.length?bs.map(b=>{const L=ledger(b.id),own=mine(b),ms=SV.user?bookMembers(b):[];
+    const tag=!own?' · Shared by '+(P.get(b.owner)||'someone'):ms.length?' · Shared with '+(ms.length===1?'1 person':ms.length+' people'):'';
+    return '<div class="li'+(b.id===S.cur?' cur':'')+'"><span class="nm">'+esc(b.name)+'<small>'+esc(plural(L.arr.length,'entry').replace('entrys','entries'))+' · Balance '+money(L.end)+esc(tag)+'</small></span>'+
+    (b.id===S.cur?'':'<button class="btn sm pri" data-open="'+esc(b.id)+'">Open</button>')+
+    (SV.user&&APP?'<button class="btn sm" data-share="'+esc(b.id)+'">'+(own?'Share':'People')+'</button>':'')+
+    (own?'<button class="btn sm" data-ren="'+esc(b.id)+'">Rename</button>':'')+'<button class="btn sm" data-dup="'+esc(b.id)+'">Duplicate</button>'+
+    (own?'<button class="btn sm dan" data-delb="'+esc(b.id)+'">Delete forever</button>':'<button class="btn sm dan" data-leave="'+esc(b.id)+'">Leave</button>')+'</div>'}).join(''):'<p class="sec">No books yet. Add one below.</p>'}
+async function createBook(name){name=String(name||'').trim();if(!name)return;
+  if(sameCi(bookList().map(b=>b.name),name)){const r=await ask({title:'A book with this name exists',text:'You already have a book called '+name+'. Create another one anyway?',ok:'Create anyway'});if(!r)return}
+  const b={id:newId(),name:name.slice(0,60),created:Date.now()};S.cur=b.id;savePrefs();try{await store.putBook(b);toast('Book created')}catch(e){}}
+
+/* ---------- settings ---------- */
+function drawSettings(){
+  for(const b of document.querySelectorAll('#sTabs button'))b.setAttribute('aria-pressed',b.dataset.s===S.sTab);
+  const el=$('#sBody'),t=S.sTab;
+  if(t==='cats'||t==='modes'||t==='parties'){
+    const vals=t==='cats'?allCats():t==='modes'?allModes():allParties();const key={cats:'cat',modes:'mode',parties:'party'}[t];
+    const counts=new Map();for(const e of S.entries.values())if(e[key])counts.set(e[key],(counts.get(e[key])||0)+1);
+    const nm={cats:'category',modes:'payment mode',parties:'party'}[t];
+    el.innerHTML='<div class="sec"><p>'+(t==='modes'?'Payment modes are labels for your records. Nothing here makes a payment.':t==='parties'?'People and businesses you deal with. Renaming one updates all its entries.':'Renaming a category updates all its entries.')+'</p>'+
+      '<form class="addrow" id="sAdd"><input class="inp" id="sNew" maxlength="80" placeholder="New '+nm+'" aria-label="New '+nm+'"><button class="btn pri">Add</button></form>'+
+      '<div class="list" style="margin-top:12px">'+(vals.length?vals.map(v=>'<div class="li"><span class="nm">'+esc(v)+'<small>'+esc(plural(counts.get(v)||0,'entry').replace('entrys','entries'))+'</small></span><button class="btn sm" data-sren="'+esc(v)+'">Rename</button><button class="btn sm dan" data-sdel="'+esc(v)+'">Remove</button></div>').join(''):'<p>None yet.</p>')+'</div></div>';
+  }else if(t==='acct'){drawAcct(el)
+  }else if(t==='backup'){
+    el.innerHTML='<div class="sec"><h3>Back up</h3><p>Save every book, entry and setting to one file you can keep on your phone, PC or Google Drive. Bill photos stay in the app and are not inside the file.</p><button class="btn pri" id="bkSave">Download backup</button>'+
+      '<h3 style="margin-top:20px">Restore</h3><p>Load a backup file. You can add it to what is here, or replace everything with it.</p><button class="btn" id="bkLoad">Choose backup file</button>'+
+      '<h3 style="margin-top:20px">Your data</h3><p>'+(APP?(SV.user?'Your books are saved on this '+DEV+' and on your server, under '+esc(SV.user.email)+'.'+(WEB&&IOS?'':' Saved files go to your Downloads folder.'):'Your books are saved on this '+DEV+' only. Sign in under Account to keep them on your server too. Saved files go to your Downloads folder.'):S.mode==='cloud'?'Your books are saved privately to your Claude account, so the same books show on your phone and your PC. Only you can see them. You need an internet connection to load and save.':'Your books are saved in this browser on this device only. Download a backup often.')+'</p></div>';
+  }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Cash Book is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
+      (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
+      '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Cash Book from its new icon and sign in once more.</li></ol>')+
+      '<p>Cash Book website, version 1.17</p></div>'}
+  else if(DESK){el.innerHTML='<div class="sec"><h3>Cash Book for Windows</h3><p>You are using the Windows app, version 1.8. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
+  else if(AND){el.innerHTML='<div class="sec"><h3>Cash Book for Android</h3><p>You are using the installed Android app, version 1.8. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
+  else{
+    const d=S.desktop;
+    el.innerHTML='<div class="sec"><h3>On your Windows PC</h3><p>Open this page in the Claude desktop app for Windows, then use the button below to install Cash Book as its own app with a window and icon.</p><div id="instBtn"></div>'+
+      '<h3 style="margin-top:20px">On your Android phone</h3><p>Open this page in Chrome on your phone, signed in to Claude. Tap the ⋮ menu, then Add to Home screen. Cash Book then opens from its own icon. It also works inside the Claude app.</p></div>';
+    const box=$('#instBtn');
+    if(d&&d.install){d.install.state().then(st=>{if(st==='available')box.innerHTML='<button class="btn pri" id="instGo">Install on this PC</button>';else if(st==='installed')box.innerHTML='<p>Cash Book is installed.</p>'+(d.install.open?'<button class="btn pri" id="instOpen">Open the app</button>':'');else box.innerHTML='<p>Install is not offered in this window. Open the page in the Claude desktop app.</p>'}).catch(()=>{box.innerHTML='<p>Install is not offered in this window. Open the page in the Claude desktop app.</p>'})}
+    else box.innerHTML='<p>Install is not offered in this window. Open the page in the Claude desktop app.</p>';
+  }
+}
+async function renameVal(t,old){
+  const key={cats:'cat',modes:'mode',parties:'party'}[t];
+  const r=await ask({title:'Rename',input:old,ok:'Rename'});if(!r||!r.v||r.v===old)return;const nv=r.v;
+  const lst=S.settings[t];const i=lst.indexOf(old);if(i>=0)lst[i]=nv;else lst.push(nv);
+  const dup=lst.filter(x=>x.toLowerCase()===nv.toLowerCase());if(dup.length>1)S.settings[t]=lst.filter((x,j)=>x!==nv||j===lst.indexOf(nv));
+  try{await store.putSettings();const hit=[...S.entries.values()].filter(e=>e[key]===old);await batch(hit,e=>store.putEntry({...e,[key]:nv,updated:Date.now()}));toast('Renamed'+(hit.length?' and updated '+plural(hit.length,'entry').replace('entrys','entries'):''));drawSettings()}catch(e){}}
+
+/* ---------- export ---------- */
+const loaded={};
+const AND=window.CashBookAndroid||null;
+const DESK=!AND&&/[?&]desktop=1/.test(location.search),WEB=!AND&&!DESK&&!(window.claude&&window.claude.use),APP=!!(AND||DESK||WEB),
+  IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.platform||'')&&navigator.maxTouchPoints>1),
+  TOUCH=matchMedia('(pointer:coarse)').matches,HOME=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches,
+  DEV=DESK||(WEB&&!TOUCH)?'computer':'phone';
+/* iPhone: files go through the share sheet (Save to Files, WhatsApp, Mail, Print). Only the file is passed,
+   because a title would be saved as a second, text file. */
+async function iosFile(name,data){
+  const f=new File([data],name,{type:mimeOf(name)});
+  let can=false;try{can=!!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){}
+  if(can){try{await navigator.share({files:[f]});return true}catch(e){if(e&&e.name==='AbortError')return false;if(e&&e.name==='NotAllowedError'){toast('Tap it once more to save or share the file.');return false}}}
+  try{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return true}
+  catch(e){toast('Could not save the file.');return false}}
+function lib(src){if(APP)src='lib/'+src.split('/').pop();return loaded[src]||(loaded[src]=new Promise((r,j)=>{const s=document.createElement('script');s.src=src;s.onload=r;s.onerror=()=>{delete loaded[src];j(new Error('load'))};document.head.appendChild(s)}))}
+const XLSX_SRC='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',PDF_SRC='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',AT_SRC='https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js';
+function fileBase(){const b=S.books.get(S.cur);const n=((b?b.name:'cashbook')+' '+rangeText()).replace(/[^\p{L}\p{M}\p{N}\- ]+/gu,'').trim().replace(/\s+/g,'-').toLowerCase().slice(0,80);return n||'cashbook'}
+const HEAD=['Date','Time','Party','Category','Payment mode','Remark','Cash in','Cash out','Profit share','Loan (+ received, − given)','Balance'];
+function exportRows(){const {L,F,tin,tout}=view();return {F,tin,tout,rows:F.map(e=>[e.date,t12(e.time),e.party||'',e.cat||'',e.mode||'',e.note||'',e.type==='in'?+e.amt:'',e.type==='out'?+e.amt:'',e.type==='wd'?+e.amt:'',isLoan(e.type)?(isIn(e.type)?+e.amt:-e.amt):'',L.bal.get(e.id)])}}
+async function toB64(data){const buf=typeof data==='string'?new TextEncoder().encode(data):data instanceof ArrayBuffer?new Uint8Array(data):new Uint8Array(await (data.arrayBuffer?data.arrayBuffer():new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=j;f.readAsArrayBuffer(data)})));let s='';for(let i=0;i<buf.length;i+=32768)s+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));return btoa(s)}
+const mimeOf=n=>/\.pdf$/i.test(n)?'application/pdf':/\.xlsx$/i.test(n)?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':/\.csv$/i.test(n)?'text/csv':/\.json$/i.test(n)?'application/json':'application/octet-stream';
+const canShareFiles=()=>{if(AND)return !!AND.shareFile;if(!(DESK||WEB)||!navigator.canShare)return false;try{return navigator.canShare({files:[new File(['x'],'t.pdf',{type:'application/pdf'})]})}catch(e){return false}};
+async function saveFile(name,data){
+  if(WEB&&IOS){S.shareNext=false;return iosFile(name,data)}
+  if(S.shareNext){const mode=S.shareNext;S.shareNext=false;
+    const bk=S.books.get(S.cur),subj='Cash Book – '+(bk?bk.name:'Report')+' – '+rangeText();
+    if(AND&&AND.shareFile){try{const b64=await toB64(data);if((mode==='email'&&AND.emailFile?AND.emailFile(name,b64,subj):AND.shareFile(name,b64,subj))==='ok')return true}catch(e){}toast('Could not open '+(mode==='email'?'email':'sharing')+', so the file is being saved instead.')}
+    else if(DESK||WEB){let shared=false;
+      if(navigator.canShare){try{const f=new File([data instanceof Blob?data:new Blob([data])],name,{type:mimeOf(name)});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:subj});shared=true}}catch(e){if(e&&e.name==='AbortError')return false}}
+      if(shared)return true;
+      if(mode==='email'){const ok=await saveFile(name,data);if(ok){try{location.href='mailto:?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent('Please find the attached '+name+'. It is in your Downloads folder, so attach it before sending.')}catch(e){}toast('Saved to Downloads. Your mail app opens next, so attach '+name+' there.')}return ok}
+      toast('Sharing is not available here, so the file is being saved instead.')}}
+  if(DESK||WEB){try{const blob=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('Saved to your Downloads folder: '+name+'. Your browser’s download list can open its folder.');return true}catch(e){toast('Could not save the file.');return false}}
+  if(AND){try{const where=AND.saveFile(name,await toB64(data));if(where){toast('Saved to '+where+': '+name);return true}}catch(e){}toast('Could not save the file.');return false}
+  if(!S.dl){toast('Saving files is not offered in this window. Open Cash Book in Claude on the web or the desktop app.');return false}
+  try{await S.dl.save({filename:name,data});toast('Saved '+name);return true}
+  catch(e){const c=e&&e.code;if(c==='declined')return false;if(c==='host_unavailable'){toast('This app cannot save files here. Open Cash Book in a browser or on your PC to save it.');return false}
+    if(c==='rate_limited'){toast('A save is already waiting for you. Try again in a moment.');return false}toast('Could not save the file.');return false}}
+function noRows(F){if(!F.length){toast('No entries in this view to export');return true}return false}
+async function exportCsv(){const {F,rows}=exportRows();if(noRows(F))return;
+  const q=v=>{const s=String(v??'');return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const csv='\ufeff'+[HEAD,...rows].map(r=>r.map(q).join(',')).join('\r\n');await saveFile(fileBase()+'.csv',csv)}
+/* ---------- reports: one model, rendered as a formatted PDF, Excel workbook or an in-app preview ---------- */
+const EXCEL_SRC='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',FONT_SRC='lib/cbfont.js';
+function filtersText(){const f=S.f,p=[];if(f.type)p.push(tyName(f.type)+' only');if(f.cat)p.push('Category: '+f.cat);if(f.mode)p.push('Mode: '+f.mode);if(f.party)p.push('Party: '+f.party);if(f.q.trim())p.push('Search: '+f.q.trim());return p.join(' · ')}
+function reportModel(){
+  const {L,F,tin,tout,twd,tlg,tlr}=view(),b=S.books.get(S.cur)||{name:'Cash book'};
+  const now=new Date(),gen=now.toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
+  const rows=F.map(e=>({date:e.date,time:e.time||'',party:e.party||'',cat:e.cat||'',mode:e.mode||'',note:e.note||'',type:e.type,amt:r2(+e.amt),ln:isLoan(e.type)?(isIn(e.type)?1:-1)*r2(+e.amt):null,bal:L.bal.get(e.id)}));
+  const tg=[];if(+b.tin>0||+b.tout>0){const T=sumIOW(L.arr),rec=T.i,sp=T.o,wdr=T.w;
+    if(+b.tin>0)tg.push(['Amount to receive',+b.tin],['Received so far',rec],['Left to receive',r2(+b.tin-rec)]);
+    if(+b.tout>0)tg.push(['Expense budget',+b.tout],['Spent so far',sp],['Budget left',r2(+b.tout-sp)]);
+    if(+b.tin>0&&+b.tout>0)tg.push(['Expected profit',r2(+b.tin-+b.tout)],['Profit so far',r2(rec-sp)]);
+    if(wdr)tg.push(['Profit share withdrawn',wdr],['Profit left after withdrawals',r2(rec-sp-wdr)])}
+  const who=SV.user?(SV.user.name||''):'';
+  return {book:b.name,period:rangeText(),filters:filtersText(),gen,who,loans:(S.cur?loanStatement(S.cur).loans:[]).map(x=>({title:(x.given?'Loan given to ':'Loan received from ')+x.other,given:x.given,date:x.loan.date,amt:r2(+x.loan.amt),note:x.loan.note||'',reps:x.reps.map(r=>({date:r.date,amt:r2(+r.amt),note:r.note||''})),paid:x.paid,due:x.due})),
+    count:F.length,tin,tout,twd,tlg,tlr,tln:r2(tlr-tlg),net:r2(tin-tout-twd-tlg+tlr),closing:L.end,rows,tg,
+    groups:[['monthly','Month'],['cat','Category'],['party','Party'],['mode','Payment mode'],['daily','Date']].map(([k,h])=>({k,title:REPN[k],head:h,rows:report(F,k)})),
+    file:fileBase()}}
+/* Indian grouping, for example 12,34,567.89 */
+const inrNum=n=>{const v=r2(+n||0),neg=v<0,[i,d]=Math.abs(v).toFixed(2).split('.');const l=i.slice(-3),h=i.slice(0,-3).replace(/\B(?=(\d{2})+(?!\d))/g,',');return (neg?'-':'')+(h?h+','+l:l)+'.'+d};
+const dmy=s=>pd(s).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+async function buildXlsx(M){
+  await lib(EXCEL_SRC);const XL=window.ExcelJS,wb=new XL.Workbook();wb.creator='Cash Book';wb.created=new Date();
+  const WD='FF7C3AED',LN='FF0E7490',NAVY='FF1F2A44',LINE='FFD9DEE7',ZEB='FFF5F7FB',SOFT='FFEEF2F8',IN='FF0B7A3E',OUT='FFC0392B';
+  const MONEY='[>=10000000]"₹"##\\,##\\,##\\,##0.00;[>=100000]"₹"##\\,##\\,##0.00;"₹"##,##0.00';
+  const MONEYN='[<=-10000000]-"₹"##\\,##\\,##\\,##0.00;[<=-100000]-"₹"##\\,##\\,##0.00;-"₹"##,##0.00',mf=v=>+v<0?MONEYN:MONEY;
+  const thin={style:'thin',color:{argb:LINE}},box={top:thin,left:thin,bottom:thin,right:thin};
+  const setup=(ws,land)=>{ws.pageSetup={paperSize:9,orientation:land?'landscape':'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.4,right:.4,top:.5,bottom:.6,header:.3,footer:.3}};
+    ws.headerFooter={oddFooter:'&L&8'+M.book.replace(/&/g,'&&')+' · '+M.period+'&R&8Page &P of &N'};ws.properties.defaultRowHeight=18};
+  const title=(ws,t,cols)=>{ws.mergeCells(1,1,1,cols);const c=ws.getCell(1,1);c.value=t;c.font={bold:true,size:16,color:{argb:NAVY}};ws.getRow(1).height=26;
+    ws.mergeCells(2,1,2,cols);const m=ws.getCell(2,1);m.value=M.book+'  ·  '+M.period+(M.filters?'  ·  '+M.filters:'')+'  ·  Generated '+M.gen;m.font={size:9,color:{argb:'FF566070'}}};
+  const header=(ws,r,vals)=>{const row=ws.getRow(r);vals.forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:NAVY}};c.alignment={vertical:'middle',horizontal:i>=vals.length-3&&vals.length>2?'right':'left'};c.border=box});row.height=22};
+  // Summary
+  {const ws=wb.addWorksheet('Summary',{views:[{showGridLines:false}]});ws.columns=[{width:28},{width:22}];setup(ws,false);title(ws,'Cash Book Report',2);
+    const kv=[['Book',M.book],['Period',M.period],['Filters',M.filters||'None'],['Generated on',M.gen]].concat(M.who?[['Prepared by',M.who]]:[]);
+    let r=4;for(const [k,v] of kv){ws.getCell(r,1).value=k;ws.getCell(r,1).font={color:{argb:'FF566070'}};ws.getCell(r,2).value=v;r++}
+    r++;header(ws,r,['Totals for this report','Amount']);r++;
+    const tot=[['Entries',M.count,null],['Cash in',M.tin,IN],['Cash out (expenses)',M.tout,OUT],['Profit share withdrawn',M.twd,WD],['Loans received from other books',M.tlr,LN],['Loans given to other books',M.tlg,LN],['Net for this report',M.net,null],['Book balance (all entries)',M.closing,null]];
+    tot.forEach(([k,v,col],i)=>{const a=ws.getCell(r,1),b=ws.getCell(r,2);a.value=k;b.value=v;a.border=b.border=box;if(i)b.numFmt=mf(v);b.alignment={horizontal:'right'};if(col)b.font={color:{argb:col},bold:true};if(i===6){a.font={bold:true};b.font={bold:true}}if(i%2){a.fill=b.fill={type:'pattern',pattern:'solid',fgColor:{argb:ZEB}}}r++});
+    if(M.tg.length){r++;header(ws,r,['Book targets','Amount']);r++;M.tg.forEach(([k,v],i)=>{const a=ws.getCell(r,1),b=ws.getCell(r,2);a.value=k;b.value=v;b.numFmt=mf(v);b.alignment={horizontal:'right'};a.border=b.border=box;if(i%2){a.fill=b.fill={type:'pattern',pattern:'solid',fgColor:{argb:ZEB}}}r++})}}
+  // Entries
+  {const ws=wb.addWorksheet('Entries');const H=['Date','Time','Party','Category','Payment mode','Remark','Cash in','Cash out','Profit share','Loans','Balance'];
+    ws.columns=[{width:13},{width:9},{width:24},{width:18},{width:15},{width:34},{width:15},{width:15},{width:15},{width:15},{width:16}];setup(ws,true);title(ws,'Entries',H.length);
+    const hr=4;header(ws,hr,H);ws.views=[{state:'frozen',ySplit:hr,showGridLines:false}];ws.autoFilter={from:{row:hr,column:1},to:{row:hr,column:H.length}};
+    ws.pageSetup.printTitlesRow=hr+':'+hr;
+    M.rows.forEach((e,i)=>{const row=ws.getRow(hr+1+i);row.values=[pd(e.date),t12(e.time),e.party,e.cat,e.mode,e.note,e.type==='in'?e.amt:null,e.type==='out'?e.amt:null,e.type==='wd'?e.amt:null,e.ln,e.bal];
+      row.getCell(1).numFmt='dd-mmm-yyyy';for(const c of [7,8,9,10,11]){row.getCell(c).numFmt=mf(row.getCell(c).value);row.getCell(c).alignment={horizontal:'right'}}
+      row.getCell(7).font={color:{argb:IN}};row.getCell(8).font={color:{argb:OUT}};row.getCell(9).font={color:{argb:WD}};row.getCell(10).font={color:{argb:LN}};row.getCell(6).alignment={wrapText:true,vertical:'top'};
+      for(let c=1;c<=H.length;c++){const x=row.getCell(c);x.border=box;if(i%2)x.fill={type:'pattern',pattern:'solid',fgColor:{argb:ZEB}}}});
+    const last=hr+M.rows.length,tr=ws.getRow(last+1);tr.getCell(1).value='Total';
+    tr.getCell(7).value={formula:'SUM(G'+(hr+1)+':G'+last+')',result:M.tin};tr.getCell(8).value={formula:'SUM(H'+(hr+1)+':H'+last+')',result:M.tout};tr.getCell(9).value={formula:'SUM(I'+(hr+1)+':I'+last+')',result:M.twd};tr.getCell(10).value={formula:'SUM(J'+(hr+1)+':J'+last+')',result:M.tln};tr.getCell(11).value=M.closing;
+    for(let c=1;c<=H.length;c++){const x=tr.getCell(c);x.font={bold:true,color:{argb:c===7?IN:c===8?OUT:c===9?WD:c===10?LN:NAVY}};x.fill={type:'pattern',pattern:'solid',fgColor:{argb:SOFT}};x.border={top:{style:'double',color:{argb:NAVY}},bottom:thin,left:thin,right:thin};if(c>=7){x.numFmt=c===11?mf(M.closing):c===10?mf(M.tln):MONEY;x.alignment={horizontal:'right'}}}
+    tr.getCell(6).value='Net '+inrNum(M.net);tr.getCell(6).alignment={horizontal:'right'}}
+  // Loan statement
+  if(M.loans.length){const ws=wb.addWorksheet('Loans');ws.columns=[{width:14},{width:46},{width:16},{width:16},{width:16}];setup(ws,false);title(ws,'Loan statement',5);
+    let r=4;header(ws,r,['Date','Details','Loan','Repaid','Still due']);r++;
+    for(const L of M.loans){const a=ws.getRow(r);a.values=[pd(L.date),L.title+(L.note?' · '+L.note:''),L.amt,null,null];a.getCell(1).numFmt='dd-mmm-yyyy';a.getCell(3).numFmt=MONEY;
+      for(let c=1;c<=5;c++){const x=a.getCell(c);x.border=box;x.font={bold:true,color:{argb:c===3?LN:NAVY}};x.fill={type:'pattern',pattern:'solid',fgColor:{argb:ZEB}}}r++;
+      for(const p of L.reps){const b=ws.getRow(r);b.values=[pd(p.date),'Repayment'+(p.note?' · '+p.note:''),null,p.amt,null];b.getCell(1).numFmt='dd-mmm-yyyy';b.getCell(4).numFmt=MONEY;for(let c=1;c<=5;c++)ws.getRow(r).getCell(c).border=box;r++}
+      const t=ws.getRow(r);t.values=['',L.due<=0?(L.due<0?'Cleared, repaid more than the loan':'Cleared'):'Still due',null,L.paid,L.due];t.getCell(4).numFmt=MONEY;t.getCell(5).numFmt=mf(L.due);
+      for(let c=1;c<=5;c++){const x=t.getCell(c);x.border={top:{style:'double',color:{argb:NAVY}},bottom:thin,left:thin,right:thin};x.font={bold:true,color:{argb:c===5?(L.due>0?LN:IN):NAVY}}}r+=2}}
+  // Summaries
+  for(const g of M.groups){const ws=wb.addWorksheet({monthly:'Monthly',cat:'Categories',party:'Parties',mode:'Payment modes',daily:'Daily'}[g.k]);
+    ws.columns=[{width:28},{width:10},{width:16},{width:16},{width:16},{width:16},{width:16}];setup(ws,false);title(ws,g.title,7);
+    const hr=4;header(ws,hr,[g.head,'Entries','Cash in','Cash out','Profit share','Loans','Net']);ws.views=[{state:'frozen',ySplit:hr,showGridLines:false}];
+    g.rows.forEach((r,i)=>{const row=ws.getRow(hr+1+i);row.values=[r.label,r.n,r.i,r.o,r.w||null,r.l||null,r2(r.i-r.o-(r.w||0)+(r.l||0))];
+      for(let c=1;c<=7;c++){const x=row.getCell(c);x.border=box;if(c>=3){x.numFmt=mf(x.value);x.alignment={horizontal:'right'}}if(i%2)x.fill={type:'pattern',pattern:'solid',fgColor:{argb:ZEB}}}
+      row.getCell(2).alignment={horizontal:'right'};row.getCell(3).font={color:{argb:IN}};row.getCell(4).font={color:{argb:OUT}};row.getCell(5).font={color:{argb:WD}};row.getCell(6).font={color:{argb:LN}};row.getCell(7).font={bold:true,color:{argb:r.i-r.o-(r.w||0)+(r.l||0)<0?OUT:NAVY}}});
+    const n=g.rows.length,tr=ws.getRow(hr+n+1),f=c=>({formula:'SUM('+c+(hr+1)+':'+c+(hr+n)+')'});
+    tr.values=['Total',{...f('B'),result:M.count},{...f('C'),result:M.tin},{...f('D'),result:M.tout},{...f('E'),result:M.twd},{...f('F'),result:M.tln},{...f('G'),result:M.net}];
+    for(let c=1;c<=7;c++){const x=tr.getCell(c);x.font={bold:true};x.fill={type:'pattern',pattern:'solid',fgColor:{argb:SOFT}};x.border={top:{style:'double',color:{argb:NAVY}},bottom:thin,left:thin,right:thin};if(c>=2)x.alignment={horizontal:'right'};if(c>=3)x.numFmt=c===7?mf(M.net):c===6?mf(M.tln):MONEY}}
+  return new Blob([await wb.xlsx.writeBuffer()],{type:mimeOf('x.xlsx')})}
+/* Hindi (Devanagari) text: drawn by the device's own text engine, which joins letters and matras correctly, then placed in the PDF as a sharp image */
+const DEVA=/[\u0900-\u097F\uA8E0-\uA8FF\u1CD0-\u1CFF]/,hasDeva=t=>DEVA.test(String(t||''));
+let devaReady=null;
+function loadDeva(){if(devaReady)return devaReady;devaReady=(async()=>{try{if(!window.FontFace||!document.fonts)return;await lib('lib/devafont.js');const D=window.CB_DEVA;if(!D)return;
+  const buf=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer};
+  for(const [w,k] of [['400','r'],['700','b']]){const ff=new FontFace('CBDeva',buf(D[k]),{weight:w});await ff.load();document.fonts.add(ff)}}catch(e){}})();return devaReady}
+const mkCanvas=(w,h)=>{if(window.cbCanvas)return window.cbCanvas(w,h);const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+function textImg(text,{pt=8,bold=false,color=[30,34,44],maxW=1e4,lh=1.5}={}){const K=4,font=(bold?'700 ':'400 ')+(pt*K)+'px CBDeva, "Noto Sans Devanagari", "Nirmala UI", Mangal, "DejaVu Sans", sans-serif';
+  const m=mkCanvas(8,8).getContext('2d');m.font=font;const lines=[];
+  for(const para of String(text).split(/\n/)){let cur='';for(const w of para.split(/\s+/)){const t=cur?cur+' '+w:w;if(cur&&m.measureText(t).width>maxW*K){lines.push(cur);cur=w}else cur=t}lines.push(cur)}
+  const wpx=Math.min(maxW*K,Math.ceil(Math.max(1,...lines.map(l=>m.measureText(l).width))))+4,LH=pt*lh*K,hpx=Math.ceil(lines.length*LH)+2;
+  const c=mkCanvas(wpx,hpx),g=c.getContext('2d');g.font=font;g.fillStyle='rgb('+color.join(',')+')';g.textBaseline='middle';
+  lines.forEach((l,i)=>g.fillText(l,0,i*LH+LH/2));return {data:c.toDataURL('image/png'),w:wpx/K,h:hpx/K,lines:lines.length}}
+async function buildPdf(M){
+  await lib(PDF_SRC);await lib(AT_SRC);let font='helvetica',R='Rs ';
+  const anyDeva=hasDeva(M.book)||hasDeva(M.filters)||M.rows.some(e=>hasDeva(e.party)||hasDeva(e.cat)||hasDeva(e.mode)||hasDeva(e.note))||M.groups.some(g=>g.rows.some(r=>hasDeva(r.label)));
+  if(anyDeva)await loadDeva();
+  try{await lib(FONT_SRC)}catch(e){}
+  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4',orientation:'landscape'});
+  if(window.CB_FONT){try{doc.addFileToVFS('cb-r.ttf',CB_FONT.r);doc.addFont('cb-r.ttf','cb','normal');doc.addFileToVFS('cb-b.ttf',CB_FONT.b);doc.addFont('cb-b.ttf','cb','bold');font='cb';R='₹'}catch(e){font='helvetica';R='Rs '}}
+  const W=doc.internal.pageSize.getWidth(),Hh=doc.internal.pageSize.getHeight(),mx=34,NAVY=[31,42,68],MUTE=[86,96,112],INC=[11,122,62],OUTC=[192,57,43],ZEB=[245,247,251],LN=[217,222,231];
+  const money=v=>v===''||v==null?'':(+v<0?'-':'')+R+inrNum(Math.abs(+v));
+  // first page heading
+  const dtext=(t,x,y,o)=>{if(hasDeva(t)){const im=textImg(t,{pt:o.pt,bold:o.bold,color:o.color||[86,96,112],maxW:o.maxW||W-2*mx,lh:1.35});doc.addImage(im.data,'PNG',x,y-o.pt*1.0,im.w,im.h);return true}return false};
+  if(!dtext(M.book,mx,50,{pt:19,bold:true,color:NAVY,maxW:W-2*mx-170})){doc.setFont(font,'bold');doc.setFontSize(19);doc.setTextColor(...NAVY);doc.text(M.book,mx,50,{maxWidth:W-2*mx-170})}
+  doc.setFont(font,'normal');doc.setFontSize(10);doc.setTextColor(...MUTE);doc.text('Cash Book Report',mx,68);
+  doc.setFontSize(9);doc.text(['Period: '+M.period,'Generated: '+M.gen].concat(M.who?['Prepared by: '+M.who]:[]),W-mx,44,{align:'right'});
+  doc.setDrawColor(10,92,255);doc.setLineWidth(2);doc.line(mx,80,W-mx,80);
+  let y=96;if(M.filters){if(!dtext('Filters: '+M.filters,mx,y,{pt:9})){doc.setFontSize(9);doc.setTextColor(...MUTE);doc.text('Filters: '+M.filters,mx,y)}y+=14}
+  // summary cards
+  const WDC=[124,58,237],LNC=[14,116,144],cards=[['Cash in',money(M.tin),INC],['Cash out',money(M.tout),OUTC]].concat(M.twd?[['Profit share',money(M.twd),WDC]]:[]).concat(M.tlg||M.tlr?[['Loans (net)',(M.tln>=0?'+':'')+money(M.tln),LNC]]:[]).concat([['Net',money(M.net),M.net<0?OUTC:NAVY],['Entries',String(M.count),NAVY]]),cw=(W-2*mx-(cards.length-1)*10)/cards.length;
+  cards.forEach(([k,v,c],i)=>{const x=mx+i*(cw+10);doc.setFillColor(...ZEB);doc.setDrawColor(...LN);doc.setLineWidth(.6);doc.roundedRect(x,y,cw,46,6,6,'FD');
+    doc.setFont(font,'normal');doc.setFontSize(8);doc.setTextColor(...MUTE);doc.text(k.toUpperCase(),x+10,y+16);doc.setFont(font,'bold');doc.setFontSize(12);doc.setTextColor(...c);doc.text(v,x+10,y+35,{maxWidth:cw-16})});
+  y+=60;
+  if(M.tg.length){doc.setFont(font,'normal');doc.setFontSize(8.5);doc.setTextColor(...MUTE);const t=M.tg.map(([k,v])=>k+' '+money(v)).join('   ·   ');const ls=doc.splitTextToSize('Book targets: '+t,W-2*mx);doc.text(ls,mx,y);y+=ls.length*11+6}
+  const devaCell=d=>{const t=Array.isArray(d.cell.text)?d.cell.text.join(' '):String(d.cell.text||'');if(!hasDeva(t))return;const st=d.cell.styles,pad=10,cw=(typeof st.cellWidth==='number'?st.cellWidth:120)-pad;
+      const im=textImg(t,{pt:st.fontSize,bold:st.fontStyle==='bold',color:Array.isArray(st.textColor)?st.textColor:typeof st.textColor==='number'?[st.textColor,st.textColor,st.textColor]:[30,34,44],maxW:cw,lh:1.4});
+      d.cell.cbImg=im;d.cell.text=[' '];st.minCellHeight=Math.max(st.minCellHeight||0,im.h+8)};
+  const devaDraw=d=>{const im=d.cell.cbImg;if(!im)return;const p=d.cell.padding('left'),t=d.cell.padding('top');const x=d.cell.styles.halign==='right'?d.cell.x+d.cell.width-d.cell.padding('right')-im.w:d.cell.x+p;doc.addImage(im.data,'PNG',x,d.cell.y+t,im.w,im.h)};
+  const common={theme:'grid',didDrawCell:devaDraw,styles:{font,fontSize:8,cellPadding:{top:4,bottom:4,left:5,right:5},lineColor:LN,lineWidth:.5,textColor:[30,34,44],valign:'top'},
+    headStyles:{font,fontStyle:'bold',fillColor:NAVY,textColor:255,lineColor:NAVY},alternateRowStyles:{fillColor:ZEB},footStyles:{font,fontStyle:'bold',fillColor:[238,242,248],textColor:NAVY,lineColor:LN},
+    margin:{left:mx,right:mx,top:54,bottom:40}};
+  doc.autoTable({...common,startY:y,showFoot:'lastPage',
+    head:[['Date','Party','Category','Mode','Remark','Cash in','Cash out','Profit share','Loans','Balance']],
+    body:M.rows.map(e=>[dmy(e.date)+(e.time?'\n'+t12(e.time):''),e.party,e.cat,e.mode,e.note,e.type==='in'?money(e.amt):'',e.type==='out'?money(e.amt):'',e.type==='wd'?money(e.amt):'',e.ln==null?'':(e.ln>0?'+':'')+money(e.ln),money(e.bal)]),
+    foot:[[{content:'Total  ·  '+M.count+' '+(M.count===1?'entry':'entries'),colSpan:5},money(M.tin),money(M.tout),money(M.twd),(M.tln>0?'+':'')+money(M.tln),money(M.closing)]],
+    columnStyles:{0:{cellWidth:58},1:{cellWidth:96},2:{cellWidth:64},3:{cellWidth:56},4:{cellWidth:W-2*mx-656},5:{halign:'right',cellWidth:74,textColor:INC},6:{halign:'right',cellWidth:74,textColor:OUTC},7:{halign:'right',cellWidth:74,textColor:WDC},8:{halign:'right',cellWidth:74,textColor:LNC},9:{halign:'right',cellWidth:86}},
+    didParseCell:d=>{if(d.section!=='body'&&d.column.index>=5)d.cell.styles.halign='right';if(anyDeva)devaCell(d)}});
+  // summary tables
+  for(const g of M.groups.filter(g=>g.k!=='daily')){if(!g.rows.length)continue;let yy=doc.lastAutoTable.finalY+26;if(yy>Hh-120){doc.addPage();yy=60}
+    doc.setFont(font,'bold');doc.setFontSize(11);doc.setTextColor(...NAVY);doc.text(g.title,mx,yy);
+    doc.autoTable({...common,startY:yy+8,showFoot:'lastPage',head:[[g.head,'Entries','Cash in','Cash out','Profit share','Loans','Net']],
+      body:g.rows.map(r=>[r.label,String(r.n),money(r.i),money(r.o),r.w?money(r.w):'',r.l?(r.l>0?'+':'')+money(r.l):'',money(r2(r.i-r.o-(r.w||0)+(r.l||0)))]),foot:[['Total',String(M.count),money(M.tin),money(M.tout),money(M.twd),(M.tln>0?'+':'')+money(M.tln),money(M.net)]],
+      columnStyles:{0:{cellWidth:W-2*mx-568},1:{halign:'right',cellWidth:56},2:{halign:'right',cellWidth:100,textColor:INC},3:{halign:'right',cellWidth:100,textColor:OUTC},4:{halign:'right',cellWidth:96,textColor:WDC},5:{halign:'right',cellWidth:96,textColor:LNC},6:{halign:'right',cellWidth:120,fontStyle:'bold'}},
+      didParseCell:d=>{if(d.section!=='body'&&d.column.index>=1)d.cell.styles.halign='right';if(anyDeva)devaCell(d)}})}
+  if(M.loans.length){let yy=doc.lastAutoTable.finalY+26;if(yy>Hh-140){doc.addPage();yy=60}
+    doc.setFont(font,'bold');doc.setFontSize(11);doc.setTextColor(...NAVY);doc.text('Loan statement',mx,yy);
+    const body=[];for(const L of M.loans){body.push([{content:dmy(L.date),styles:{fontStyle:'bold'}},{content:L.title+(L.note?' · '+L.note:''),styles:{fontStyle:'bold'}},{content:money(L.amt),styles:{fontStyle:'bold',textColor:LNC}},'','']);
+      for(const p of L.reps)body.push([dmy(p.date),'Repayment'+(p.note?' · '+p.note:''),'',money(p.amt),'']);
+      body.push([{content:L.due<=0?(L.due<0?'Cleared, repaid more than the loan':'Cleared'):'Still due',colSpan:3,styles:{fontStyle:'bold',halign:'right'}},{content:money(L.paid),styles:{fontStyle:'bold'}},{content:money(L.due),styles:{fontStyle:'bold',textColor:L.due>0?LNC:INC}}])}
+    doc.autoTable({...common,startY:yy+8,head:[['Date','Details','Loan','Repaid','Still due']],body,
+      columnStyles:{0:{cellWidth:70},1:{cellWidth:W-2*mx-370},2:{halign:'right',cellWidth:100},3:{halign:'right',cellWidth:100},4:{halign:'right',cellWidth:100}},
+      didParseCell:d=>{if(d.section==='head'&&d.column.index>=2)d.cell.styles.halign='right';if(anyDeva)devaCell(d)}})}
+  // running header and footer
+  const n=doc.internal.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont(font,'normal');doc.setFontSize(7.5);doc.setTextColor(...MUTE);
+    if(i>1){if(!dtext(M.book+'  ·  '+M.period,mx,30,{pt:7.5}))doc.text(M.book+'  ·  '+M.period,mx,30);doc.setFont(font,'normal');doc.setFontSize(7.5);doc.setTextColor(...MUTE);doc.setDrawColor(...LN);doc.setLineWidth(.5);doc.line(mx,36,W-mx,36)}
+    doc.setDrawColor(...LN);doc.line(mx,Hh-28,W-mx,Hh-28);doc.text('Cash Book  ·  Generated '+M.gen,mx,Hh-16);doc.text('Page '+i+' of '+n,W-mx,Hh-16,{align:'right'})}
+  return doc.output('blob')}
+async function exportXls(){const M=reportModel();if(noRows(M.rows))return;toast('Preparing Excel file…');let b;try{b=await buildXlsx(M)}catch(e){toast('Could not load the Excel tool. Check your connection.');return}await saveFile(M.file+'.xlsx',b)}
+async function exportPdf(){const M=reportModel();if(noRows(M.rows))return;toast('Preparing PDF…');let b;try{b=await buildPdf(M)}catch(e){toast('Could not load the PDF tool. Check your connection.');return}await saveFile(M.file+'.pdf',b)}
+/* open a report without saving it */
+function previewHtml(M){const t=(head,rows,foot,num)=>'<div class="pvt"><table><thead><tr>'+head.map((h,i)=>'<th'+(num.includes(i)?' class="n"':'')+'>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((c,i)=>'<td'+(num.includes(i)?' class="n"':'')+'>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody>'+(foot?'<tfoot><tr>'+foot.map((c,i)=>'<td'+(num.includes(i)?' class="n"':'')+'>'+esc(c)+'</td>').join('')+'</tr></tfoot>':'')+'</table></div>';
+  const m=v=>v===''||v==null?'':(+v<0?'-':'')+'₹'+inrNum(Math.abs(+v));
+  let h='<div class="pvh"><b>'+esc(M.book)+'</b><small>'+esc(M.period+(M.filters?' · '+M.filters:'')+' · Generated '+M.gen)+'</small></div>';
+  h+='<div class="tgrid"><div class="tc i"><span>Cash in</span><b>'+m(M.tin)+'</b></div><div class="tc o"><span>Cash out</span><b>'+m(M.tout)+'</b></div>'+(M.twd?'<div class="tc w"><span>Profit share</span><b>'+m(M.twd)+'</b></div>':'')+(M.tlg||M.tlr?'<div class="tc"><span>Loans (net)</span><b class="cln">'+(M.tln>0?'+':'')+m(M.tln)+'</b></div>':'')+'<div class="tc"><span>Net</span><b class="'+(M.net<0?'neg':'')+'">'+m(M.net)+'</b></div><div class="tc"><span>Entries</span><b>'+M.count+'</b></div></div>';
+  h+='<p class="pvsw">Swipe a table sideways to see all its columns.</p>';
+  h+='<h3 class="pch">Entries</h3>'+t(['Date','Party','Category','Mode','Remark','Cash in','Cash out','Profit share','Loans','Balance'],M.rows.slice(0,1000).map(e=>[dmy(e.date),e.party,e.cat,e.mode,e.note,e.type==='in'?m(e.amt):'',e.type==='out'?m(e.amt):'',e.type==='wd'?m(e.amt):'',e.ln==null?'':(e.ln>0?'+':'')+m(e.ln),m(e.bal)]),['Total','','','','',m(M.tin),m(M.tout),m(M.twd),(M.tln>0?'+':'')+m(M.tln),m(M.closing)],[5,6,7,8,9]);
+  if(M.rows.length>1000)h+='<p class="hint">Showing the first 1,000 entries. The file has all of them.</p>';
+  for(const g of M.groups.filter(g=>g.k!=='daily'))if(g.rows.length)h+='<h3 class="pch">'+esc(g.title)+'</h3>'+t([g.head,'Entries','Cash in','Cash out','Profit share','Loans','Net'],g.rows.map(r=>[r.label,r.n,m(r.i),m(r.o),r.w?m(r.w):'',r.l?(r.l>0?'+':'')+m(r.l):'',m(r2(r.i-r.o-(r.w||0)+(r.l||0)))]),['Total',M.count,m(M.tin),m(M.tout),m(M.twd),(M.tln>0?'+':'')+m(M.tln),m(M.net)],[1,2,3,4,5,6]);
+  if(M.loans.length)h+='<h3 class="pch">Loan statement</h3>'+t(['Date','Details','Loan','Repaid','Still due'],M.loans.flatMap(L=>[[dmy(L.date),L.title+(L.note?' · '+L.note:''),m(L.amt),'',''],...L.reps.map(p=>[dmy(p.date),'Repayment'+(p.note?' · '+p.note:''),'',m(p.amt),'']),['',L.due<=0?'Cleared':'Still due','',m(L.paid),m(L.due)]]),null,[2,3,4]);
+  return h}
+let pvUrl='';
+function showPreview(title,html,url){const d=$('#pvd');$('#pvT').textContent=title;if(pvUrl){URL.revokeObjectURL(pvUrl);pvUrl=''}
+  const B=$('#pvB');if(url){pvUrl=url;B.innerHTML='<iframe class="pvf" title="'+esc(title)+'" src="'+url+'"></iframe>'}else B.innerHTML=html;if(!d.open)d.showModal()}
+async function openBlob(kind,M,blob,name){const what=kind==='pdf'?'PDF':'Excel';
+  if(AND&&AND.openFile){let r='err';try{r=AND.openFile(name,await toB64(blob))}catch(e){}
+    if(r==='ok')return;
+    showPreview(what+' preview',previewHtml(M));toast(r==='noapp'?'No app on this phone opens '+what+' files, so here is a preview. Use Save or Share for the file.':'Could not open the '+what+' file, so here is a preview.');return}
+  if(WEB&&TOUCH){showPreview(M.book,previewHtml(M));return}
+  if(kind==='pdf'){showPreview(M.book+' · PDF','',URL.createObjectURL(blob));return}
+  showPreview(M.book+' · Excel preview',previewHtml(M))}
+window.cbSaved=r=>{toast(r==='ok'?'Saved':r==='cancel'?'Not saved':r==='noapp'?'This phone has no app to choose a folder, so use Share or try again.':'Could not save the file.')};
+async function saveAsFile(name,blob){
+  if(AND&&AND.saveAs){try{if(AND.saveAs(name,await toB64(blob))==='ok')return true}catch(e){}return saveFile(name,blob)}
+  if(window.showSaveFilePicker&&!(WEB&&IOS)){try{const pdf=/\.pdf$/i.test(name);const h=await window.showSaveFilePicker({suggestedName:name,types:[{description:pdf?'PDF report':'Excel report',accept:{[mimeOf(name)]:[pdf?'.pdf':'.xlsx']}}]});
+    const w=await h.createWritable();await w.write(blob);await w.close();toast('Saved '+(h.name||name));return true}catch(e){if(e&&e.name==='AbortError')return false}}
+  return saveFile(name,blob)}
+const RA={kind:null,M:null,blob:null,name:''};
+function reportMenu(kind){const M=reportModel();if(noRows(M.rows))return;Object.assign(RA,{kind,M,blob:null,name:M.file+(kind==='pdf'?'.pdf':'.xlsx')});
+  $('#raT').textContent=(kind==='pdf'?'PDF':'Excel')+' report';$('#raP').textContent=M.book+' · '+M.period+' · '+ents(M.count);
+  $('#rad [data-ra="share"]').hidden=!canShareFiles();$('#rad [data-ra="email"]').hidden=!((AND&&AND.emailFile)||DESK||(WEB&&!IOS));$('#rad').showModal();if(WEB)webReport(kind,M)}
+async function webReport(kind,M){const bs=[...document.querySelectorAll('#rad [data-ra]')],p=$('#raP'),t=p.textContent;
+  if(IOS){$('#rad [data-ra="open"]').textContent='View';$('#rad [data-ra="save"]').textContent='Save or share';$('#rad [data-ra="share"]').hidden=true;
+    $('#raH').textContent='View shows it here. Save or share gives you Save to Files, WhatsApp, Mail and Print.'}
+  for(const b of bs)b.disabled=true;p.textContent=t+' · Preparing…';
+  try{const b=kind==='pdf'?await buildPdf(M):await buildXlsx(M);if(RA.M!==M)return;RA.blob=b;p.textContent=t;for(const x of bs)x.disabled=false}
+  catch(e){if(RA.M!==M)return;for(const x of bs)x.disabled=false;$('#rad').close();toast('Could not make the '+(kind==='pdf'?'PDF':'Excel')+' file. Check your connection.')}}
+async function reportAct(a){const kind=RA.kind;if(!kind)return;$('#rad').close();
+  let blob=RA.blob;if(!blob){toast(kind==='pdf'?'Preparing PDF…':'Preparing Excel file…');try{blob=RA.blob=kind==='pdf'?await buildPdf(RA.M):await buildXlsx(RA.M)}catch(e){toast('Could not load the '+(kind==='pdf'?'PDF':'Excel')+' tool. Check your connection.');return}}
+  if(a==='open')return openBlob(kind,RA.M,blob,RA.name);
+  if(a==='save')return saveAsFile(RA.name,blob);
+  S.shareNext=a;try{await saveFile(RA.name,blob)}finally{S.shareNext=false}}
+async function backup(){const data={app:'cashbook',version:1,exported:new Date().toISOString(),books:bookList(),entries:[...S.entries.values()],settings:S.settings};
+  await saveFile('cashbook-backup-'+ymd(new Date())+'.json',JSON.stringify(data,null,1))}
+async function restore(file){
+  let o;try{o=JSON.parse(await file.text())}catch(e){toast('That file is not a Cash Book backup');return}
+  if(!o||o.app!=='cashbook'||!Array.isArray(o.books)||!Array.isArray(o.entries)){toast('That file is not a Cash Book backup');return}
+  const clean=x=>x&&typeof x.id==='string'&&/^[\w\-.~:@+]{1,120}$/.test(x.id);
+  const books=o.books.filter(clean).map(b=>({id:b.id,name:String(b.name||'Book').slice(0,60),created:+b.created||Date.now(),tin:+b.tin>0?r2(+b.tin):null,tout:+b.tout>0?r2(+b.tout):null}));
+  const entries=o.entries.filter(clean).filter(e=>+e.amt>0&&/^\d{4}-\d{2}-\d{2}$/.test(e.date)).map(e=>({id:e.id,book:String(e.book),type:['out','wd','lg','lr','rp','rr'].includes(e.type)?e.type:'in',link:typeof e.link==='string'?e.link.slice(0,40):'',amt:r2(+e.amt),date:e.date,time:/^\d{2}:\d{2}$/.test(e.time)?e.time:'',party:String(e.party||'').slice(0,80),note:String(e.note||'').slice(0,200),cat:String(e.cat||'').slice(0,60),mode:String(e.mode||'').slice(0,40),att:typeof e.att==='string'?e.att:'',attType:typeof e.attType==='string'?e.attType:'',created:+e.created||Date.now(),updated:+e.updated||Date.now()}));
+  const r=await ask({title:'Restore backup',text:'This backup has '+plural(books.length,'book')+' and '+plural(entries.length,'entry').replace('entrys','entries')+'. Add it to what is here, or replace everything here with it?',ok:'Add to my books',alt:'Replace everything'});
+  if(!r)return;
+  try{
+    if(r.b==='alt'){const c=await ask({title:'Replace everything?',text:'This deletes all '+plural(S.entries.size,'entry').replace('entrys','entries')+' and '+plural(S.books.size,'book')+' here before loading the backup.',ok:'Delete and restore',danger:true});if(!c)return;
+      await batch([...S.entries.keys()],id=>store.delEntry(id));await batch([...S.books.keys()],id=>store.delBook(id))}
+    await batch(books,b=>store.putBook(b));await batch(entries,e=>store.putEntry(e));
+    if(o.settings){const st=o.settings;for(const k of ['cats','modes','parties'])if(Array.isArray(st[k]))for(const v of st[k])if(typeof v==='string'&&v&&!sameCi(S.settings[k],v))S.settings[k].push(v.slice(0,80));await store.putSettings()}
+    toast('Backup restored');
+  }catch(e){toast('The restore stopped part way. Try again to load the rest.')}}
+
+/* ---------- events ---------- */
+$('#bookBtn').onclick=()=>{drawBooks();$('#bd').showModal()};
+$('#setBtn').onclick=()=>{drawSettings();$('#sd').showModal()};
+document.addEventListener('click',ev=>{const c=ev.target.closest('[data-close]');if(c)c.closest('dialog').close()});
+$('#addIn').onclick=()=>openEntry(null,'in');$('#addOut').onclick=()=>openEntry(null,'out');
+for(const b of document.querySelectorAll('[data-add]'))b.onclick=()=>openEntry(null,b.dataset.add);
+$('#fBtn').onclick=()=>{const f=$('#filters'),o=!f.classList.contains('open');f.classList.toggle('open',o);$('#fBtn').setAttribute('aria-expanded',o)};
+const xm=$('#xMenu');$('#xBtn').onclick=ev=>{ev.stopPropagation();xm.hidden=!xm.hidden;$('#xBtn').setAttribute('aria-expanded',!xm.hidden)};
+document.addEventListener('click',ev=>{if(!xm.hidden&&!ev.target.closest('#xMenu')){xm.hidden=true;$('#xBtn').setAttribute('aria-expanded',false)}else if(ev.target.closest('#xMenu button')){xm.hidden=true}});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!xm.hidden){xm.hidden=true;$('#xBtn').focus()}});
+wireAcct();
+document.addEventListener('click',ev=>{if(!ev.target.closest('#tgEdit'))return;const b=S.books.get(S.cur);if(!b)return;
+  $('#tgT').textContent='Targets for '+b.name;$('#tgIn').value=+b.tin>0?String(b.tin):'';$('#tgOut').value=+b.tout>0?String(b.tout):'';$('#tgErr').textContent='';
+  $('#tgNote').textContent=SV.user&&SV.noTargets?'Your server needs the targets update, so for now these stay on this '+DEV+' only.':'';$('#tgd').showModal()});
+$('#tgf').onsubmit=async ev=>{ev.preventDefault();const b=S.books.get(S.cur);if(!b)return;
+  const rd=id=>{const v=$(id).value.trim();if(!v)return null;const x=r2(calc(v));return isFinite(x)&&x>=0?x:NaN};
+  const tin=rd('#tgIn'),tout=rd('#tgOut');
+  if(Number.isNaN(tin)||Number.isNaN(tout)){$('#tgErr').textContent='Enter amounts of zero or more, or leave a box empty.';return}
+  $('#tgd').close();try{await store.putBook({...b,tin:tin||null,tout:tout||null});toast('Targets saved')}catch(e){}};
+$('#shF').onsubmit=ev=>{ev.preventDefault();shareAdd($('#shE').value.trim())};
+$('#shAcc').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.shareAcc=b.dataset.acc;for(const x of $('#shAcc').querySelectorAll('button'))x.className=x.dataset.acc===S.shareAcc?'on in':'';$('#shPty').hidden=S.shareAcc!=='party'};
+$('#shBody').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.unshare)shareRemove(b.dataset.unshare,false);else if(b.dataset.leave)shareRemove(myId(),true)});
+$('#bl').addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t)return;
+  if(t.dataset.share){$('#bd').close();openShare(t.dataset.share)}
+  else if(t.dataset.leave){S.shareBook=t.dataset.leave;shareRemove(myId(),true).then(()=>{if(!$('#bd').open)$('#bd').showModal();drawBooks()})}});
+$('#trF').onsubmit=ev=>{ev.preventDefault();saveTransfer()};
+$('#lnlist').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.id){const e=S.entries.get(b.dataset.id);if(e)openTransfer(e);return}
+  if(b.dataset.lopen){const e=S.entries.get(b.dataset.lopen);if(e)openTransfer(e);return}
+  if(b.dataset.repay){const x=loanStatement(S.cur).loans.find(y=>y.loan.id===b.dataset.repay);if(x)openTransfer(null,x)}});
+$('#tlnBox').onclick=()=>{if(!$('#loanTab').hidden){S.tab='loans';render()}};$('#trDel').onclick=deleteTransfer;$('#trBtn').onclick=()=>openTransfer(null);$('#toTr').onclick=()=>openTransfer(null);
+$('#tIn').onclick=()=>setType('in');$('#tOut').onclick=()=>setType('out');$('#tWd').onclick=()=>setType('wd');
+$('#eAmt').oninput=showCalc;
+$('#eModes').onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-addm')){const d=$('#ed');const r=await ask({title:'Add a payment mode',input:'',ok:'Add'});if(!d.open)d.showModal();if(!r||!r.v)return;const ex=sameCi(allModes(),r.v);if(!ex){S.settings.modes.push(r.v);store.putSettings().catch(()=>{})}ED.mode=ex||r.v;modeChips();return}
+  ED.mode=ED.mode===b.dataset.m?'':b.dataset.m;modeChips()};
+$('#ef').onsubmit=ev=>{ev.preventDefault();saveEntry(false)};
+$('#eNew').onclick=()=>saveEntry(true);
+$('#eDel').onclick=async()=>{const e=S.entries.get(ED.id);if(!e)return;$('#ed').close();await delEntries([e.id])};
+$('#eFile').onchange=async()=>{const f=$('#eFile').files[0];if(!f)return;
+  if(!S.assets&&S.mode==='cloud'){$('#eErr').textContent='Bills can only be attached by the owner of this app, in Claude.';$('#eFile').value='';return}
+  ED.busy=true;attView();
+  if(!S.assets){try{const blob=await compress(f);const key='local:'+newId();await idb.put(key,blob);ED.att=key;ED.attType=f.type==='application/pdf'?'application/pdf':(blob.type||f.type)}catch(e){$('#eErr').textContent='Could not save that bill on this device.'}ED.busy=false;$('#eFile').value='';attView();return}
+  try{const blob=await compress(f);const res=await S.assets.upload(blob.type?blob:new Blob([blob],{type:f.type}));ED.att=res.id;ED.attType=res.contentType||f.type}catch(e){$('#eErr').textContent='Could not attach that file. Try a photo or PDF.'}
+  ED.busy=false;$('#eFile').value='';attView()};
+$('#attPrev').onclick=async ev=>{if(!ev.target.closest('[data-rmatt]'))return;const old=ED.att;ED.att='';ED.attType='';attView();
+  const inUse=[...S.entries.values()].some(e=>e.att===old&&e.id!==ED.id);if(old&&!inUse){if(old.startsWith('local:'))idb.del(old).catch(()=>{});else if(S.assets)S.assets.delete(old).catch(()=>{})}};
+async function delEntries(ids){const old=ids.map(id=>S.entries.get(id)).filter(Boolean);if(!old.length)return;
+  try{await batch(old,e=>store.delEntry(e.id));S.sel.clear();toast('Deleted '+plural(old.length,'entry').replace('entrys','entries'),async()=>{try{await batch(old,e=>store.putEntry({...e}));toast('Restored')}catch(e){}})}catch(e){}}
+$('#list').onclick=ev=>{
+  if(ev.target.closest('[data-more]')){S.limit+=300;render();return}
+  if(ev.target.closest('[data-clear]')){clearFilters();return}
+  const b=ev.target.closest('.ent');if(!b)return;const id=b.dataset.id;
+  if(b.dataset.gbook){const e=S.entries.get(id);if(!e)return;if(S.cur!==e.book&&S.books.has(e.book)){S.cur=e.book;savePrefs();render()}openEntry(e);return}
+  if(S.selecting){S.sel.has(id)?S.sel.delete(id):S.sel.add(id);render();return}
+  const e=S.entries.get(id);if(e)openEntry(e)};
+$('#qAll').onclick=()=>{S.f.all=!S.f.all;S.limit=300;if(S.f.all){S.selecting=false;S.sel.clear()}render();$('#q').focus()};
+$('#list').addEventListener('submit',ev=>{if(ev.target.id!=='firstBook')return;ev.preventDefault();createBook($('#fbName').value)});
+$('#bf').onsubmit=async ev=>{ev.preventDefault();const n=$('#bName').value;$('#bName').value='';await createBook(n);drawBooks()};
+$('#bl').onclick=async ev=>{const t=ev.target.closest('button');if(!t)return;
+  if(t.dataset.open){S.cur=t.dataset.open;S.sel.clear();S.limit=300;savePrefs();render();$('#bd').close();return}
+  const id=t.dataset.ren||t.dataset.dup||t.dataset.delb;const b=S.books.get(id);if(!b)return;const bd=$('#bd');
+  if(t.dataset.ren){const r=await ask({title:'Rename book',input:b.name,ok:'Rename'});if(r&&r.v){try{await store.putBook({...b,name:r.v.slice(0,60)})}catch(e){}}}
+  else if(t.dataset.dup){const r=await ask({title:'Duplicate book',text:'Make a copy of '+b.name+'?',input:b.name+' copy',ok:'Copy with entries',alt:'Copy as empty book'});
+    if(r){const nb={id:newId(),name:(r.v||b.name+' copy').slice(0,60),created:Date.now()};try{await store.putBook(nb);if(r.b==='ok'){const es=[...S.entries.values()].filter(e=>e.book===id);await batch(es,e=>store.putEntry({...e,id:newId(),book:nb.id,created:Date.now(),link:''}))}toast('Book copied')}catch(e){}}}
+  else{if(!mine(b))return;try{await deleteForever(b)}catch(e){toast('Could not delete. Nothing was removed.')}}
+  if(!bd.open)bd.showModal();drawBooks()};
+$('#sTabs').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.sTab=b.dataset.s;drawSettings()};
+$('#sBody').addEventListener('submit',async ev=>{if(ev.target.id!=='sAdd')return;ev.preventDefault();const v=$('#sNew').value.trim();if(!v)return;const t=S.sTab;
+  const all=t==='cats'?allCats():t==='modes'?allModes():allParties();if(sameCi(all,v)){toast(v+' is already in the list');return}
+  S.settings[t].push(v.slice(0,80));try{await store.putSettings()}catch(e){}drawSettings()});
+$('#sBody').addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;const sd=$('#sd');
+  if(b.id==='bkSave')return backup();
+  if(b.id==='bkLoad')return $('#rFile').click();
+  if(b.id==='instGo'){try{await S.desktop.install.request()}catch(e){}return drawSettings()}
+  if(b.id==='instOpen'){try{await S.desktop.install.open()}catch(e){}return}
+  const t=S.sTab;
+  if(b.dataset.sren){await renameVal(t,b.dataset.sren);if(!sd.open)sd.showModal();drawSettings()}
+  else if(b.dataset.sdel){const v=b.dataset.sdel;const r=await ask({title:'Remove '+v+'?',text:'It leaves the list of suggestions. Entries that already use it keep it.',ok:'Remove',danger:true});
+    if(r){S.settings[t]=S.settings[t].filter(x=>x!==v);try{await store.putSettings()}catch(e){}}if(!sd.open)sd.showModal();drawSettings()}});
+$('#rFile').onchange=async()=>{const f=$('#rFile').files[0];$('#rFile').value='';if(f){const sd=$('#sd');await restore(f);if(!sd.open)sd.showModal();drawSettings()}};
+$('#plist').addEventListener('click',ev=>{const b=ev.target.closest('[data-pk]');if(b)openParty(b.dataset.pk)});
+$('#pcL').addEventListener('click',ev=>{const b=ev.target.closest('[data-id]');if(!b)return;const e=S.entries.get(b.dataset.id);if(e)openEntry(e)});
+function savePt(g,ch){const book=S.books.get(S.cur);if(!book||!mine(book))return;const k=book.id+'|'+g.key,old=S.ptg.get(k)||{book:book.id,party:g.name,kind:g.kind,total:null,adds:[]};
+  const p={...old,party:g.name,kind:old.kind||g.kind,adds:[...(old.adds||[])],...ch};if(!(+p.total>0)&&!p.adds.length){if(S.ptg.has(k))store.delPtg(k)}else store.putPtg(p)}
+const svNote=()=>SV.user&&SV.ptTable===false?'Your server needs the party work values update, so for now these stay on this '+DEV+' only.':'';
+function pcClose(){$('#pcF').hidden=true;$('#pcW').hidden=true;drawPcard()}
+$('#pcEd').onclick=()=>{const g=curParty();if(!g)return;pcKind(g.kind);$('#pcA').value=g.base!=null?String(g.base):'';$('#pcErr').textContent='';
+  $('#pcNote').textContent=svNote();$('#pcW').hidden=true;$('#pcF').hidden=false;drawPcard();$('#pcA').focus()};
+function openWork(a){S.pcWa=a?a.id:null;$('#pcWT').textContent=a?'Edit added work':'Add work';$('#pcWd').value=a&&a.date||ymd(new Date());$('#pcWa2').value=a?String(a.amt):'';$('#pcWn').value=a&&a.note||'';$('#pcWErr').textContent=svNote();$('#pcWRm').hidden=!a;
+  $('#pcF').hidden=true;$('#pcW').hidden=false;drawPcard();$('#pcWa2').focus()}
+$('#pcWa').onclick=()=>openWork(null);
+$('#pcWV').addEventListener('click',ev=>{const g=curParty();if(!g)return;const b=ev.target.closest('button');if(!b)return;if(b.dataset.wbase!==undefined)$('#pcEd').onclick();else if(b.dataset.wa){const a=g.adds.find(x=>String(x.id)===b.dataset.wa);if(a)openWork(a)}});
+for(const b of document.querySelectorAll('#pcd [data-pccancel]'))b.onclick=pcClose;
+$('#pcW').onsubmit=ev=>{ev.preventDefault();const g=curParty();if(!g)return;const v=$('#pcWa2').value.trim(),x=r2(calc(v)),d=$('#pcWd').value;
+  if(!(isFinite(x)&&x>0)){$('#pcWErr').textContent='Enter an amount more than zero.';return}
+  const book=S.books.get(S.cur),old=S.ptg.get(book.id+'|'+g.key),adds=[...((old&&old.adds)||[])];const a={id:S.pcWa||newId(),date:/^\d{4}-\d{2}-\d{2}$/.test(d)?d:ymd(new Date()),amt:x,note:$('#pcWn').value.trim().slice(0,120)};
+  const i=adds.findIndex(y=>String(y.id)===String(a.id));if(i>=0)adds[i]=a;else adds.push(a);savePt(g,{adds});toast(i>=0?'Added work updated':'Added work saved');pcClose()};
+$('#pcWRm').onclick=()=>{const g=curParty();if(!g||!S.pcWa)return;const book=S.books.get(S.cur),old=S.ptg.get(book.id+'|'+g.key);if(!old)return;savePt(g,{adds:(old.adds||[]).filter(y=>String(y.id)!==String(S.pcWa))});toast('Added work removed');pcClose()};
+$('#pcK').onclick=ev=>{const b=ev.target.closest('button');if(b)pcKind(b.dataset.k)};
+$('#pcF').onsubmit=ev=>{ev.preventDefault();const g=curParty(),book=S.books.get(S.cur);if(!g||!book||!mine(book))return;
+  const v=$('#pcA').value.trim(),x=v?r2(calc(v)):null;
+  if(v&&!(isFinite(x)&&x>0)){$('#pcErr').textContent='Enter an amount more than zero, or leave it empty to remove it.';return}
+  savePt(g,{kind:S.pcK==='get'?'get':'pay',total:x});toast(v?'Principal work value saved':'Principal work value removed');pcClose()};
+$('#pcAdd').onclick=()=>{const g=curParty();if(!g)return;const t=g.kind==='pay'?'out':'in';openEntry(null,t,{type:t,amt:'',party:g.name})};
+$('#pcShow').onclick=()=>{const g=curParty();if(!g)return;Object.assign(S.f,{q:'',dur:'all',type:'',cat:'',mode:'',party:g.ename||g.name,from:'',to:''});$('#q').value='';S.tab='entries';savePrefs();$('#pcd').close();render()};
+$('#navBack').onclick=()=>navBack();$('#navFwd').onclick=()=>navFwd();
+document.addEventListener('keydown',ev=>{if(ev.altKey&&!ev.ctrlKey&&!ev.metaKey&&(ev.key==='ArrowLeft'||ev.key==='ArrowRight')){ev.preventDefault();ev.key==='ArrowLeft'?navBack():navFwd()}});
+document.addEventListener('mouseup',ev=>{if(ev.button===3){ev.preventDefault();navBack()}else if(ev.button===4){ev.preventDefault();navFwd()}});
+for(const b of document.querySelectorAll('.tabs button'))b.onclick=()=>{S.tab=b.dataset.tab;if(S.tab!=='entries'){S.selecting=false;S.sel.clear()}render()};
+$('#repKinds').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.rep=b.dataset.k;savePrefs();render()};
+let qT=0;$('#q').oninput=()=>{clearTimeout(qT);qT=setTimeout(()=>{S.f.q=$('#q').value;S.limit=300;render()},150)};
+const fmap={fDur:'dur',fType:'type',fCat:'cat',fMode:'mode',fParty:'party',fFrom:'from',fTo:'to'};
+for(const id in fmap)$('#'+id).onchange=()=>{S.f[fmap[id]]=$('#'+id).value;S.limit=300;savePrefs();render()};
+function clearFilters(){Object.assign(S.f,{q:'',dur:'all',type:'',cat:'',mode:'',party:'',from:'',to:''});$('#q').value='';savePrefs();render()}
+$('#fClear').onclick=clearFilters;
+$('#selBtn').onclick=()=>{S.selecting=true;S.sel.clear();render()};
+$('#sDone').onclick=()=>{S.selecting=false;S.sel.clear();render()};
+$('#sAll').onclick=()=>{const {F}=view();const all=F.every(e=>S.sel.has(e.id));if(all)S.sel.clear();else F.forEach(e=>S.sel.add(e.id));render()};
+$('#sDel').onclick=async()=>{const ids=[...S.sel];if(!ids.length){toast('Tap entries to select them');return}await delEntries(ids)};
+async function moveCopy(copy){const ids=[...S.sel].filter(id=>S.entries.has(id));if(!ids.length){toast('Tap entries to select them');return}
+  const others=bookList().filter(b=>b.id!==S.cur);if(!others.length){toast('Add another book first');return}
+  const r=await ask({title:(copy?'Copy ':'Move ')+plural(ids.length,'entry').replace('entrys','entries'),text:'Choose the book to '+(copy?'copy':'move')+' them to.',select:others.map(b=>({v:b.id,t:b.name})),ok:copy?'Copy':'Move'});if(!r)return;
+  try{await batch(ids,id=>{const e=S.entries.get(id);return store.putEntry(copy?{...e,id:newId(),book:r.s,created:Date.now()}:{...e,book:r.s,updated:Date.now()})});S.sel.clear();S.selecting=false;toast((copy?'Copied':'Moved')+' to '+(S.books.get(r.s)?.name||'book'))}catch(e){}}
+$('#sMove').onclick=()=>moveCopy(false);$('#sCopy').onclick=()=>moveCopy(true);
+$('#rad').addEventListener('click',ev=>{const b=ev.target.closest('[data-ra]');if(b)reportAct(b.dataset.ra)});$('#pvd').addEventListener('close',()=>{if(pvUrl){URL.revokeObjectURL(pvUrl);pvUrl=''}$('#pvB').innerHTML=''});
+$('#xCsv').onclick=exportCsv;$('#xXls').onclick=()=>reportMenu('xlsx');$('#xPdf').onclick=()=>reportMenu('pdf');
+const viaMenu=(mode,fn)=>()=>{S.shareNext=mode;fn().finally(()=>{S.shareNext=false})};
+document.addEventListener('keydown',ev=>{if(ev.ctrlKey||ev.metaKey||ev.altKey||document.querySelector('dialog[open]'))return;const t=ev.target;if(t.closest&&t.closest('input,textarea,select'))return;
+  const k=ev.key.toLowerCase();if(k==='i'){ev.preventDefault();openEntry(null,'in')}else if(k==='o'){ev.preventDefault();openEntry(null,'out')}else if(k==='/'){ev.preventDefault();$('#q').focus()}});
+addEventListener('claude:export',e=>{try{const {L,F}=view();e.detail.setRows('#list',F.slice().reverse().map(x=>({Date:x.date,Time:t12(x.time),Type:tyName(x.type),Amount:num(x.amt),Party:x.party||'',Category:x.cat||'',Mode:x.mode||'',Remark:x.note||'',Balance:num(L.bal.get(x.id))})))}catch(err){}});
+
+/* ---------- website: tip, back swipe, keyboard, offline copy ---------- */
+if(WEB){
+  document.addEventListener('click',ev=>{const b=ev.target.closest('[data-hometip]');if(!b)return;try{localStorage.setItem('cb.homeTip','1')}catch(e){}setNote();
+    if(b.dataset.hometip==='how'){S.sTab='install';drawSettings();$('#sd').showModal()}});
+  /* Safari's back swipe goes back one step inside the app before it leaves the page */
+  const arm=()=>{try{if(!(history.state&&history.state.cb))history.pushState({cb:1},'')}catch(e){}};
+  document.addEventListener('click',()=>setTimeout(()=>{if(!$('#navBack').disabled)arm()},50));
+  addEventListener('popstate',()=>{if(!(history.state&&history.state.cb)&&window.cbBack())arm()});
+  /* keep sheets above the on-screen keyboard */
+  const vv=window.visualViewport,R=document.documentElement.style;
+  if(vv){const fit=()=>{const gap=innerHeight-vv.height;if(gap>120&&Math.abs(vv.scale-1)<.05){R.setProperty('--kb',Math.max(0,Math.round(gap-vv.offsetTop))+'px');R.setProperty('--vvh',Math.round(vv.height)+'px')}else{R.removeProperty('--kb');R.removeProperty('--vvh')}};
+    vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
+  if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+}
+
+/* ---------- boot ---------- */
+async function boot(hot){
+  render();
+  const c=window.claude;
+  if(c&&c.use){
+    c.use('downloads').then(d=>{S.dl=d}).catch(()=>{});
+    c.use('assets').then(a=>{S.assets=a}).catch(()=>{});
+    c.use('desktop').then(d=>{S.desktop=d;if($('#sd').open&&S.sTab==='install')drawSettings()}).catch(()=>{});
+    try{const [db,user]=await Promise.all([c.use('db'),c.use('user')]);const id=user?await user.id():null;
+      if(db&&id){S.db=db;S.uid=id;S.mode='cloud';refs();subscribe()}}catch(e){}
+  }
+  if(S.mode!=='cloud'){S.mode='local';loadLocal();S.got.b=S.got.e=true;S.setReady=true;const n=$('#note');if(APP){$('#acctTab').hidden=false;$('#acctBtn').hidden=false;setNote();svStart().then(ok=>{if(!ok){SV.ready=true;drawSync()}})}else{n.textContent='Saving in this browser only, because your Claude account could not be reached. Download a backup from Settings to keep your entries safe.';n.hidden=false}}
+  render();
+  if(hot&&hot.d){const d=hot.d;setTimeout(()=>{if(S.cur&&!$('#ed').open)openEntry(d.id?S.entries.get(d.id)||null:null,d.type,d)},800)}
+}
+const H=window.claude&&window.claude.hot;
+if(H&&H.snapshot)H.snapshot(()=>({d:$('#ed').open?readForm():null}));
+if(H&&H.ready)H.ready(boot);else boot(H&&H.data||{});
+}

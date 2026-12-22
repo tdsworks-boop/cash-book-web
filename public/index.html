@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="description" content="Record cash in and cash out across your books.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1116" media="(prefers-color-scheme: dark)">
+<meta name="format-detection" content="telephone=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Cash Book">
+<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>Cash Book</title>
+<style>
+@font-face{font-family:Figtree;font-weight:300 900;font-display:swap;src:url(/fonts/figtree-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Figtree;font-weight:300 900;font-display:swap;src:url(/fonts/figtree-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+/* Theme: "Metro Ledger" — white ground, one bold blue field, green for money in, red for money out, amber for highlights. */
+:root{color-scheme:light;
+  --bg:#ffffff;--surface:#ffffff;--surface2:#f1f4f9;--line:#dde3ec;--ink:#0e1116;--mute:#566070;
+  --brand:#0a5cff;--brand2:#0a5cff;--brandInk:#ffffff;
+  --in:#00a05a;--inSoft:#dcf5e8;--wd:#7c3aed;--wdSoft:#ede7fd;--ln:#0e7490;--lnSoft:#dff3f8;--out:#e6261f;--outSoft:#fde4e2;--acc:#ffb400;--accSoft:#fff4d6;
+  --hero:#0a5cff;
+  --sh1:0 1px 2px rgba(20,22,58,.05),0 6px 20px rgba(20,22,58,.06);
+  --sh2:0 2px 6px rgba(20,22,58,.08),0 18px 40px rgba(20,22,58,.14);
+  --r:18px;--fd:"Figtree","Segoe UI",system-ui,sans-serif;--fb:"Figtree","Segoe UI",system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;
+  --bg:#0e1116;--surface:#161b22;--surface2:#1f2630;--line:#2b3440;--ink:#eef2f7;--mute:#9aa6b6;
+  --brand:#4d8bff;--brand2:#4d8bff;--brandInk:#0e1116;--hero:#0b4fd6;
+  --in:#2fd08a;--inSoft:rgba(47,208,138,.14);--wd:#b18cff;--wdSoft:rgba(177,140,255,.16);--ln:#4cc9e6;--lnSoft:rgba(76,201,230,.15);--out:#ff5a52;--outSoft:rgba(255,90,82,.15);--acc:#ffc233;--accSoft:rgba(255,194,51,.14);
+  --sh1:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);--sh2:0 2px 6px rgba(0,0,0,.4),0 18px 40px rgba(0,0,0,.45)}}
+:root[data-theme=dark]{color-scheme:dark;
+  --bg:#0e1116;--surface:#161b22;--surface2:#1f2630;--line:#2b3440;--ink:#eef2f7;--mute:#9aa6b6;
+  --brand:#4d8bff;--brand2:#4d8bff;--brandInk:#0e1116;--hero:#0b4fd6;
+  --in:#2fd08a;--inSoft:rgba(47,208,138,.14);--wd:#b18cff;--wdSoft:rgba(177,140,255,.16);--ln:#4cc9e6;--lnSoft:rgba(76,201,230,.15);--out:#ff5a52;--outSoft:rgba(255,90,82,.15);--acc:#ffc233;--accSoft:rgba(255,194,51,.14);
+  --sh1:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);--sh2:0 2px 6px rgba(0,0,0,.4),0 18px 40px rgba(0,0,0,.45)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--fb);overflow-x:clip;padding-bottom:96px;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:var(--fd);line-height:1.15;margin:0;letter-spacing:-.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:1280px;margin:0 auto;padding:0 16px}
+@media(min-width:720px){.wrap{padding:0 24px}}
+
+/* header */
+header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:10px;min-height:64px}
+.brand{font:800 21px/1 var(--fd);display:flex;align-items:center;gap:10px;white-space:nowrap;letter-spacing:-.02em}
+.brand svg{flex:none}
+@media(max-width:420px){.brand b{display:none}}
+.bookpick{margin-left:auto;display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px 12px 6px 14px;min-height:46px;font-weight:700;max-width:min(52vw,360px);text-align:left;box-shadow:var(--sh1)}
+.bookpick>span{overflow:hidden}
+.bookpick span span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bookpick small{display:block;font-weight:500;color:var(--mute);font-size:12px;line-height:1.1}
+.bookpick svg{flex:none;color:var(--brand)}
+.ib{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;min-height:46px;min-width:46px;padding:0 12px;font-weight:700;box-shadow:var(--sh1)}
+.ib svg{flex:none}
+.ib .lbl{display:none}
+@media(min-width:900px){.ib .lbl{display:inline}}
+.ib .sync{width:9px;height:9px;border-radius:50%;background:var(--mute)}
+.ib .sync.ok{background:var(--in)}.ib .sync.wait{background:var(--acc)}.ib .sync.bad{background:var(--out)}
+
+/* page layout: one column on phones, sidebar on wide screens */
+.layout{display:grid;gap:18px;padding-top:16px}
+@media(min-width:1024px){.layout{grid-template-columns:minmax(330px,380px) minmax(0,1fr);gap:28px;align-items:start;padding-top:24px}
+  .side{position:sticky;top:88px}}
+
+/* balance card */
+.hero{position:relative;overflow:hidden;background:var(--hero);color:#fff;border-radius:24px;padding:22px 20px 18px;box-shadow:var(--sh2);isolation:isolate}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;z-index:-1;pointer-events:none}
+.hero::before{width:230px;height:230px;right:-70px;top:-90px;border:26px solid var(--acc)}
+.hero::after{width:120px;height:120px;left:-50px;bottom:-60px;background:#00a05a}
+.hgrid{display:grid;gap:18px}
+@media(min-width:720px) and (max-width:1023px){.hgrid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:end}}
+.net span{font-weight:600;font-size:15px;opacity:.9}
+.net b{display:block;font:800 clamp(38px,9vw,56px)/1.05 var(--fd);letter-spacing:-.03em;white-space:nowrap;margin-top:6px;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:1024px){.net b{font-size:clamp(36px,3.4vw,50px)}}
+.net b.neg{color:#ffd9d6}
+.net small{display:block;margin-top:8px;opacity:.85;font-size:14px}
+.tot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.tot div{border-radius:16px;padding:12px 14px;background:rgba(0,0,0,.18)}
+.tot span{font-size:13px;opacity:.85;display:flex;align-items:center;gap:6px}
+.tot span::before{content:"";width:9px;height:9px;border-radius:50%;background:#7cf0b6}
+.tot .out span::before{background:#ffb3ad}
+.tot b{display:block;font:800 clamp(18px,4.6vw,24px)/1.2 var(--fd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.spark{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:5px;height:58px;align-items:end;margin-top:16px}
+.spark div{display:flex;gap:2px;align-items:flex-end;height:100%}
+.spark i{flex:1;border-radius:4px 4px 1px 1px;min-height:3px}
+.si{background:#7cf0b6}.so{background:#ffb3ad}
+.sparkl{display:flex;justify-content:space-between;font-size:12px;opacity:.85;margin-top:6px}
+.sparkl em{font-style:normal;display:inline-flex;align-items:center;gap:6px;margin-left:10px}
+.sparkl em::before{content:"";width:9px;height:9px;border-radius:3px;background:#7cf0b6}
+.sparkl em.o::before{background:#ffb3ad}
+.tgt{margin-top:14px;display:grid;gap:10px}
+.tg{background:rgba(0,0,0,.18);border-radius:14px;padding:10px 12px}
+.tg .tl{display:flex;justify-content:space-between;align-items:baseline;gap:4px 10px;font-size:13px;flex-wrap:wrap}
+.tg .tl span{opacity:.92}
+.tg b{font:800 17px var(--fd)}
+.tg .pb{height:9px;border-radius:5px;background:rgba(255,255,255,.22);margin:8px 0 6px;overflow:hidden}
+.tg .pb i{display:block;height:100%;border-radius:5px;background:#7cf0b6}
+.tg.o .pb i{background:#ffb3ad}.tg.p{border:1px solid rgba(255,255,255,.3)}.tg .over{color:#ffe08a;font-weight:700}
+.tgbtn{justify-self:start;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:12px;min-height:42px;padding:0 14px;font-weight:700}
+.sideadd{display:none}
+@media(min-width:1024px){.sideadd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:14px}}
+
+/* toolbar */
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tabs{display:flex;gap:4px;background:var(--surface2);border-radius:14px;padding:4px}
+@media(max-width:719px){.tabs{flex:1 1 100%}.tabs button{flex:1}}
+.tabs button{border:0;background:transparent;border-radius:11px;padding:0 18px;min-height:40px;font-weight:700;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:var(--sh1)}
+.srch{flex:1 1 220px;position:relative;display:flex}
+.srch svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--mute);pointer-events:none}
+.search{flex:1;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--surface);padding:0 14px 0 42px;font-size:16px;box-shadow:var(--sh1)}
+.search:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 4px color-mix(in srgb,var(--brand) 20%,transparent)}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--brand);color:var(--brandInk);font-size:12px;font-weight:800}
+.mwrap{position:relative}
+.menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh2);padding:6px;display:grid;min-width:190px}
+.menu button{display:flex;align-items:center;gap:10px;border:0;background:transparent;border-radius:10px;min-height:44px;padding:0 12px;font-weight:600;text-align:left}
+.menu button:hover{background:var(--surface2)}
+.menu i{font-style:normal;font:800 11px var(--fd);border-radius:6px;padding:3px 6px;background:var(--surface2);color:var(--brand);min-width:38px;text-align:center}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:12px 0 2px}
+@media(max-width:719px){.filters{display:none;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-top:10px;box-shadow:var(--sh1)}
+  .filters.open{display:grid}
+  .filters #fDur,.filters #fClear{grid-column:1/-1}}
+@media(min-width:720px){#fBtn{display:none}}
+.filters select,.filters input{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:0 10px;font-size:15px;width:100%}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--surface);padding:0 16px;font-weight:700;white-space:nowrap;box-shadow:var(--sh1);transition:transform .12s,box-shadow .12s}
+.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--brand);color:#fff;border-color:var(--brand)}
+:root[data-theme=dark] .btn.pri{color:#0e1116}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.pri{color:#0e1116}}
+.btn.dan{background:transparent;color:var(--out);border-color:var(--out);box-shadow:none}
+.btn.sm{min-height:38px;padding:0 12px;font-size:14px;border-radius:11px}
+.note{background:var(--accSoft);border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);border-radius:14px;padding:11px 14px;margin-bottom:12px;font-size:14px;display:flex;gap:10px;align-items:flex-start}
+.note::before{content:"i";flex:none;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#0e1116;font:800 13px/20px var(--fd);text-align:center}
+.note button{margin-left:auto}
+.ftot{position:sticky;top:72px;z-index:9;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px;background:var(--surface);border:2px solid var(--brand);border-radius:16px;padding:10px 14px;box-shadow:var(--sh2)}
+.ftot div{font-size:12px;font-weight:600;color:var(--mute)}
+.ftot b{display:block;font:800 17px/1.25 var(--fd);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ftot .i b{color:var(--in)}.ftot .o b{color:var(--out)}
+@media(max-width:420px){.ftot{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:6px}}
+.selbar{position:sticky;top:72px;z-index:10;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--ink);color:var(--bg);border-radius:16px;padding:8px 10px;margin-top:12px;box-shadow:var(--sh2)}
+.selbar b{margin-right:auto;padding-left:6px}
+.selbar .btn{background:transparent;border-color:color-mix(in srgb,var(--bg) 35%,transparent);color:var(--bg);box-shadow:none}
+
+/* entries */
+.day{margin-top:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh1);padding:4px 6px 6px;overflow:hidden}
+.dayh{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;font-weight:700;color:var(--mute);font-size:14px;padding:10px 10px 8px;border-bottom:1px dashed var(--line);margin-bottom:4px}
+.ent{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px;border-radius:14px;background:transparent;border:2px solid transparent;width:100%;text-align:left}
+.ent+.ent{margin-top:2px}
+.ent:hover{background:var(--surface2)}
+.ent.sel{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,transparent)}
+.dot{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font:800 22px var(--fd)}
+.ent.in .dot{background:var(--inSoft);color:var(--in)}
+.ent.out .dot{background:var(--outSoft);color:var(--out)}
+.ent.sel .dot{background:var(--brand);color:#fff}
+.t1{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.chip{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--surface2);color:var(--mute)}
+.chip.m{background:color-mix(in srgb,var(--brand) 12%,transparent);color:var(--brand)}
+.rm{display:block;font-size:14px;color:var(--mute);margin-top:4px;overflow-wrap:anywhere}
+.amt{text-align:right;white-space:nowrap}
+.amt b{display:block;font:800 18px var(--fd);letter-spacing:-.01em}
+.in .amt b{color:var(--in)}.out .amt b{color:var(--out)}
+.amt small{display:block;font-size:12px;color:var(--mute)}
+@media(max-width:480px){.amt small span{display:none}.dot{width:40px;height:40px;font-size:20px}.ent{gap:10px;padding:9px 8px}}
+.empty{text-align:center;padding:44px 18px;color:var(--mute);background:var(--surface);border:1px dashed var(--line);border-radius:var(--r);margin-top:16px}
+.empty h2{color:var(--ink);font-size:26px;margin-bottom:8px}
+.empty form{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
+.empty input{min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-size:16px;flex:0 1 280px}
+.more{display:flex;margin:16px auto 0}
+.seg2{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 12px}
+.seg2 button{min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--surface);padding:0 16px;font-weight:700;color:var(--mute)}
+.seg2 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rep{display:grid;gap:8px}
+.rr{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr) auto;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 16px;box-shadow:var(--sh1)}
+.rr small{display:block;color:var(--mute);font-size:13px}
+.bars{display:grid;gap:5px}
+.bars i{display:block;height:10px;border-radius:6px;min-width:3px}
+.bars .bi{background:var(--in)}.bars .bo{background:var(--out)}
+.rn{text-align:right;font-size:14px;white-space:nowrap}
+.rn b{display:block;font:800 17px var(--fd)}
+.cin{color:var(--in)}.cout{color:var(--out)}
+@media(max-width:600px){.rr{grid-template-columns:minmax(0,1fr) auto}.rr .bars{grid-column:1/-1;order:3}}
+
+/* add buttons */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:15;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+.dock .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;max-width:640px}
+@media(min-width:1024px){.dock{display:none}body{padding-bottom:40px}}
+.big{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border:0;border-radius:18px;font:800 18px var(--fd);color:#fff;letter-spacing:-.01em;box-shadow:var(--sh2);transition:transform .12s}
+.big:active{transform:scale(.97)}
+.big.in{background:#00a05a}.big.out{background:#e6261f}
+.big kbd{font:600 11px var(--fb);opacity:.8;border:1px solid currentColor;border-radius:6px;padding:0 5px}
+@media(max-width:1023px){.big kbd{display:none}}
+
+/* dialogs: bottom sheets on phones, centred cards on wider screens */
+dialog{border:0;border-radius:24px;padding:0;background:var(--surface);color:var(--ink);width:min(580px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-shadow:var(--sh2)}
+dialog::backdrop{background:rgba(14,17,22,.55)}
+@media(max-width:599px){dialog{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:24px 24px 0 0;max-height:94dvh}
+  dialog[open]{animation:up .22s ease-out}
+  @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}}
+.dh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);z-index:2}
+.dh h2{font-size:21px}
+.dh .ib{box-shadow:none;background:var(--surface2);border-color:transparent;min-height:40px}
+.dbody{padding:16px 18px;display:grid;gap:14px}
+.df{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:12px 18px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--surface);z-index:2}
+.df .left{margin-right:auto}
+@media(max-width:420px){.df .btn{flex:1 1 auto}.df .left{flex:0 0 auto}}
+.fl{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--mute)}
+.fl input,.fl select,.fl textarea,.inp{min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--bg);padding:10px 14px;font-size:16px;font-weight:400;color:var(--ink);width:100%}
+.fl input:focus,.fl textarea:focus,.inp:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 4px color-mix(in srgb,var(--brand) 18%,transparent)}
+.fl textarea{resize:vertical}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.seg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;background:var(--surface2);padding:5px;border-radius:16px}
+.seg button{min-height:46px;border-radius:12px;border:0;background:transparent;font-weight:800;color:var(--mute)}
+.seg button.on.in{background:var(--in);color:#fff}
+.seg button.on.out{background:var(--out);color:#fff}
+#eAmt{font:800 34px var(--fd);min-height:64px;letter-spacing:-.02em}
+.hint{font-size:14px;font-weight:700;color:var(--brand);min-height:1.2em;margin-top:-8px}
+.err{color:var(--out);font-weight:700;font-size:14px}
+.ok{color:var(--in);font-weight:700;font-size:14px}
+.modes{display:flex;flex-wrap:wrap;gap:8px}
+.modes button{min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--surface);padding:0 14px;color:var(--ink);font-weight:500}
+.modes button.on{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:700}
+.att{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.att img{max-width:140px;max-height:140px;border-radius:12px;display:block}
+.att a{color:var(--brand)}
+.list{display:grid;gap:8px}
+.li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.li .nm{margin-right:auto;font-weight:700;overflow-wrap:anywhere}
+.li .nm small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.li.cur{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 18%,transparent)}
+.addrow{display:flex;gap:8px;flex-wrap:wrap}
+.addrow input{flex:1 1 200px}
+.stabs{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:2px}
+.stabs::-webkit-scrollbar{display:none}
+.stabs button{flex:none}
+.sec h3{font-size:18px;margin-bottom:8px;color:var(--ink)}
+.sec p{margin:0 0 10px;color:var(--mute);font-size:15px}
+.acard{display:flex;align-items:center;gap:14px;padding:14px;border-radius:16px;background:var(--hero);color:#fff;margin-bottom:12px}
+.av{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.2);font:800 20px var(--fd)}
+.acard b{display:block;font:800 18px var(--fd)}
+.acard small{opacity:.85;overflow-wrap:anywhere}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px}
+.stat div{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:13px;color:var(--mute)}
+.stat b{display:block;color:var(--ink);font-size:15px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 12px 10px 16px;font-weight:700;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 24px);box-shadow:var(--sh2)}
+@media(min-width:1024px){.toast{bottom:28px}}
+.toast button{background:var(--acc);color:#0e1116;border:0;border-radius:9px;min-height:36px;padding:0 12px;font-weight:800}
+.foot{color:var(--mute);font-size:13px;text-align:center;padding:28px 16px 8px}
+@media(max-width:719px){.foot{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* 1.5 minimal: calm surfaces, fewer lines, colour only where it means money in or out */
+:root{--sh1:none;--sh2:0 8px 28px rgba(14,17,22,.12)}
+header.top{border-bottom-color:transparent}
+.bookpick,.ib,.btn,.search,.filters select,.filters input{box-shadow:none}
+.hero{background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:none;padding:20px}
+.hero::before,.hero::after{display:none}
+.net span{color:var(--mute);opacity:1;font-size:14px}
+.net b{color:var(--ink)}.net b.neg{color:var(--out)}
+.net small{color:var(--mute);opacity:1}
+.tot div{background:var(--surface2);border:0}
+.tot span{color:var(--mute);opacity:1}
+.tot .in b{color:var(--in)}.tot .out b{color:var(--out)}
+.tot span::before{background:var(--in)}.tot .out span::before{background:var(--out)}
+.si{background:var(--in);opacity:.75}.so{background:var(--out);opacity:.75}
+.sparkl{color:var(--mute);opacity:1}
+.sparkl em::before{background:var(--in)}.sparkl em.o::before{background:var(--out)}
+.tgt{margin-top:16px;display:block}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.tc{background:var(--surface2);border-radius:14px;padding:10px 12px;display:grid;gap:2px}
+.tc span{font-size:12px;color:var(--mute);font-weight:600}
+.tc b{font:800 18px/1.2 var(--fd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc b.neg{color:var(--out)}
+.tc.i b{color:var(--in)}
+.tc small{font-size:12px;color:var(--mute)}
+.tc .pb{display:block;height:5px;border-radius:3px;background:var(--line);margin:4px 0 2px;overflow:hidden}
+.tc .pb i{display:block;height:100%;background:var(--in)}
+.tc.o .pb i{background:var(--out)}
+.tglink{margin-top:8px;background:none;border:0;padding:8px 2px;min-height:44px;color:var(--brand);font-weight:700}
+.tabs{background:var(--surface2)}
+.tabs button[aria-selected=true]{box-shadow:none}
+.day{box-shadow:none;border-color:var(--line);padding:2px 4px 4px}
+.dayh{border-bottom-style:solid;font-weight:600}
+.chips{gap:0;margin-top:2px}
+.chip,.chip.m{background:none;padding:0;border-radius:0;font-size:13px;font-weight:500;color:var(--mute)}
+.chip+.chip::before{content:"·";margin:0 6px}
+.dot{width:38px;height:38px;border-radius:50%;font-size:19px}
+.rr{box-shadow:none}
+.empty{border-style:solid}
+.big{min-height:54px;box-shadow:none;font-size:17px}
+.note{background:var(--surface2);border-color:var(--line)}
+.ftot{border-width:1px;box-shadow:var(--sh2)}
+.menu i{min-width:44px}
+
+#plist{display:grid;gap:8px}.psum{margin-bottom:4px}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 16px;color:inherit;font:inherit;cursor:pointer}
+.prow:hover{border-color:var(--brand)}
+.pn{min-width:0}.pn b{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pn small,.pv span{display:block;color:var(--mute);font-size:13px}
+.pv{text-align:right}.pv b{font:800 18px/1.2 var(--fd);white-space:nowrap}.pv b.neg,.pcard b.neg{color:var(--out)}
+.prow .pb,.pcard .pb{display:block;height:5px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden;max-width:280px}
+.pcard .pb{max-width:none;height:7px}
+.prow .pb i,.pcard .pb i{display:block;height:100%;background:var(--out)}.prow.get .pb i,.pcard.get .pb i{background:var(--in)}
+.pcard{background:var(--surface2);border-radius:16px;padding:14px 16px;display:grid;gap:4px}
+.pcard>span{font-size:13px;color:var(--mute);font-weight:600}.pcard>b{font:800 28px/1.15 var(--fd)}.pcard>small{color:var(--mute);font-size:13px}
+.pc3{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.pc3 small{display:block;color:var(--mute);font-size:12px}.pc3 b{font-weight:700}
+#pcF{display:grid;gap:10px}.pcb{display:flex;gap:8px;flex-wrap:wrap}
+.pcact{display:flex;gap:8px;flex-wrap:wrap}.pch{margin:6px 0 0;font-size:15px}
+.pcl{display:grid;gap:6px}.pce{display:flex;justify-content:space-between;gap:12px;align-items:center;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:9px 12px;color:inherit;font:inherit;cursor:pointer}
+.pce small{display:block;color:var(--mute);font-size:13px}.pce>b{white-space:nowrap}
+.pwv{display:grid;gap:4px;border:1px solid var(--line);border-radius:14px;padding:6px}
+.pwr{display:flex;justify-content:space-between;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-radius:10px;padding:7px 8px;color:inherit;font:inherit}
+button.pwr{cursor:pointer}button.pwr:hover{background:var(--surface2)}
+.pwr small{display:block;color:var(--mute);font-size:13px}.pwr>b{white-space:nowrap}
+.pwr.tot{border-top:1px solid var(--line);border-radius:0;padding-top:9px;font-weight:700}.pwr.tot>b{font:800 17px var(--fd)}
+#pcW{display:grid;gap:10px}
+.navb{display:inline-flex;flex:none;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--sh1);overflow:hidden}
+.navb button{display:grid;place-items:center;width:40px;min-height:44px;border:0;background:none;color:var(--ink);padding:0}
+.navb button+button{border-left:1px solid var(--line)}
+.navb button:disabled{color:var(--mute);opacity:.4}
+@media(max-width:380px){.navb button{width:34px}}
+.search{padding-right:112px}
+.qall{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);color:var(--mute);font-weight:700;font-size:13px}
+.qall[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+:root[data-theme=dark] .qall[aria-pressed=true]{color:#0e1116}
+.gsum{margin:12px 0 4px;color:var(--mute);font-size:14px}.gsum b{color:var(--ink)}
+.chip.bk{background:var(--accSoft);color:var(--ink)}
+.raact{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+dialog.pvd{width:min(1100px,96vw);max-width:96vw;height:92dvh;max-height:92dvh}
+dialog.pvd .dbody{height:calc(100% - 64px);overflow:auto}
+.pvf{width:100%;height:100%;min-height:70dvh;border:0;border-radius:12px;background:#fff}
+.pvh b{display:block;font:800 20px var(--fd)}.pvh small{color:var(--mute);font-size:13px}
+.pvt{overflow:auto;border:1px solid var(--line);border-radius:12px}
+.pvt table{border-collapse:collapse;width:100%;font-size:13px}
+.pvt th{background:#1f2a44;color:#fff;text-align:left;padding:8px 10px;white-space:nowrap;position:sticky;top:0}
+.pvt td{padding:7px 10px;border-top:1px solid var(--line);vertical-align:top}
+.pvt tbody tr:nth-child(even){background:var(--surface2)}
+.pvt .n{text-align:right;white-space:nowrap}.pvt tfoot td{font-weight:800;border-top:2px solid var(--ink)}
+@media(max-width:599px){dialog.pvd{width:100vw;max-width:100vw;height:94dvh}}
+.ent.wd .dot{background:var(--wdSoft);color:var(--wd)}.ent.wd .amt b,.cwd{color:var(--wd)}
+.chip.wd{background:var(--wdSoft);color:var(--wd)}
+.seg3{grid-template-columns:repeat(3,minmax(0,1fr))}.seg button.on.wd{background:var(--wd);color:#fff}
+.tot .wd{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:8px 14px}.tot .wd b{font-size:17px;margin:0;color:var(--wd)}.tot .wd span::before{background:var(--wd)}
+.ftot .w b{color:var(--wd)}.bars .bw{background:var(--wd)}
+.tc.w b{color:var(--wd)}
+.ent.ln .dot{background:var(--lnSoft);color:var(--ln)}.ent.ln .amt b,.cln{color:var(--ln)}.chip.ln{background:var(--lnSoft);color:var(--ln)}
+.tot .ln{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:8px 14px}.tot .ln b{font-size:15px;margin:0;color:var(--ln)}.tot .ln span::before{background:var(--ln)}
+.ftot .l b{color:var(--ln)}.bars .bl{background:var(--ln)}
+.trlink{background:none;border:0;padding:4px 0;color:var(--ln);font-weight:700;text-align:left}
+#trF{display:grid;gap:12px}
+#lnlist{display:grid;gap:10px}.tc.l b{font-size:18px}
+.lncard{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--ln);border-radius:16px;padding:12px 14px;display:grid;gap:4px}
+.lncard.clear{border-left-color:var(--in)}
+.lnh{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:4px}.lnh b{font-weight:800}
+.badge2{font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;background:var(--lnSoft);color:var(--ln);white-space:nowrap}.badge2.ok{background:var(--inSoft);color:var(--in)}
+.lnr{display:flex;justify-content:space-between;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:5px 0;color:inherit;font:inherit;font-size:14px}
+.lnr span{color:var(--mute)}.lnr b{white-space:nowrap}button.lnr{cursor:pointer}.lnr.lsum{border-top:1px solid var(--line);margin-top:2px;padding-top:8px}.lnr.lsum span{color:var(--ink);font-weight:700}
+/* 1.16: nothing important is cut off on narrow phones or with large text */
+header .wrap{gap:8px}
+@media(max-width:600px){.brand{display:none}}
+.navb{flex:none}
+.bookpick{min-width:0;flex:1 1 auto;max-width:none}
+.bookpick>span{min-width:0;flex:1 1 auto}
+.bookpick small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .ib{flex:none}
+@media(max-width:420px){header .ib{min-width:42px;padding:0 9px}.navb button{width:34px}.bookpick{padding:6px 8px 6px 10px;gap:6px}}
+.ftot{grid-template-columns:repeat(auto-fit,minmax(min(100%,138px),1fr))!important;row-gap:10px}
+.ftot b,.tc b,.tot b,.pv b,.amt b,.rn b{overflow:visible;text-overflow:clip}
+.tot{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.tot .wd,.tot .ln{flex-wrap:wrap;gap:2px 12px}
+.tot .wd b,.tot .ln b{white-space:normal}
+.tgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+@media(max-width:719px){.filters{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}}
+.filters select{text-overflow:ellipsis}
+.tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:1 0 auto;white-space:nowrap;padding:0 14px}
+.rr{grid-template-columns:minmax(0,1fr) auto}.rr .bars{grid-column:1/-1;order:3}
+.rn{text-align:right}.rn span{white-space:nowrap}
+.prow{grid-template-columns:minmax(0,1fr) auto}.pv{min-width:0}
+@media(max-width:420px){.prow{grid-template-columns:1fr}.pv{text-align:left;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}}
+.lnh{flex-wrap:wrap}.lnr{flex-wrap:wrap}.lnr b{margin-left:auto}
+.pc3{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))}
+.amt{min-width:0}.amt b{white-space:nowrap}
+#bookName{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.15}
+/* 1.17: report preview rows never collapse (no :has(), works on older Android WebView) */
+dialog.pvd .dbody{display:block}
+dialog.pvd .dbody>*+*{margin-top:14px}
+.pvt{overflow-x:auto;overflow-y:hidden;flex:none;min-height:auto}
+.pvsw{display:none;color:var(--mute);font-size:13px}
+.pvt td:first-child{white-space:nowrap}
+@media(max-width:719px){.pvsw{display:block}.pvt table{min-width:640px}}
+/* ---------- website: iPhone Safari ---------- */
+.wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+@media(min-width:720px){.wrap{padding-left:max(24px,env(safe-area-inset-left));padding-right:max(24px,env(safe-area-inset-right))}}
+header.top{padding-top:env(safe-area-inset-top)}
+.ftot,.selbar{top:calc(72px + env(safe-area-inset-top))}
+@media(max-width:1023px){body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}}
+button,a,label,select{touch-action:manipulation}
+/* Safari zooms the page when a field under 16px is tapped */
+input:not(#eAmt),select,textarea{font-size:16px!important}
+input[type=search]{-webkit-appearance:none;appearance:none}
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;text-align:left}
+input::-webkit-date-and-time-value{text-align:left;margin:0}
+/* the page behind an open sheet stays still */
+html:has(dialog[open]){overflow:hidden}
+dialog{overscroll-behavior:contain}
+/* sheets sit above the keyboard; --kb and --vvh are set in app.js while it is open */
+@media(max-width:599px){dialog{margin:auto 0 var(--kb,0px);max-height:min(94dvh,calc(var(--vvh,100dvh) - 10px))}
+  dialog .dbody:last-child{padding-bottom:calc(16px + env(safe-area-inset-bottom))}}
+@supports not (background:color-mix(in srgb,red,blue)){header.top,.dock{background:var(--bg)}}
+.note .x{margin-left:0;background:none;border:0;min-width:32px;min-height:32px;font-weight:700;color:var(--mute)}
+/* report tables keep their full height instead of shrinking to the header row */
+#pvB:has(.pvt){grid-auto-rows:max-content}
+.steps{margin:0 0 10px;padding-left:22px;display:grid;gap:8px;font-size:15px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#0a5cff"/><rect x="8" y="8" width="18" height="18" rx="4" fill="#fff"/><rect x="8" y="8" width="5" height="18" rx="2.5" fill="#ffb400"/><path d="M16 14h7M16 17.5h7M16 21h4" stroke="#0a5cff" stroke-width="2" stroke-linecap="round"/></svg><b>Cash Book</b></div>
+  <div class="navb"><button type="button" id="navBack" aria-label="Back" title="Back (Alt+Left)" disabled><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" id="navFwd" aria-label="Forward" title="Forward (Alt+Right)" disabled><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M7 4l5 5-5 5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+  <button class="bookpick" id="bookBtn" aria-label="Choose book"><span><span id="bookName">Loading…</span><small id="bookSub">Switch book</small></span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></button>
+  <button class="ib" id="acctBtn" aria-label="Account" hidden><span class="sync" id="syncDot"></span><span class="lbl" id="acctLbl">Account</span><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.6" stroke="currentColor" stroke-width="2" fill="none"/><path d="M3.5 17c1.2-3 3.6-4.5 6.5-4.5s5.3 1.5 6.5 4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
+  <button class="ib" id="setBtn" aria-label="Settings"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" stroke="currentColor" stroke-width="2" fill="none"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" stroke="currentColor" stroke-width="1.8" fill="none"/></svg><span class="lbl">Settings</span></button>
+</div></header>
+
+<div class="wrap layout">
+<aside class="side">
+  <section class="hero"><div class="hgrid">
+    <div class="net"><span id="netLbl">Net balance</span><b id="net">₹0.00</b><small id="rangeLbl">All entries</small></div>
+    <div>
+      <div class="tot"><div class="in"><span>Cash in</span><b id="tin">₹0.00</b></div><div class="out"><span>Cash out</span><b id="tout">₹0.00</b></div><div class="wd" id="twdBox" hidden><span>Profit share withdrawn</span><b id="twd">₹0.00</b></div><div class="ln" id="tlnBox" hidden><span>Loans</span><b id="tln"></b></div></div>
+      <div class="spark" id="spark" aria-hidden="true"></div>
+      <div class="sparkl"><span>Last 14 days</span><span><em>In</em><em class="o">Out</em></span></div>
+      <div id="tgt" class="tgt"></div>
+    </div>
+  </div></section>
+  <div class="sideadd"><button class="big in" data-add="in">+ Cash in <kbd>I</kbd></button><button class="big out" data-add="out">− Cash out <kbd>O</kbd></button></div>
+</aside>
+
+<main>
+  <div id="note" class="note" hidden></div>
+  <div class="bar">
+    <div class="tabs" role="tablist"><button role="tab" data-tab="entries" aria-selected="true">Entries</button><button role="tab" data-tab="parties" aria-selected="false">Parties</button><button role="tab" data-tab="loans" aria-selected="false" id="loanTab" hidden>Loans</button><button role="tab" data-tab="reports" aria-selected="false">Reports</button></div>
+    <div class="srch"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="2" fill="none"/><path d="M14 14l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="q" class="search" type="search" placeholder="Search remark, party, amount" aria-label="Search entries"><button type="button" class="qall" id="qAll" aria-pressed="false" title="Search every book">All books</button></div>
+    <div class="tools">
+      <button class="btn" id="fBtn" aria-expanded="false" aria-controls="filters">Filters <span class="badge" id="fCount" hidden>0</span></button>
+      <div class="mwrap"><button class="btn" id="xBtn" aria-haspopup="true" aria-expanded="false" aria-label="More actions">More</button>
+        <div class="menu" id="xMenu" hidden><button id="selBtn"><i>✓</i>Select entries</button><button id="trBtn"><i>⇄</i>Loan to another book</button><button id="xPdf"><i>PDF</i>PDF report</button><button id="xXls"><i>XLSX</i>Excel report</button><button id="xCsv"><i>CSV</i>CSV file</button></div></div>
+    </div>
+  </div>
+  <div class="filters" id="filters">
+    <select id="fDur" aria-label="Duration"><option value="all">All time</option><option value="today">Today</option><option value="yest">Yesterday</option><option value="week">Last 7 days</option><option value="month">This month</option><option value="lmonth">Last month</option><option value="fy">This financial year</option><option value="custom">Custom dates</option></select>
+    <input id="fFrom" type="date" aria-label="From date" hidden>
+    <input id="fTo" type="date" aria-label="To date" hidden>
+    <select id="fType" aria-label="Entry type"><option value="">Cash in and out</option><option value="in">Cash in only</option><option value="out">Cash out only</option><option value="wd">Profit share only</option><option value="loan">Loans between books</option></select>
+    <select id="fCat" aria-label="Category"></select>
+    <select id="fMode" aria-label="Payment mode"></select>
+    <select id="fParty" aria-label="Party"></select>
+    <button class="btn" id="fClear" hidden>Clear filters</button>
+  </div>
+  <div id="ftot" class="ftot" hidden aria-live="polite"></div>
+  <div id="selbar" class="selbar" hidden><b id="selN">0 selected</b><button class="btn sm" id="sAll">Select all</button><button class="btn sm" id="sMove">Move</button><button class="btn sm" id="sCopy">Copy</button><button class="btn sm" id="sDel">Delete</button><button class="btn sm" id="sDone">Done</button></div>
+  <section id="entriesView"><div id="list"><div class="empty"><h2>Loading your books…</h2></div></div></section>
+  <section id="partiesView" hidden><div id="plist"></div></section>
+  <section id="loansView" hidden><div id="lnlist"></div></section>
+  <section id="reportsView" hidden>
+    <div class="seg2" id="repKinds"><button data-k="daily">Daily</button><button data-k="monthly">Monthly</button><button data-k="cat">Category</button><button data-k="mode">Payment mode</button><button data-k="party">Party</button></div>
+    <div id="rep" class="rep"></div>
+  </section>
+  <p class="foot">Shortcuts on a PC: press I for cash in, O for cash out, / to search. Payment modes here are labels only; this app records transactions and never pays anyone.</p>
+</main>
+</div>
+
+<div class="dock"><div class="wrap"><button class="big in" id="addIn">+ Cash in</button><button class="big out" id="addOut">− Cash out</button></div></div>
+
+<dialog id="ed"><form id="ef" novalidate>
+  <div class="dh"><h2 id="edT">Add cash in</h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody">
+    <div class="seg seg3"><button type="button" id="tIn" class="in">Cash in</button><button type="button" id="tOut" class="out">Cash out</button><button type="button" id="tWd" class="wd">Profit share</button></div>
+    <button type="button" class="trlink" id="toTr">⇄ Lend money to another of your books</button>
+    <div id="wdHint" class="hint" hidden style="margin:0">Money taken out as a share of profit. It lowers the cash balance but is not counted as an expense.</div>
+    <label class="fl">Amount (you can type sums like 1200+350)<input id="eAmt" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+    <div id="calc" class="hint"></div>
+    <div class="row2"><label class="fl">Date<input id="eDate" type="date"></label><label class="fl">Time<input id="eTime" type="time"></label></div>
+    <label class="fl">Party name<input id="eParty" list="pl" autocomplete="off" maxlength="80" placeholder="Who paid you, or whom you paid"></label>
+    <label class="fl">Remark<textarea id="eNote" maxlength="200" rows="2" placeholder="Item, bill number or other details"></textarea></label>
+    <label class="fl">Category<input id="eCat" list="cl" autocomplete="off" maxlength="60" placeholder="Pick one or type a new one"></label>
+    <div class="fl"><span>Payment mode</span><div class="modes" id="eModes"></div></div>
+    <div class="fl"><span>Bill or photo</span><div class="att"><input id="eFile" type="file" accept="image/*,application/pdf" aria-label="Attach a bill"><div id="attPrev" class="att"></div></div></div>
+    <div id="eErr" class="err" role="alert"></div>
+  </div>
+  <div class="df"><button type="button" id="eDel" class="btn dan left">Delete</button><button type="button" id="eNew" class="btn">Save and add new</button><button type="submit" class="btn pri">Save</button></div>
+</form></dialog>
+<datalist id="pl"></datalist><datalist id="cl"></datalist>
+
+<dialog id="npd"><form id="npf" novalidate>
+  <div class="dh"><h2>Choose a new password</h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody">
+    <p style="margin:0;color:var(--mute);font-size:15px">For <b id="npWho"></b>. Only the password changes. Your books, entries and shared books stay as they are.</p>
+    <label class="fl">New password (at least 6 characters)<input id="npA" class="inp" type="password" autocomplete="new-password"></label>
+    <label class="fl">Type it again<input id="npB" class="inp" type="password" autocomplete="new-password"></label>
+    <div id="npErr" class="err" role="alert"></div>
+  </div>
+  <div class="df"><button type="submit" class="btn pri" id="npGo">Save new password</button></div>
+</form></dialog>
+
+<dialog id="tgd"><form id="tgf" novalidate>
+  <div class="dh"><h2 id="tgT">Targets</h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody">
+    <p style="margin:0;color:var(--mute);font-size:15px">Cash in counts toward the amount to receive, and cash out counts against the budget. Leave a box empty to remove it. You can type sums like 250000+40000.</p>
+    <label class="fl">Total amount to receive<input id="tgIn" class="inp" inputmode="decimal" autocomplete="off" placeholder="For example 500000"></label>
+    <label class="fl">Total expense budget<input id="tgOut" class="inp" inputmode="decimal" autocomplete="off" placeholder="For example 300000"></label>
+    <div id="tgNote" class="hint" style="margin:0"></div>
+    <div id="tgErr" class="err" role="alert"></div>
+  </div>
+  <div class="df"><button type="submit" class="btn pri">Save targets</button></div>
+</form></dialog>
+
+<dialog id="pcd">
+  <div class="dh"><h2 id="pcT">Party</h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody">
+    <div id="pcS"></div>
+    <div id="pcWV"></div>
+    <div class="pcb" id="pcOwn"><button type="button" class="btn" id="pcEd">Set principal work value</button><button type="button" class="btn" id="pcWa">+ Add work</button></div>
+    <form id="pcF" novalidate hidden>
+      <div class="seg" id="pcK"><button type="button" data-k="pay" class="out">I pay them</button><button type="button" data-k="get" class="in">They pay me</button></div>
+      <label class="fl">Principal work value<input id="pcA" class="inp" inputmode="decimal" autocomplete="off" placeholder="For example 250000"></label>
+      <div id="pcNote" class="hint" style="margin:0"></div>
+      <div id="pcErr" class="err" role="alert"></div>
+      <div class="pcb"><button type="submit" class="btn pri">Save</button><button type="button" class="btn" data-pccancel>Cancel</button></div>
+    </form>
+    <form id="pcW" novalidate hidden>
+      <h3 class="pch" id="pcWT" style="margin:0">Add work</h3>
+      <div class="row2"><label class="fl">Date<input id="pcWd" type="date"></label><label class="fl">Amount<input id="pcWa2" class="inp" inputmode="decimal" autocomplete="off" placeholder="For example 40000"></label></div>
+      <label class="fl">What was added<input id="pcWn" class="inp" maxlength="120" autocomplete="off" placeholder="For example Extra boundary wall"></label>
+      <div id="pcWErr" class="err" role="alert"></div>
+      <div class="pcb"><button type="submit" class="btn pri">Save</button><button type="button" class="btn dan" id="pcWRm">Remove</button><button type="button" class="btn" data-pccancel>Cancel</button></div>
+    </form>
+    <div class="pcact"><button type="button" class="btn" id="pcAdd">+ Add payment</button><button type="button" class="btn" id="pcShow">Show in entries</button></div>
+    <h3 class="pch">Payments and receipts</h3>
+    <div id="pcL" class="pcl"></div>
+  </div>
+</dialog>
+
+<dialog id="trd"><form id="trF" novalidate>
+  <div class="dh"><h2 id="trT">Loan to another book</h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody">
+    <p id="trP" style="margin:0;color:var(--mute);font-size:15px"></p>
+    <label class="fl">To book<select id="trTo" class="inp"></select></label>
+    <label class="fl">Amount<input id="trAmt" class="inp" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+    <div class="row2"><label class="fl">Date<input id="trDate" type="date"></label><label class="fl">Time<input id="trTime" type="time"></label></div>
+    <label class="fl">Remark<input id="trNote" class="inp" maxlength="200" autocomplete="off" placeholder="For example Short-term loan for site wages"></label>
+    <p class="hint" style="margin:0">This book shows it as Loan given and the other book shows Loan received. Neither counts as income or expense.</p>
+    <div id="trErr" class="err" role="alert"></div>
+  </div>
+  <div class="df"><button type="button" id="trDel" class="btn dan left">Delete both</button><button type="submit" class="btn pri" id="trGo">Save</button></div>
+</form></dialog>
+
+<dialog id="rad">
+  <div class="dh"><h2 id="raT">Report</h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody"><p id="raP" style="margin:0;color:var(--mute);font-size:15px"></p>
+    <div class="raact"><button type="button" class="btn pri" data-ra="open">Open</button><button type="button" class="btn" data-ra="save">Save</button><button type="button" class="btn" data-ra="share">Share</button><button type="button" class="btn" data-ra="email">Email</button></div>
+    <p id="raH" style="margin:0;color:var(--mute);font-size:13px">Open shows it without saving. Save lets you pick where it goes. Share sends it to WhatsApp or another app.</p></div>
+</dialog>
+
+<dialog id="pvd" class="pvd">
+  <div class="dh"><h2 id="pvT">Report</h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody" id="pvB"></div>
+</dialog>
+
+<dialog id="shd">
+  <div class="dh"><h2 id="shT">Share book</h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody"><div id="shBody"></div>
+    <form id="shF" hidden style="display:grid;gap:12px">
+      <div class="fl"><span>What they can see</span><div class="seg" id="shAcc"><button type="button" data-acc="all" class="on in">Whole book</button><button type="button" data-acc="party">One party only</button></div></div>
+      <div id="shPty" hidden style="display:grid;gap:10px"><label class="fl">Party they can see<input id="shP" class="inp" list="pl" autocomplete="off" placeholder="For example Steel supplier"></label>
+        <label style="display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px"><input type="checkbox" id="shAdd" style="width:22px;height:22px"> Let them add entries for this party</label>
+        <p style="margin:0;color:var(--mute);font-size:14px">They see only entries with this party, and their totals. Not the rest of the book, its targets or other people.</p></div>
+      <div class="addrow"><input id="shE" class="inp" type="email" autocomplete="off" placeholder="Their Cash Book account email" aria-label="Email of the person to add"><button class="btn pri" id="shGo">Add person</button></div>
+      <p style="margin:0;color:var(--mute);font-size:13px">To change someone's access, add their email again with the new choice.</p>
+    </form>
+    <div id="shM" class="err" role="alert"></div></div>
+</dialog>
+
+<dialog id="bd">
+  <div class="dh"><h2>Your books</h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody">
+    <div id="bl" class="list"></div>
+    <form id="bf" class="addrow"><input id="bName" class="inp" maxlength="60" placeholder="New book, e.g. Studio expenses" aria-label="New book name"><button class="btn pri">Add book</button></form>
+  </div>
+</dialog>
+
+<dialog id="sd">
+  <div class="dh"><h2>Settings</h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody">
+    <div class="stabs seg2" id="sTabs"><button data-s="acct" aria-pressed="false" id="acctTab" hidden>Account</button><button data-s="cats" aria-pressed="true">Categories</button><button data-s="modes" aria-pressed="false">Payment modes</button><button data-s="parties" aria-pressed="false">Parties</button><button data-s="backup" aria-pressed="false">Backup</button><button data-s="install" aria-pressed="false">Install</button></div>
+    <div id="sBody"></div>
+  </div>
+</dialog>
+
+<dialog id="ad"><form id="af">
+  <div class="dh"><h2 id="aT"></h2></div>
+  <div class="dbody"><p id="aP" style="margin:0"></p><input id="aI" class="inp" maxlength="80" aria-label="Value"><select id="aS" class="inp" aria-label="Choose"></select></div>
+  <div class="df"><button type="button" class="btn left" id="aNo">Cancel</button><button type="submit" value="alt" class="btn" id="aAlt"></button><button type="submit" value="ok" class="btn pri" id="aOk">OK</button></div>
+</form></dialog>
+<input type="file" id="rFile" accept=".json,application/json" hidden>
+
+<script src="/app.js"></script>
+</body>
+</html>
