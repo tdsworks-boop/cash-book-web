@@ -19,7 +19,7 @@ const sameCi=(list,v)=>list.find(x=>x.toLowerCase()===String(v).toLowerCase());
 
 const DEF={cats:['Sales','Salary','Fees received','Profit share','Rent','Food','Travel','Fuel','Electricity','Phone and internet','Office','Materials','Shopping','Medical','Education','Household','Other'],modes:['Cash','Bank transfer','UPI','Card','Cheque'],parties:[]};
 const S={db:null,uid:null,mode:'wait',books:new Map(),entries:new Map(),ptg:new Map(),settings:JSON.parse(JSON.stringify(DEF)),setReady:false,got:{b:false,e:false},cur:null,
-  f:{q:'',dur:'all',type:'',cat:'',mode:'',party:'',from:'',to:''},tab:'entries',rep:'daily',sel:new Set(),selecting:false,limit:300,dl:null,assets:null,desktop:null,noSave:false,sTab:'cats'};
+  f:{q:'',dur:'all',type:'',cat:'',mode:'',party:'',from:'',to:''},tab:'entries',page:'home',bizId:null,rep:'daily',sel:new Set(),selecting:false,limit:300,dl:null,assets:null,desktop:null,noSave:false,sTab:'cats'};
 try{const p=JSON.parse(localStorage.getItem('cb.prefs')||'{}');if(p.cur)S.cur=p.cur;if(p.rep)S.rep=p.rep;if(p.f)for(const k of ['dur','type','cat','mode','party','from','to'])if(typeof p.f[k]==='string')S.f[k]=p.f[k]}catch(e){}
 function savePrefs(){try{const {q,...f}=S.f;localStorage.setItem('cb.prefs',JSON.stringify({cur:S.cur,rep:S.rep,f}))}catch(e){}}
 
@@ -32,8 +32,8 @@ function toast(msg,undo){let t=$('.toast');if(!t){t=document.createElement('div'
 /* ---------- storage ---------- */
 let LK='cb.local.v1';
 const pk=s=>String(s||'').trim().toLowerCase();
-function loadLocal(){S.lsCur='';try{const o=JSON.parse(localStorage.getItem(LK)||'null');if(o){S.books=new Map((o.books||[]).map(b=>[b.id,b]));S.entries=new Map((o.entries||[]).map(e=>[e.id,e]));S.ptg=new Map((o.ptg||[]).filter(p=>p&&p.book&&pk(p.party)).map(p=>[p.book+'|'+pk(p.party),p]));if(o.settings)S.settings=o.settings;S.lsCur=o.cur||''}}catch(e){}}
-function saveLocal(){if(S.noSave)return;try{localStorage.setItem(LK,JSON.stringify({books:[...S.books.values()],entries:[...S.entries.values()],ptg:[...S.ptg.values()],settings:S.settings,cur:SV.user?SV.cursor:''}))}catch(e){if(WEB&&SV.user){soon(50);if(!S.lsFull){S.lsFull=true;toast('This browser is out of space, so entries are kept on your server only.')}}else toast('Could not save on this device')}}
+function loadLocal(){S.lsCur='';try{const o=JSON.parse(localStorage.getItem(LK)||'null');if(o){S.books=new Map((o.books||[]).map(b=>[b.id,b]));S.entries=new Map((o.entries||[]).map(e=>[e.id,e]));S.ptg=new Map((o.ptg||[]).filter(p=>p&&p.book&&pk(p.party)).map(p=>[p.book+'|'+pk(p.party),p]));if(o.settings)S.settings=o.settings;S.mloc=Array.isArray(o.moves)?o.moves:[];S.lsCur=o.cur||''}}catch(e){}}
+function saveLocal(){if(S.noSave)return;try{localStorage.setItem(LK,JSON.stringify({books:[...S.books.values()],entries:[...S.entries.values()],ptg:[...S.ptg.values()],settings:S.settings,moves:S.mloc||[],cur:SV.user?SV.cursor:''}))}catch(e){if(WEB&&SV.user){soon(50);if(!S.lsFull){S.lsFull=true;toast('This browser is out of space, so entries are kept on your server only.')}}else toast('Could not save on this device')}}
 const C={};
 function refs(){const base='data/users/'+S.uid;C.books=S.db.collection(base+'/lists/books');C.entries=S.db.collection(base+'/lists/entries');C.set=S.db.collection(base).doc('settings')}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -45,7 +45,7 @@ const store={
   putPtg(p){const k=p.book+'|'+pk(p.party);S.ptg.set(k,p);render();saveLocal();Q('p',k)},
   delPtg(k){const old=S.ptg.get(k);if(!old)return;S.ptg.delete(k);render();saveLocal();Q('p',k,old)},
   async delBook(id){for(const k of [...S.ptg.keys()])if(k.startsWith(id+'|'))S.ptg.delete(k);const old=S.books.get(id);S.books.delete(id);render();if(S.mode==='cloud')await w(()=>C.books.doc(id).delete());else{saveLocal();Q('b',id,old)}},
-  async putEntry(e){if(!canWrite(e)){toast('This book is shared with you for viewing only.');throw new Error('view only')}S.entries.set(e.id,e);render();if(S.mode==='cloud')await w(()=>C.entries.doc(e.id).set(e));else{saveLocal();Q('e',e.id)}},
+  async putEntry(e){if(!canWrite(e)){const m=partyOnly(S.books.get(e.book));toast(m&&m.can_add?'You can add entries only for '+partyList(m).join(', ')+'.':'This book is shared with you for viewing only.');throw new Error('view only')}S.entries.set(e.id,e);render();if(S.mode==='cloud')await w(()=>C.entries.doc(e.id).set(e));else{saveLocal();Q('e',e.id)}},
   async delEntry(id){const old=S.entries.get(id);if(old&&!canWrite(old)){toast('This book is shared with you for viewing only.');throw new Error('view only')}S.entries.delete(id);render();if(S.mode==='cloud')await w(()=>C.entries.doc(id).delete());else{saveLocal();Q('e',id,old)}},
   async putSettings(){render();if(S.mode==='cloud'){if(!S.setReady){toast('Settings are still loading. Try again in a moment.');return}await w(()=>C.set.set(S.settings))}else{saveLocal();Q('s','s')}}
 };
@@ -59,7 +59,7 @@ function subscribe(){
   const fail=()=>{clearTimeout(timer);note.textContent='Your saved books could not be reached right now. Reopen the app in a little while.';note.hidden=false};
   C.books.onSnapshot(s=>{S.books=new Map(s.docs.map(d=>[d.id,d.data()]));if(!s.metadata.fromCache)S.got.b=true;done();render()},fail);
   C.entries.onSnapshot(s=>{S.entries=new Map(s.docs.map(d=>[d.id,d.data()]));if(!s.metadata.fromCache)S.got.e=true;done();render()},fail);
-  C.set.onSnapshot(s=>{if(s.exists){const d=s.data();S.settings={cats:[...(d.cats||DEF.cats)],modes:[...(d.modes||DEF.modes)],parties:[...(d.parties||[])]}}if(!s.metadata.fromCache)S.setReady=true;render()},()=>{});
+  C.set.onSnapshot(s=>{if(s.exists){const d=s.data();S.settings={cats:[...(d.cats||DEF.cats)],modes:[...(d.modes||DEF.modes)],parties:[...(d.parties||[])],biz:Array.isArray(d.biz)?d.biz:[],bs:Array.isArray(d.bs)?d.bs:bsAll()}}if(!s.metadata.fromCache)S.setReady=true;render()},()=>{});
 }
 
 /* ---------- server sync (Supabase): sign-in, profiles and per-user data ---------- */
@@ -80,9 +80,9 @@ const pending=()=>Object.keys(SV.out).length;
 const myId=()=>SV.user&&SV.user.id;
 const ownerOf=b=>(b&&b.owner)||myId();
 const mine=b=>!b||!b.owner||b.owner===myId();
-const bRow=(b,del)=>{const r={user_id:myId(),id:String(b.id),name:String(b.name||'Book').slice(0,60),created:Math.round(+b.created)||null,deleted:!!del};if(!SV.noTargets&&SV.tgtTable!==true){r.recv_target=+b.tin>0?r2(+b.tin):null;r.exp_budget=+b.tout>0?r2(+b.tout):null}return r};
+const bRow=(b,del)=>{const r={user_id:myId(),id:String(b.id),name:String(b.name||'Book').slice(0,60),created:Math.round(+b.created)||null,deleted:!!del};if(!SV.noBiz)r.business=b.biz?String(b.biz).slice(0,40):null;if(!SV.noTargets&&SV.tgtTable!==true){r.recv_target=+b.tin>0?r2(+b.tin):null;r.exp_budget=+b.tout>0?r2(+b.tout):null}return r};
 const eRow=(e,del,owner)=>({...(SV.noKind?{}:{kind:e.type==='wd'||isLoan(e.type)?e.type:'',link:String(e.link||'')}),user_id:owner,id:String(e.id),book:String(e.book||''),type:isIn(e.type)?'in':'out',amt:Math.max(0,r2(+e.amt||0)),date:/^\d{4}-\d{2}-\d{2}$/.test(e.date)?e.date:ymd(new Date()),time:String(e.time||''),party:String(e.party||'').slice(0,80),note:String(e.note||'').slice(0,200),cat:String(e.cat||'').slice(0,80),mode:String(e.mode||'').slice(0,80),att:String(e.att||''),att_type:String(e.attType||''),created:Math.round(+e.created)||null,updated:Math.round(+e.updated)||null,deleted:!!del});
-const fromB=(r,prev)=>({id:r.id,name:r.name,created:+r.created||0,owner:r.user_id,tin:(r.recv_target!==undefined&&SV.tgtTable!==true)?(r.recv_target==null?null:+r.recv_target):(prev?prev.tin:null),tout:(r.exp_budget!==undefined&&SV.tgtTable!==true)?(r.exp_budget==null?null:+r.exp_budget):(prev?prev.tout:null)});
+const fromB=(r,prev)=>({id:r.id,name:r.name,created:+r.created||0,owner:r.user_id,biz:r.business!==undefined?(r.business||''):(prev&&prev.biz||''),tin:(r.recv_target!==undefined&&SV.tgtTable!==true)?(r.recv_target==null?null:+r.recv_target):(prev?prev.tin:null),tout:(r.exp_budget!==undefined&&SV.tgtTable!==true)?(r.exp_budget==null?null:+r.exp_budget):(prev?prev.tout:null)});
 const fromE=r=>({id:r.id,book:r.book,type:['wd','lg','rp'].includes(r.kind)&&r.type==='out'||['lr','rr'].includes(r.kind)&&r.type==='in'?r.kind:r.type,link:r.link||'',amt:+r.amt,date:r.date,time:r.time||'',party:r.party||'',note:r.note||'',cat:r.cat||'',mode:r.mode||'',att:r.att||'',attType:r.att_type||'',created:+r.created||0,updated:+r.updated||0,by:r.created_by||r.user_id||'',srv:{o:r.user_id,b:r.book,i:r.id}});
 function entryOwner(e){const b=S.books.get(e.book);if(b)return ownerOf(b);return (e.srv&&e.srv.i===e.id&&e.srv.o)||myId()}
 const cleanAdds=a=>(Array.isArray(a)?a:[]).filter(x=>x&&+x.amt>0).slice(0,300).map(x=>({id:String(x.id||newId()).slice(0,40),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:'',amt:r2(+x.amt),note:String(x.note||'').slice(0,120)}));
@@ -100,6 +100,7 @@ async function push(){
     if(cur)done.push([cur,ow])}
   const up=async(t,rows)=>{for(let i=0;i<rows.length;i+=400){let part=rows.slice(i,i+400);let {error}=await SV.sb.from(t).upsert(part,{onConflict:'user_id,id'});
     if(error&&t==='cb_entries'&&/kind|link/.test(error.message||'')&&!SV.noKind){SV.noKind=true;part=part.map(({kind,link,...x})=>x);({error}=await SV.sb.from(t).upsert(part,{onConflict:'user_id,id'}))}
+    if(error&&t==='cb_books'&&/business/.test(error.message||'')&&!SV.noBiz){SV.noBiz=true;part=part.map(({business,...x})=>x);({error}=await SV.sb.from(t).upsert(part,{onConflict:'user_id,id'}))}
     if(error&&t==='cb_books'&&/recv_target|exp_budget/.test(error.message||'')){SV.noTargets=true;part=part.map(({recv_target,exp_budget,...x})=>x);({error}=await SV.sb.from(t).upsert(part,{onConflict:'user_id,id'}))}
     if(error)throw error}};
   await up('cb_books',bs);
@@ -117,7 +118,13 @@ async function push(){
       if(r.error){if(/cb_party_targets|schema cache|does not exist|42P01|PGRST20/i.test((r.error.message||'')+(r.error.code||''))){SV.ptTable=false;break}throw r.error}
       if(cur){cur.sv=true;pd=true}}
     if(pd)saveLocal()}
-  if(st){const s=S.settings;const {error}=await SV.sb.from('cb_settings').upsert({user_id:myId(),cats:s.cats,modes:s.modes,parties:s.parties},{onConflict:'user_id'});if(error)throw error}
+  if(st){const s=S.settings;
+    if(!SV.noBiz){const {data:cur,error:e0}=await SV.sb.from('cb_settings').select('businesses').eq('user_id',myId()).maybeSingle();if(e0&&/businesses/.test(e0.message||''))SV.noBiz=true;else if(e0)throw e0;else s.biz=mergeBiz(cur&&Array.isArray(cur.businesses)?cur.businesses:[],bizAll())}
+    if(!SV.noBs){const {data:cb,error:e1}=await SV.sb.from('cb_settings').select('balance_sheets').eq('user_id',myId()).maybeSingle();if(e1&&/balance_sheets/.test(e1.message||''))SV.noBs=true;else if(e1)throw e1;else s.bs=mergeBs(cb&&Array.isArray(cb.balance_sheets)?cb.balance_sheets:[],bsAll())}
+    let {error}=await SV.sb.from('cb_settings').upsert({user_id:myId(),cats:s.cats,modes:s.modes,parties:s.parties,...(SV.noBiz?{}:{businesses:bizAll()}),...(SV.noBs?{}:{balance_sheets:bsAll()})},{onConflict:'user_id'});
+    if(error&&/balance_sheets/.test(error.message||'')&&!SV.noBs){SV.noBs=true;({error}=await SV.sb.from('cb_settings').upsert({user_id:myId(),cats:s.cats,modes:s.modes,parties:s.parties,...(SV.noBiz?{}:{businesses:bizAll()})},{onConflict:'user_id'}))}
+    if(error&&/businesses/.test(error.message||'')&&!SV.noBiz){SV.noBiz=true;({error}=await SV.sb.from('cb_settings').upsert({user_id:myId(),cats:s.cats,modes:s.modes,parties:s.parties},{onConflict:'user_id'}))}
+    if(error)throw error}
   for(const [e,ow] of done){e.srv={o:ow,b:e.book,i:e.id};if(!e.by)e.by=myId()}
   for(const [key,o] of items)if(SV.out[key]&&SV.out[key].v===o.v)delete SV.out[key];
   if(done.length)saveLocal();
@@ -129,6 +136,49 @@ function applyRow(k,r){const map=k==='b'?S.books:S.entries,l=map.get(r.id);
   if(k==='e'&&l&&l.srv&&l.srv.o&&l.srv.o!==r.user_id&&S.books.has(l.book)&&ownerOf(S.books.get(l.book))===l.srv.o)return false;
   map.set(r.id,k==='b'?fromB(r,l):fromE(r));return true}
 function dropBookLocal(id){S.books.delete(id);for(const [eid,e] of [...S.entries])if(e.book===id){S.entries.delete(eid);delete SV.out['e:'+eid]}delete SV.out['b:'+id];for(const k of [...S.ptg.keys()])if(k.startsWith(id+'|')){S.ptg.delete(k);delete SV.out['p:'+k]}}
+/* ---------- partners: a whole business shared with someone. The server decides what a partner can see: every book whose
+   business is the shared one, at the moment of each request, so books moved in or out follow at once. ---------- */
+function bizMemAll(){return S.bizMem||[]}
+function myPartnerRows(){if(!SV.user)return [];const me=myId();return bizMemAll().filter(m=>m.member_id===me)}
+function isPartnerOf(owner,zid){return !!zid&&myPartnerRows().some(m=>m.biz_owner===owner&&m.biz_id===zid)}
+function partnerBook(b){return !!b&&!mine(b)&&isPartnerOf(b.owner,b.biz)}
+const shKey=(o,z)=>'sh:'+o+':'+z;
+function bizKey(b){return mine(b)?b.biz:shKey(b.owner,b.biz)}
+function sharedBizList(){const seen=new Set();return myPartnerRows().filter(m=>{const k=m.biz_owner+'|'+m.biz_id;if(seen.has(k))return false;seen.add(k);return true})
+  .map(m=>({id:shKey(m.biz_owner,m.biz_id),name:m.biz_name||'Business',owner:m.biz_owner,bid:m.biz_id,ownerName:m.owner_name||m.owner_email||'someone',created:0,shared:true}))}
+function bizPartnersOf(z){if(!z)return [];const o=z.shared?z.owner:myId(),bid=z.shared?z.bid:z.id;return bizMemAll().filter(m=>m.biz_owner===o&&m.biz_id===bid)}
+function bookPartners(b){if(!b||!b.biz||!SV.user)return [];const o=ownerOf(b);return bizMemAll().filter(m=>m.biz_owner===o&&m.biz_id===b.biz)}
+async function pullBizMembers(){
+  const {data,error}=await SV.sb.from('cb_biz_members').select('*');
+  if(error){if(/cb_biz_members|schema cache|does not exist|42P01|PGRST20/i.test((error.message||'')+(error.code||''))){SV.noBizShare=true;S.bizMem=[];return null}throw error}
+  SV.noBizShare=false;S.bizMem=data||[];try{localStorage.setItem(uk('bmem'),JSON.stringify(S.bizMem))}catch(e){}
+  return S.bizMem}
+async function addPartner(){const z=bizGet(S.bizId);if(!z||z.shared)return;
+  if(!SV.user){toast('Sign in first. Partners need a Cash Book account too.');return}
+  if(SV.noBizShare){toast('Your server needs the 1.22 update before a business can be shared.');return}
+  const r=await ask({title:'Add a partner to '+z.name,text:'Type the email of their Cash Book account. They will see every book of '+z.name+' in full, its mother book and any book you add later, and can add and edit entries. Only you can share, move entries, change books or see the balance sheet.',input:'',ok:'Add partner'});
+  if(!r||!r.v)return;
+  try{await sync()}catch(e){}
+  try{const {data,error}=await SV.sb.rpc('cb_share_biz',{p_biz:z.id,p_email:r.v});if(error)throw error;await pullBizMembers();render();toast((data&&(data.name||data.email))+' is now a partner in '+z.name)}
+  catch(e){const s=String(e&&e.message||e);toast(/fetch|network/i.test(s)?'Could not reach the server. Check your connection.':/cb_share_biz|schema cache|PGRST20/i.test(s)?'Your server needs the 1.22 update before a business can be shared.':s)}}
+async function removePartner(mid,leave){const z=bizGet(S.bizId);if(!z)return;const o=z.shared?z.owner:myId(),bid=z.shared?z.bid:z.id;
+  const m=bizMemAll().find(x=>x.biz_owner===o&&x.biz_id===bid&&x.member_id===mid),who=m?whoName(m):'this partner';
+  const r=await ask(leave?{title:'Leave '+z.name+'?',text:'Its books leave this '+DEV+'. A book shared with you on its own stays.',ok:'Leave',danger:true}
+    :{title:'Disconnect '+who+'?',text:who+' stops seeing every book of '+z.name+' at once, and its books leave their devices at their next sync. A book you shared with them on its own stays shared.',ok:'Disconnect',danger:true});
+  if(!r)return;
+  try{const {error}=await SV.sb.from('cb_biz_members').delete().eq('biz_owner',o).eq('biz_id',bid).eq('member_id',mid);if(error)throw error;
+    await pullBizMembers();toast(leave?'You left '+z.name:'Disconnected '+who);if(leave)goHome();else render();sync()}
+  catch(e){toast('Could not change the partners. Check your connection.')}}
+function drawBizPpl(z){const el=$('#bizPpl');if(!el)return;if(!SV.user){el.hidden=!z.shared;el.innerHTML='';return}
+  const ps=bizPartnersOf(z),me=myId();let h='';
+  const row=(name,sub,btn)=>'<div class="pr"><span class="nm">'+esc(name)+'<small>'+sub+'</small></span>'+(btn||'')+'</div>';
+  if(z.shared){h='<div class="pph"><b>Shared with you as a partner</b></div>'+row(z.ownerName,'<span class="cap own">Owner</span>')+ps.map(m=>row(m.member_id===me?'You':whoName(m),'<span class="cap all">Partner · whole business</span>',m.member_id===me?'<button type="button" class="btn sm dan" data-bpleave="1">Leave</button>':'')).join('')
+      +'<p class="pnote">You see every book of '+esc(z.name)+' in full and can add and edit entries. Only '+esc(z.ownerName)+' can share it, move entries, change its books or see its balance sheet.</p>'}
+  else{h='<div class="pph"><b>'+(ps.length?'Partners ('+ps.length+')':'Partners')+'</b><button type="button" class="tglink" id="bizPAdd">+ Add partner</button></div>'
+      +ps.map(m=>row(whoName(m),(m.member_name&&m.member_email?esc(m.member_email):'')+'<span class="cap all">Partner · whole business</span>','<button type="button" class="btn sm dan" data-bpdisc="'+esc(m.member_id)+'">Disconnect</button>')).join('')
+      +'<p class="pnote">'+(ps.length?'Partners see every book of this business in full, its mother book and any book added later, and can add and edit entries. Only you can share, move entries, change books or see the balance sheet.':'Share the whole business with a partner. They see all its books and can add and edit entries.')+'</p>'}
+  el.hidden=false;if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}
+
 async function pullMembers(){
   const {data,error}=await SV.sb.from('cb_book_members').select('*');
   if(error){if(/cb_book_members|schema cache|does not exist|42P01|PGRST20/i.test((error.message||'')+(error.code||''))){SV.noShare=true;return null}throw error}
@@ -136,14 +186,18 @@ async function pullMembers(){
   return S.members}
 function people(){const m=new Map();for(const r of S.members||[]){m.set(r.member_id,r.member_name||r.member_email);m.set(r.book_owner,r.owner_name||r.owner_email)}if(SV.user)m.set(myId(),'You');return m}
 function myAccess(b){if(!b||mine(b)||!SV.user)return null;return (S.members||[]).find(m=>m.book_owner===b.owner&&m.book_id===b.id&&m.member_id===myId())||null}
-function partyOnly(b){const m=myAccess(b);return m&&m.scope==='party'?m:null}
+function partyList(m){if(!m)return [];const a=Array.isArray(m.parties)&&m.parties.length?m.parties:[m.party];const out=[];for(const x of a){const v=String(x||'').trim();if(v&&!out.some(y=>pk(y)===pk(v)))out.push(v)}return out}
+function partyOK(m,party){return partyList(m).some(p=>pk(p)===pk(party))}
+function partyOnly(b){if(partnerBook(b))return null;const m=myAccess(b);return m&&m.scope==='party'?m:null}
 const samePartyName=(a,b)=>String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase();
-function canWrite(e){const b=S.books.get(e.book),m=partyOnly(b);return !m||(m.can_add&&samePartyName(e.party,m.party))}
+function canWrite(e){const b=S.books.get(e.book),m=partyOnly(b);return !m||(m.can_add&&partyOK(m,e.party))}
+function capText(m,short){if(m.scope==='party'){const L=partyList(m),t=L.length>2&&short?L.slice(0,2).join(', ')+' and '+(L.length-2)+' more':L.join(', ');return short?t+' only':'Only entries for '+t+(m.can_add?' · can add':' · view only')}return short?'whole book':'Whole book · can add and edit'}
+function whoName(m){return m.member_name||m.member_email||'Someone'}
 function bookMembers(b){const o=ownerOf(b);return (S.members||[]).filter(m=>m.book_owner===o&&m.book_id===b.id)}
 async function pull(){
   let since=SV.cursor?new Date(Date.parse(SV.cursor)-5000).toISOString():'1970-01-01T00:00:00Z',max=SV.cursor,ch=false;
   const later=(a,b)=>!b||Date.parse(a)>Date.parse(b);
-  const mem=await pullMembers();
+  const mem=await pullMembers();let bm=null;try{bm=await pullBizMembers()}catch(e){if(!SV.noBizShare)throw e}
   for(const [t,k] of [['cb_books','b'],['cb_entries','e']]){
     let from=since;
     for(let guard=0;guard<500;guard++){
@@ -155,12 +209,21 @@ async function pull(){
   }
   if(mem){
     const me=myId(),keys=new Set(mem.filter(m=>m.member_id===me).map(m=>m.book_owner+'|'+m.book_id));
-    for(const key of keys){const [o,bid]=key.split('|');const l=S.books.get(bid);if(l&&ownerOf(l)===o)continue;
+    let osig={};try{osig=JSON.parse(localStorage.getItem(uk('msig'))||'{}')||{}}catch(e){}const nsig={};
+    for(const m of mem)if(m.member_id===me)nsig[m.book_owner+'|'+m.book_id]=m.scope+'|'+partyList(m).map(pk).sort().join('|')+'|'+(m.can_add?1:0);
+    if(bm)for(const z of bm.filter(x=>x.member_id===me)){const {data:zb,error:ez}=await SV.sb.from('cb_books').select('id,user_id,business,deleted').eq('user_id',z.biz_owner).eq('business',z.biz_id).eq('deleted',false);if(ez)throw ez;
+      for(const r of zb||[]){const key=r.user_id+'|'+r.id;keys.add(key);nsig[key]='partner'}}
+    for(const key of keys){const [o,bid]=key.split('|');const l=S.books.get(bid);if(l&&ownerOf(l)===o&&!(osig[key]!==undefined&&osig[key]!==nsig[key]))continue;
       const {data:bk,error:e1}=await SV.sb.from('cb_books').select('*').eq('user_id',o).eq('id',bid).maybeSingle();if(e1)throw e1;
       if(!bk||bk.deleted)continue;S.books.set(bid,fromB(bk,S.books.get(bid)));ch=true;
       for(let i=0;;i+=1000){const {data,error}=await SV.sb.from('cb_entries').select('*').eq('user_id',o).eq('book',bid).order('id').range(i,i+999);if(error)throw error;
         for(const r of data)applyRow('e',r);if(data.length<1000)break}}
-    for(const b of [...S.books.values()])if(!mine(b)&&!keys.has(b.owner+'|'+b.id)){dropBookLocal(b.id);ch=true}
+    for(const b of S.books.values()){if(mine(b))continue;const pm=partyOnly(b);if(!pm)continue;for(const [id,e] of [...S.entries])if(e.book===b.id&&!partyOK(pm,e.party)){S.entries.delete(id);delete SV.out['e:'+id];ch=true}}
+    try{localStorage.setItem(uk('msig'),JSON.stringify(nsig))}catch(e){}
+    SV.chk=SV.chk||{};for(const key of keys){const [o,bid]=key.split('|');const l=S.books.get(bid);if(!l||ownerOf(l)!==o||Date.now()-(SV.chk[key]||0)<120000)continue;
+      const ids=new Set();let okAll=true;for(let i=0;;i+=1000){const {data,error}=await SV.sb.from('cb_entries').select('id,deleted').eq('user_id',o).eq('book',bid).order('id').range(i,i+999);if(error){okAll=false;break}for(const r of data)if(!r.deleted)ids.add(r.id);if(data.length<1000)break}
+      if(!okAll)continue;SV.chk[key]=Date.now();for(const [id,e] of [...S.entries])if(e.book===bid&&!ids.has(id)&&!SV.out['e:'+id]){S.entries.delete(id);ch=true}}
+    for(const b of [...S.books.values()])if(!mine(b)&&!keys.has(b.owner+'|'+b.id)){const gone=b.name;dropBookLocal(b.id);ch=true;if(SV.cursor)toast('You no longer have access to '+gone+'. The owner stopped sharing it.')}
   }
   {const {data,error}=await SV.sb.from('cb_book_targets').select('*');
     if(error){if(/cb_book_targets|schema cache|does not exist|42P01|PGRST20/i.test((error.message||'')+(error.code||'')))SV.tgtTable=false;else throw error}
@@ -177,16 +240,23 @@ async function pull(){
         if(b&&mine(b)&&!p.sv){Q('p',k);continue}
         if(!b&&!p.sv)continue;
         S.ptg.delete(k);ch=true}}}
-  if(!SV.out['s:s']){const {data,error}=await SV.sb.from('cb_settings').select('cats,modes,parties').eq('user_id',myId()).maybeSingle();if(error)throw error;
-    if(data){const a=(v,d)=>Array.isArray(v)?v.filter(x=>typeof x==='string'):d;S.settings={cats:a(data.cats,[...DEF.cats]),modes:a(data.modes,[...DEF.modes]),parties:a(data.parties,[])};ch=true}}
+  if(!SV.out['s:s']){let {data,error}=await SV.sb.from('cb_settings').select('cats,modes,parties'+(SV.noBiz?'':',businesses')+(SV.noBs?'':',balance_sheets')).eq('user_id',myId()).maybeSingle();
+    if(error&&/balance_sheets/.test(error.message||'')&&!SV.noBs){SV.noBs=true;({data,error}=await SV.sb.from('cb_settings').select('cats,modes,parties'+(SV.noBiz?'':',businesses')).eq('user_id',myId()).maybeSingle())}
+    if(error&&/businesses/.test(error.message||'')&&!SV.noBiz){SV.noBiz=true;({data,error}=await SV.sb.from('cb_settings').select('cats,modes,parties').eq('user_id',myId()).maybeSingle())}
+    if(error)throw error;
+    if(data){const a=(v,d)=>Array.isArray(v)?v.filter(x=>typeof x==='string'):d;const loc=bizAll(),lbs=bsAll();
+      S.settings={cats:a(data.cats,[...DEF.cats]),modes:a(data.modes,[...DEF.modes]),parties:a(data.parties,[]),biz:SV.noBiz||!Array.isArray(data.businesses)?loc:mergeBiz(loc,data.businesses),bs:SV.noBs||!Array.isArray(data.balance_sheets)?lbs:mergeBs(lbs,data.balance_sheets)};
+      if(!SV.noBs&&lbs.some(x=>!(data.balance_sheets||[]).some(y=>y&&y.id===x.id&&(+y.upd||0)>=(+x.upd||0))))Q('s','s');
+      if(!SV.noBiz&&loc.some(z=>!(data.businesses||[]).some(y=>y&&y.id===z.id&&(+y.upd||0)>=(+z.upd||0))))Q('s','s');ch=true}}
+  try{if(await pullMoves()&&$('#mld').open)drawMoves()}catch(e){}
   if(max)SV.cursor=max;
-  if(ch){saveLocal();render()}else render();
+  if(ch){saveLocal();render();if($('#bsd').open)drawBs()}else render();
   saveOut()}
 function live(){try{if(SV.ch)SV.sb.removeChannel(SV.ch);SV.ch=null;if(!SV.user||!SV.sb.channel)return;
   const kick=()=>soon(700);
-  SV.ch=SV.sb.channel('cb-live-'+myId()).on('postgres_changes',{event:'*',schema:'public',table:'cb_entries'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_books'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_book_members'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_party_targets'},kick).subscribe()}catch(e){}}
+  SV.ch=SV.sb.channel('cb-live-'+myId()).on('postgres_changes',{event:'*',schema:'public',table:'cb_entries'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_books'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_book_members'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_party_targets'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_biz_members'},kick).subscribe()}catch(e){}}
 /* ---------- sharing a book ---------- */
-function openShare(bid){S.shareBook=bid;S.shareAcc='all';for(const x of $('#shAcc').querySelectorAll('button'))x.className=x.dataset.acc==='all'?'on in':'';$('#shPty').hidden=true;$('#shP').value='';$('#shAdd').checked=false;$('#shM').textContent='';$('#shM').className='err';drawShare();if(!$('#shd').open)$('#shd').showModal();if(SV.user&&!SV.busy)sync()}
+function openShare(bid){S.shareBook=bid;S.shareAcc='all';for(const x of $('#shAcc').querySelectorAll('button'))x.className=x.dataset.acc==='all'?'on in':'';$('#shPty').hidden=true;$('#shP').value='';$('#shAdd').checked=false;S.sharePty=[];S.shareEdit=null;$('#shE').readOnly=false;$('#shE').value='';$('#shGo').textContent='Add person';drawPChips();$('#shM').textContent='';$('#shM').className='err';drawShare();if(!$('#shd').open)$('#shd').showModal();if(SV.user&&!SV.busy)sync()}
 function drawShare(){
   const b=S.books.get(S.shareBook),el=$('#shBody');if(!b){$('#shd').close();return}
   $('#shT').textContent=(mine(b)?'Share ':'')+b.name;
@@ -194,31 +264,48 @@ function drawShare(){
   if(SV.noShare){el.innerHTML='<div class="sec"><h3>One more server step</h3><p>Your server needs the shared books update before books can be shared. Run it once in your Supabase SQL Editor.</p></div>';$('#shF').hidden=true;return}
   const P=people(),o=ownerOf(b),ms=bookMembers(b),own=mine(b);
   const row=(name,sub,btn)=>'<div class="li"><span class="nm">'+esc(name)+'<small>'+esc(sub)+'</small></span>'+(btn||'')+'</div>';
-  const po=partyOnly(b);let h='<div class="sec"><p>'+(own?'Add people by the email of their Cash Book account. Choose whether they see the whole book or only one party’s entries.':po?'You can see only the entries for '+po.party+(po.can_add?', and add new ones for them.':'.'):'This book is shared with you. Everyone here sees the same entries.')+'</p><div class="list">';
-  h+=row(own?'You':(P.get(o)||'Owner'),'Owner');
-  for(const m of ms){const me=m.member_id===myId();const acc=m.scope==='party'?'Only entries for '+m.party+(m.can_add?' · can add':' · view only'):'Whole book · can add and edit';h+=row(me?'You':(m.member_name||m.member_email),(m.member_name?m.member_email+' · ':'')+acc,own?'<button type="button" class="btn sm dan" data-unshare="'+esc(m.member_id)+'">Remove</button>':me?'<button type="button" class="btn sm dan" data-leave="'+esc(b.id)+'">Leave</button>':'')}
+  const po=partyOnly(b);let h='<div class="sec">'+(isMother(b)?'<p class="pnote" style="margin-bottom:8px">This is a mother book. People you share it with see only its own entries, never the balances or names of the other books carried into it.</p>':'')+'<p>'+(own?'Add people by the email of their Cash Book account. Choose whether they see the whole book or only the entries of parties you pick.':po?'You can see only the entries for '+partyList(po).join(', ')+(po.can_add?', and add new ones for them.':'.'):'This book is shared with you. Everyone here sees the same entries.')+'</p><div class="list">';
+  h+='<div class="li"><span class="nm">'+esc(own?'You':(P.get(o)||'Owner'))+'<small><span class="cap own">Owner</span></small></span></div>';
+  const sorted=[...ms].sort((a,c)=>(a.scope===c.scope?0:a.scope==='party'?1:-1)||whoName(a).localeCompare(whoName(c)));
+  for(const m of sorted){const me=m.member_id===myId();h+='<div class="li"><span class="nm">'+esc(me?'You':whoName(m))+'<small>'+(own&&m.member_name&&m.member_email?esc(m.member_email):'')+'<span class="cap '+(m.scope==='party'?'pty':'all')+'">'+esc(capText(m))+'</span></small></span>'+(own?'<button type="button" class="btn sm" data-edit="'+esc(m.member_id)+'">Change</button><button type="button" class="btn sm dan" data-unshare="'+esc(m.member_id)+'">Disconnect</button>':me?'<button type="button" class="btn sm dan" data-leave="'+esc(b.id)+'">Leave</button>':'')+'</div>'}
   if(!ms.length)h+='<p style="margin:6px 2px 0">Not shared with anyone yet.</p>';
   el.innerHTML=h+'</div></div>';$('#shF').hidden=!own}
+function bookParties(bid){const m=new Map();for(const e of S.entries.values())if(e.book===bid&&String(e.party||'').trim()){const v=e.party.trim();if(!m.has(pk(v)))m.set(pk(v),v)}for(const x of S.sharePty||[])if(!m.has(pk(x)))m.set(pk(x),x);return [...m.values()].sort((a,b)=>a.localeCompare(b))}
+function drawPChips(){const el=$('#shPl');if(!el)return;const sel=S.sharePty||[],all=bookParties(S.shareBook);
+  el.innerHTML=all.length?all.map(p=>{const on=sel.some(x=>pk(x)===pk(p));return '<button type="button" class="pchip'+(on?' on':'')+'" data-pty="'+esc(p)+'" aria-pressed="'+on+'">'+(on?'✓ ':'')+esc(p)+'</button>'}).join(''):'<small>This book has no parties yet. Type one below.</small>'}
+function togglePty(p,force){const sel=S.sharePty||(S.sharePty=[]);const i=sel.findIndex(x=>pk(x)===pk(p));if(i>=0&&force!==true)sel.splice(i,1);else if(i<0)sel.push(p.trim());drawPChips()}
+function editShare(mid){const b=S.books.get(S.shareBook);const m=(S.members||[]).find(x=>x.book_owner===ownerOf(b)&&x.book_id===b.id&&x.member_id===mid);if(!m)return;
+  S.shareEdit=m;$('#shE').value=m.member_email||'';$('#shE').readOnly=true;S.shareAcc=m.scope==='party'?'party':'all';for(const x of $('#shAcc').querySelectorAll('button'))x.className=x.dataset.acc===S.shareAcc?'on in':'';
+  $('#shPty').hidden=S.shareAcc!=='party';S.sharePty=m.scope==='party'?partyList(m):[];$('#shAdd').checked=!!(m.scope==='party'&&m.can_add);$('#shGo').textContent='Save access for '+(m.member_name||m.member_email);drawPChips();
+  $('#shM').className='ok';$('#shM').textContent='Change what '+(m.member_name||m.member_email)+' can see, then save.';try{$('#shF').scrollIntoView({block:'start',behavior:'smooth'})}catch(e){}}
 async function shareAdd(email){
   const m=$('#shM'),go=$('#shGo');m.className='err';m.textContent='';
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){m.textContent='Type the email address that person signed up with.';return}
   go.disabled=true;
   try{await sync();if(pending()&&SV.out['b:'+S.shareBook])throw new Error('This book has not reached the server yet. Check your connection and try again.');
-    const acc=S.shareAcc||'all',pty=$('#shP').value.trim();
-    if(acc==='party'&&!pty){m.textContent='Choose the party this person can see.';return}
-    let {data,error}=await SV.sb.rpc('cb_share_book',{p_book:S.shareBook,p_email:email,p_scope:acc,p_party:acc==='party'?pty:'',p_can_add:acc==='party'?$('#shAdd').checked:false});
-    if(error&&/function|schema cache|PGRST202/i.test((error.message||'')+(error.code||''))){if(acc==='party')throw new Error('Your server needs the party sharing update before you can share one party only.');({data,error}=await SV.sb.rpc('cb_share_book',{p_book:S.shareBook,p_email:email}))}
+    const acc=S.shareAcc||'all';{const typed=$('#shP').value.trim();if(typed){togglePty(typed,true);$('#shP').value=''}}
+    const pl=acc==='party'?[...(S.sharePty||[])]:[];
+    if(acc==='party'&&!pl.length){m.textContent='Choose the party or parties this person can see.';return}
+    const nf=er=>er&&/function|schema cache|PGRST202/i.test((er.message||'')+(er.code||''));
+    const args={p_book:S.shareBook,p_email:email,p_scope:acc,p_party:pl[0]||'',p_can_add:acc==='party'?$('#shAdd').checked:false};
+    let {data,error}=await SV.sb.rpc('cb_share_book',{...args,p_parties:pl});
+    if(nf(error)){if(pl.length>1)throw new Error('Your server needs the 1.21 update (it includes 1.19) before you can share several parties with one person.');({data,error}=await SV.sb.rpc('cb_share_book',args))}
+    if(nf(error)){if(acc==='party')throw new Error('Your server needs the party sharing update before you can share one party only.');({data,error}=await SV.sb.rpc('cb_share_book',{p_book:S.shareBook,p_email:email}))}
     if(error)throw error;
-    $('#shE').value='';m.className='ok';m.textContent='Added '+((data&&(data.name||data.email))||email)+'. The book shows up on their phone within a minute.';
+    const was=S.shareEdit;S.shareEdit=null;$('#shE').readOnly=false;$('#shGo').textContent='Add person';
+    $('#shE').value='';m.className='ok';m.textContent=was?'Saved. '+((data&&(data.name||data.email))||email)+' now sees '+(acc==='party'?'only '+pl.join(', '):'the whole book')+'. Their phone updates at its next sync.':'Added '+((data&&(data.name||data.email))||email)+'. The book shows up on their phone within a minute.';
+    S.sharePty=[];drawPChips();
     await pullMembers();drawShare();render()}
   catch(e){const s=String(e&&e.message||e);m.className='err';m.textContent=/fetch|network/i.test(s)?'Could not reach the server. Check your connection.':s}
   finally{go.disabled=false}}
-async function shareRemove(mid,leave){
-  const b=S.books.get(S.shareBook);if(!b)return;
-  const r=await ask(leave?{title:'Leave '+b.name+'?',text:'The book and its entries leave this '+DEV+'. The owner and others keep them. You can be added again later.',ok:'Leave book',danger:true}:{title:'Remove this person?',text:'They can no longer see or change '+b.name+'.',ok:'Remove',danger:true});
-  if(!$('#shd').open)$('#shd').showModal();if(!r)return;
+async function shareRemove(mid,leave,bid){
+  if(bid)S.shareBook=bid;const b=S.books.get(S.shareBook);if(!b)return;const wasOpen=$('#shd').open;
+  const m=(S.members||[]).find(x=>x.book_owner===ownerOf(b)&&x.book_id===b.id&&x.member_id===mid),who=m?whoName(m):'this person';
+  const r=await ask(leave?{title:'Leave '+b.name+'?',text:'The book and its entries leave this '+DEV+'. The owner and others keep them. You can be added again later.',ok:'Leave book',danger:true}:{title:'Disconnect '+who+'?',text:who+' can no longer see or change '+b.name+'. The book leaves their phone or computer the next time it syncs. Your entries stay as they are, and you can add them again later.',ok:'Disconnect',danger:true});
+  if(wasOpen&&!$('#shd').open)$('#shd').showModal();if(!r)return;
+  if(!navigator.onLine){toast('You are offline. Connect to the internet to disconnect someone.');return}
   try{const {error}=await SV.sb.from('cb_book_members').delete().eq('book_owner',ownerOf(b)).eq('book_id',b.id).eq('member_id',mid);if(error)throw error;
-    if(leave){dropBookLocal(b.id);saveLocal();saveOut();$('#shd').close();toast('You left '+b.name)}else toast('Removed');
+    if(leave){dropBookLocal(b.id);saveLocal();saveOut();if($('#shd').open)$('#shd').close();toast('You left '+b.name)}else toast('Disconnected '+who);
     await pullMembers();if($('#shd').open)drawShare();render()}
   catch(e){toast('Could not change sharing. Check your connection.')}}
 async function sync(manual){
@@ -257,6 +344,8 @@ async function useUser(u){
   try{SV.out=JSON.parse(localStorage.getItem(uk('out'))||'{}')||{}}catch(e){SV.out={}}
   SV.cursor=WEB?S.lsCur:localStorage.getItem(uk('cur'))||'';SV.last=+localStorage.getItem(uk('last'))||0;
   try{S.members=JSON.parse(localStorage.getItem(uk('mem'))||'[]')||[]}catch(e){S.members=[]}
+  try{S.bizMem=JSON.parse(localStorage.getItem(uk('bmem'))||'[]')||[]}catch(e){S.bizMem=[]}
+  try{S.mlog=JSON.parse(localStorage.getItem(uk('mlog'))||'[]')||[]}catch(e){S.mlog=[]}
   if(WEB)try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
   live();
   render();drawSync();
@@ -320,7 +409,7 @@ async function signOut(){
   if(n){const r=await ask({title:'Some changes are not on the server yet',text:plural(n,'change')+' on this '+DEV+' have not reached the server. If you sign out now they will be lost from this '+DEV+'. Download a backup first, or sign out anyway?',ok:'Sign out anyway',danger:true});if(!r)return false}
   SV.manualOut=true;
   try{if(SV.ch)SV.sb.removeChannel(SV.ch);SV.ch=null}catch(e){}
-  try{localStorage.removeItem(uk('mem'))}catch(e){}S.members=[];
+  try{localStorage.removeItem(uk('mem'));localStorage.removeItem(uk('bmem'))}catch(e){}S.members=[];S.bizMem=[];S.mlog=[];
   try{await SV.sb.auth.signOut({scope:'local'})}catch(e){}
   try{for(const p of ['out','cur','last'])localStorage.removeItem(uk(p));localStorage.removeItem(LK);localStorage.removeItem('cb.lastUser')}catch(e){}
   S.cur=null;savePrefs();deviceMode();toast('Signed out');return true}
@@ -424,6 +513,247 @@ function calc(s){s=String(s).replace(/,/g,'').replace(/[×x]/gi,'*').replace(/÷
   function expr(){let v=term();for(;;){ws();const c=s[i];if(c==='+'||c==='-'){i++;const r=term();v=c==='+'?v+r:v-r}else return v}}
   try{const v=expr();ws();return i<s.length||!isFinite(v)?NaN:v}catch(e){return NaN}}
 function bookList(){return [...S.books.values()].sort((a,b)=>(a.created||0)-(b.created||0))}
+/* ---------- businesses: a level above books. Kept with your settings; each of your books names its business. ---------- */
+function bizAll(){return Array.isArray(S.settings.biz)?S.settings.biz:[]}
+function bizList(){return bizAll().filter(z=>z&&z.id&&!z.del).sort((a,b)=>(a.created||0)-(b.created||0))}
+function bizGet(id){if(id&&String(id).startsWith('sh:'))return sharedBizList().find(z=>z.id===id)||null;return id?bizList().find(z=>z.id===id)||null:null}
+function bizOf(b){return b&&mine(b)?bizGet(b.biz):partnerBook(b)?bizGet(shKey(b.owner,b.biz)):null}
+function bizBooks(id){if(id&&String(id).startsWith('sh:')){const z=bizGet(id);return z?bookList().filter(b=>!mine(b)&&b.owner===z.owner&&b.biz===z.bid):[]}return bookList().filter(b=>mine(b)&&b.biz===id&&bizGet(id))}
+function mergeBiz(a,b){const m=new Map();for(const z of [...(a||[]),...(b||[])]){if(!z||!z.id)continue;const o=m.get(z.id);if(!o||(+z.upd||0)>(+o.upd||0))m.set(z.id,z)}return [...m.values()].map(z=>({id:String(z.id).slice(0,40),name:String(z.name||'Business').slice(0,60),created:+z.created||0,upd:+z.upd||0,...(z.del?{del:true}:{})}))}
+async function putBiz(z){S.settings.biz=mergeBiz(bizAll(),[{...z,upd:Date.now()}]);await store.putSettings()}
+/* totals for a business: its books added up. A loan between two books of the same business only moves money inside it,
+   so both of its sides are left out; a loan with a book outside the business counts as money in or out. */
+function bizTotals(id){const bs=bizBooks(id),ids=new Set(bs.map(b=>b.id));let i=0,o=0,w=0,lin=0,lout=0,moved=0,bal=0,n=0,ti=0,to=0,rec=0,sp=0;const rows=[];
+  const links=new Map();for(const e of S.entries.values())if(isLoan(e.type)&&e.link){const a=links.get(e.link)||[];a.push(e);links.set(e.link,a)}
+  for(const b of bs){const L=ledger(b.id),T=sumIOW(L.arr);let bi=0,bo=0;
+    for(const e of L.arr){if(!isLoan(e.type))continue;const pair=(links.get(e.link)||[]).filter(x=>x.book!==e.book);const inside=pair.length>0&&pair.every(x=>ids.has(x.book));
+      if(inside){if(isIn(e.type))moved+=+e.amt}else if(isIn(e.type))bi+=+e.amt;else bo+=+e.amt}
+    i+=T.i;o+=T.o;w+=T.w;lin+=bi;lout+=bo;bal+=L.end;n+=L.arr.length;
+    if(+b.tin>0){ti+=+b.tin;rec+=T.i}if(+b.tout>0){to+=+b.tout;sp+=T.o}
+    rows.push({b,T,end:L.end,n:L.arr.length})}
+  return {books:rows,i:r2(i),o:r2(o),w:r2(w),lin:r2(lin),lout:r2(lout),moved:r2(moved),bal:r2(bal),n,ti:r2(ti),to:r2(to),rec:r2(rec),sp:r2(sp)}}
+/* ---------- mother book: one per business, a normal book that also shows the balance of every other book in its business.
+   Carried balances are worked out live from those books; they are never stored, so they cannot be edited or counted twice. ---------- */
+const motherId=zid=>'mb-'+zid;
+
+/* ---------- balance sheet for a business (owner only). What the books hold comes from entries up to the as-on date;
+   everything a cash book cannot know is typed in. A line nobody filled stays "not entered", never a silent zero,
+   and when the two sides differ the difference is shown, never hidden by a balancing figure. ---------- */
+const BS_FORMS={'':{t:'Not chosen yet',funds:"Owners' funds",cap:"Owners' capital",wd:'Profit share withdrawn (from entries)',basis:'General layout based on ICAI guidance for non-corporate entities. Choose the business type for its exact headings.'},
+  llp:{t:'LLP (limited liability partnership)',funds:"Partners' funds",cap:"Partners' contribution (capital account)",wd:"Partners' current accounts: profit share withdrawn (from entries)",basis:'Layout follows the ICAI Guidance Note on Financial Statements of LLPs.'},
+  firm:{t:'Partnership firm',funds:"Owners' funds",cap:"Partners' capital accounts",wd:"Partners' current accounts: profit share withdrawn (from entries)",basis:'Layout follows the ICAI Guidance Note on Financial Statements of Non-Corporate Entities.'},
+  prop:{t:'Proprietorship',funds:"Owner's funds",cap:"Owner's capital account",wd:'Drawings: profit share withdrawn (from entries)',basis:'Layout follows the ICAI Guidance Note on Financial Statements of Non-Corporate Entities.'},
+  co:{t:'Company',funds:"Shareholders' funds",cap:'Share capital',wd:'Profit share paid out (from entries)',basis:'Layout follows Schedule III to the Companies Act, 2013.'},
+  other:{t:'Trust, society, HUF or other',funds:"Owners' funds",cap:'Capital fund',wd:'Profit share withdrawn (from entries)',basis:'Layout follows the ICAI Guidance Note on Financial Statements of Non-Corporate Entities.'}};
+const BS_KEYS=['cap','res0','addb','ltb','oltl','stb','tp','ocl','ppe','inv','ltla','stock','tr','stla','oca'];
+function bsAll(){return Array.isArray(S.settings.bs)?S.settings.bs:[]}
+function mergeBs(a,b){const m=new Map();for(const x of [...(a||[]),...(b||[])]){if(!x||!x.id||!x.biz)continue;const o=m.get(x.id);if(!o||(+x.upd||0)>(+o.upd||0))m.set(x.id,x)}
+  const num=o=>{const r={};if(o&&typeof o==='object')for(const k of Object.keys(o).slice(0,40))if(/^\w{1,12}$/.test(k)&&o[k]!=null&&isFinite(+o[k]))r[k]=r2(+o[k]);return r};
+  return [...m.values()].slice(-300).map(x=>({id:String(x.id).slice(0,60),biz:String(x.biz).slice(0,40),k:x.k==='s'?'s':'d',asOn:/^\d{4}-\d{2}-\d{2}$/.test(x.asOn)?x.asOn:'',form:BS_FORMS[x.form]?x.form:'',typed:num(x.typed),...(x.k==='s'?{F:num(x.F),at:+x.at||0}:{}),upd:+x.upd||0,...(x.del?{del:true}:{})}))}
+async function putBs(rec){S.settings.bs=mergeBs(bsAll(),[{...rec,upd:Date.now()}]);await store.putSettings()}
+const bsDraftId=zid=>'bsd-'+zid;
+function bsDraft(zid){return bsAll().find(x=>x.id===bsDraftId(zid))||{id:bsDraftId(zid),biz:zid,k:'d',asOn:'',form:'',typed:{}}}
+function bsSaved(zid){return bsAll().filter(x=>x.biz===zid&&x.k==='s'&&!x.del).sort((a,b)=>(b.asOn||'').localeCompare(a.asOn||'')||(b.at||0)-(a.at||0))}
+function fyOf(d){const y=+d.slice(0,4),m=+d.slice(5,7),s=m>=4?y:y-1;return 'FY '+s+'-'+String(s+1).slice(2)}
+function lastFyEnd(){const t=new Date(),y=t.getMonth()>=3?t.getFullYear():t.getFullYear()-1;return y+'-03-31'}
+/* the figures entries can give, up to and including the as-on date, for every book of the business (its mother book too) */
+function bsFigures(zid,asOn){const ids=new Set(bizBooks(zid).map(b=>b.id)),links=new Map();
+  for(const e of S.entries.values())if(isLoan(e.type)&&e.link){const a=links.get(e.link)||[];a.push(e);links.set(e.link,a)}
+  let inn=0,out=0,wd=0,cash=0,bank=0,lg=0,lt=0,n=0;
+  for(const e of S.entries.values()){if(!ids.has(e.book)||!e.date||e.date>asOn)continue;const a=+e.amt||0,sg=isIn(e.type)?a:-a;n++;
+    if(!String(e.mode||'').trim()||/cash/i.test(e.mode))cash+=sg;else bank+=sg;
+    if(isLoan(e.type)){const pair=(links.get(e.link)||[]).filter(x=>x.book!==e.book);if(pair.length&&pair.every(x=>ids.has(x.book)))continue;
+      if(e.type==='lg')lg+=a;else if(e.type==='rr')lg-=a;else if(e.type==='lr')lt+=a;else if(e.type==='rp')lt-=a}
+    else if(e.type==='in')inn+=a;else if(e.type==='wd')wd+=a;else out+=a}
+  return {inn:r2(inn),out:r2(out),wd:r2(wd),cash:r2(cash),bank:r2(bank),lg:r2(lg),lt:r2(lt),n}}
+/* amounts parties still owe or are owed, from party work values: only a suggestion, the user confirms it */
+function bsSuggest(zid){let get=0,pay=0;for(const b of bizBooks(zid))for(const g of partyGroups(b.id))if(g.left>0){if(g.kind==='pay')pay+=g.left;else if(g.kind==='get')get+=g.left}return {get:r2(get),pay:r2(pay)}}
+function bsModel(zid,rec){const z=bizGet(zid)||{name:'Business'},asOn=rec.asOn||ymd(new Date()),saved=rec.k==='s',F=saved&&rec.F&&rec.F.n!=null?rec.F:bsFigures(zid,asOn),f=BS_FORMS[rec.form||'']||BS_FORMS[''];
+  const ty=rec.typed||{},T=k=>ty[k]!=null&&isFinite(+ty[k])?r2(+ty[k]):null,sug=saved?{}:bsSuggest(zid);
+  const L=(key,label,src,v,x)=>({key,label,src,v,...(x||{})});
+  const groups=[
+    {side:'el',t:f.funds,lines:[L('cap',f.cap,'t',T('cap')),L('wd',f.wd,'e',r2(-F.wd)),L('res0','Reserves and surplus brought forward','t',T('res0')),
+      L('sur','Surplus from cash entries (cash in less cash out)','e',r2(F.inn-F.out)),L('addb','Add back: cash out spent on assets or stock listed under Assets','t',T('addb'))]},
+    {side:'el',t:'Non-current liabilities',lines:[L('ltb','Long-term borrowings, e.g. bank term loans','t',T('ltb')),L('oltl','Other long-term liabilities and provisions','t',T('oltl'))]},
+    {side:'el',t:'Current liabilities',lines:[L('lnT','Loans taken from other businesses and books (from entries)','e',F.lt),L('stb','Other short-term borrowings, e.g. overdraft','t',T('stb')),
+      L('tp','Trade payables (owed to suppliers)','t',T('tp'),{sug:sug.pay}),L('ocl','Other current liabilities and provisions, e.g. taxes or salaries due','t',T('ocl'))]},
+    {side:'as',t:'Non-current assets',lines:[L('ppe','Property, plant and equipment (after depreciation)','t',T('ppe')),L('inv','Non-current investments','t',T('inv')),L('ltla','Long-term loans, advances and deposits','t',T('ltla'))]},
+    {side:'as',t:'Current assets',lines:[L('stock','Inventories (stock)','t',T('stock')),L('tr','Trade receivables (owed by clients)','t',T('tr'),{sug:sug.get}),
+      L('cash','Cash on hand (entries paid in cash)','e',F.cash),L('bank','Bank and other payment modes (from entries)','e',F.bank),
+      L('lnG','Loans given to other businesses and books (from entries)','e',F.lg),L('stla','Other short-term loans and advances','t',T('stla')),L('oca','Other current assets','t',T('oca'))]}];
+  for(const g of groups)g.sum=r2(g.lines.reduce((a,l)=>a+(l.v==null?0:l.v),0));
+  const el=r2(groups.filter(g=>g.side==='el').reduce((a,g)=>a+g.sum,0)),as=r2(groups.filter(g=>g.side==='as').reduce((a,g)=>a+g.sum,0)),diff=r2(as-el);
+  const open=groups.flatMap(g=>g.lines.filter(l=>l.src==='t'&&l.v==null).map(l=>l.label));
+  const warn=[];if(F.cash<0)warn.push('Cash on hand is a minus figure: the books record more cash paid out than came in up to this date.');
+  if(F.bank<0)warn.push('Bank and other payment modes is a minus figure: more went out this way than came in up to this date.');
+  if(F.lg<0||F.lt<0)warn.push('A loan line is a minus figure: more was repaid than was lent or borrowed. Check the loan entries.');
+  let changed=false;if(saved&&rec.F){const now=bsFigures(zid,asOn);changed=Object.keys(now).some(k=>r2(+now[k]||0)!==r2(+rec.F[k]||0))}
+  const gen=new Date().toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
+  const d=pd(asOn),yearEnd=asOn.slice(5)==='03-31';
+  return {bs:true,zid,biz:z.name,asOn,asOnText:d.toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'}),fy:fyOf(asOn)+(yearEnd?', year end':', so far'),form:rec.form||'',f,groups,el,as,diff,open,warn,F,saved,
+    at:rec.at||0,changed,gen,book:z.name+' Balance Sheet',period:'As at '+d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}),count:F.n,
+    file:(z.name+' balance sheet '+asOn).replace(/[^\p{L}\p{M}\p{N}\- ]+/gu,'').trim().replace(/\s+/g,'-').toLowerCase().slice(0,80)||'balance-sheet',
+    note:'Prepared from the owner\'s own Cash Book entries and figures typed in by the owner. Not audited.'}}
+const bsAmt=v=>v==null?'':(v<0?'-':'')+'₹'+inrNum(Math.abs(v));
+function bsHtml(M,edit){const src={e:'from entries',t:'typed'};let h='<div class="pvh"><b>'+esc(M.book)+'</b><small>'+esc('As at '+M.asOnText+' · '+M.fy+' · '+M.f.t+' · '+(M.saved?'Saved '+new Date(M.at).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):'Generated '+M.gen))+'</small></div>';
+  h+='<div class="bst"><table><tbody>';
+  for(const side of ['el','as']){h+='<tr class="bsS"><th colspan="2">'+(side==='el'?'Equity and liabilities':'Assets')+'</th><th class="n">₹</th></tr>';
+    for(const g of M.groups.filter(g=>g.side===side)){h+='<tr class="bsG"><td colspan="3">'+esc(g.t)+'</td></tr>';
+      for(const l of g.lines){const none=l.v==null;
+        const amt=edit&&l.src==='t'?'<input class="inp bsi" inputmode="decimal" data-bsk="'+l.key+'" value="'+(none?'':inrNum(l.v))+'" placeholder="Not entered" aria-label="'+esc(l.label)+'">':none?'<span class="bsno">Not entered</span>':'<span class="'+(l.v<0?'neg':'')+'">'+bsAmt(l.v)+'</span>';
+        h+='<tr class="bsL'+(none?' none':'')+'"><td>'+esc(l.label)+(edit&&l.sug>0&&l.v!==l.sug?'<br><button type="button" class="tglink bsug" data-bsug="'+l.key+'" data-v="'+l.sug+'">Use '+bsAmt(l.sug)+' from party balances, if right</button>':'')+'</td><td class="bss">'+(none?'':src[l.src])+'</td><td class="n">'+amt+'</td></tr>'}
+      h+='<tr class="bsU"><td colspan="2">Total '+esc(g.t.toLowerCase().replace(/^owners'|^owner's|^partners'|^shareholders'/,m=>m))+'</td><td class="n">'+bsAmt(g.sum)+'</td></tr>'}
+    h+='<tr class="bsT"><td colspan="2">'+(side==='el'?'Total equity and liabilities':'Total assets')+'</td><td class="n">'+bsAmt(side==='el'?M.el:M.as)+'</td></tr>'}
+  h+='</tbody></table></div>';
+  h+=Math.abs(M.diff)<0.005?'<p class="bsok">Balanced: both sides are '+bsAmt(M.as)+'.</p>'
+    :'<p class="bsbad"><b>Not balanced by '+bsAmt(Math.abs(M.diff))+'.</b> Assets are '+(M.diff>0?'more':'less')+' than equity and liabilities. Check the figures typed in; no balancing figure is added.</p>';
+  if(M.open.length)h+='<p class="pnote">'+esc(plural(M.open.length,'line'))+' not entered: '+esc(M.open.join('; '))+'. A line not entered is left out of the totals. Enter 0 where there is none.</p>';
+  for(const w of M.warn)h+='<p class="pnote bsw">'+esc(w)+'</p>';
+  if(M.changed)h+='<p class="pnote bsw">Entries dated on or before '+esc(M.asOnText)+' have changed since this was saved. This saved copy stays as it was; make a new one to include them.</p>';
+  h+='<p class="pnote">Loans between books of this business cancel out and are not shown. Profit share withdrawn reduces '+esc(M.f.funds.toLowerCase())+'. '+esc(M.f.basis)+'</p><p class="pnote"><b>'+esc(M.note)+'</b></p>';
+  return h}
+let BSV={zid:'',sid:''};
+function openBs(zid){if(!bizGet(zid))return;BSV={zid,sid:''};const d=bsDraft(zid);$('#bsT2').textContent=(bizGet(zid).name)+' balance sheet';drawBs();if(!$('#bsd').open)$('#bsd').showModal()}
+function bsRec(){return BSV.sid?bsAll().find(x=>x.id===BSV.sid):bsDraft(BSV.zid)}
+function drawBs(){const zid=BSV.zid;if(!bizGet(zid)){$('#bsd').close();return}const rec=bsRec();if(!rec){BSV.sid='';return drawBs()}
+  const view=!!BSV.sid,asOn=rec.asOn||ymd(new Date());const M=bsModel(zid,{...rec,asOn});
+  $('#bsDate').value=asOn;$('#bsDate').disabled=view;$('#bsForm').value=rec.form||'';$('#bsForm').disabled=view;$('#bsQ').hidden=view;
+  $('#bsFyEnd').textContent='31 Mar '+lastFyEnd().slice(0,4)+', year end';
+  $('#bsInfo').textContent=view?'Saved copy. Later entries do not change it.':plural(M.count,'entry').replace('entrys','entries')+' up to this date, from '+plural(bizBooks(zid).length,'book')+'. Lines marked from entries fill in by themselves; type the rest.';
+  $('#bsB').innerHTML=bsHtml(M,!view);
+  $('#bsSave').hidden=view;$('#bsBack').hidden=!view;$('#bsDelS').hidden=!view;
+  $('#bsNoSv').hidden=!(SV.user&&SV.noBs);
+  const L=bsSaved(zid);$('#bsList').innerHTML=L.length?L.map(x=>'<div class="li'+(x.id===BSV.sid?' cur':'')+'"><span class="nm">As at '+esc(shortDay(x.asOn))+'<small>'+esc((BS_FORMS[x.form]||BS_FORMS['']).t+' · saved '+new Date(x.at).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}))+'</small></span>'+(x.id===BSV.sid?'':'<button type="button" class="btn sm" data-bsopen="'+esc(x.id)+'">Open</button>')+'</div>').join(''):'<p class="pnote">None saved yet. Save one to keep its figures as they are on that date.</p>'}
+async function bsSet(ch){const r=bsDraft(BSV.zid);await putBs({...r,...ch,typed:{...(r.typed||{}),...(ch.typed||{})}});drawBs()}
+async function bsType(k,v){const r=bsDraft(BSV.zid),ty={...(r.typed||{})};const t=String(v||'').trim();
+  if(!t)delete ty[k];else{const n=calc(t);if(!isFinite(n)){toast('Type an amount, like 250000 or 1,20,000');drawBs();return}ty[k]=r2(n)}
+  await putBs({...r,typed:ty});drawBs()}
+async function bsSaveNow(){const r=bsDraft(BSV.zid),asOn=r.asOn||ymd(new Date()),F=bsFigures(BSV.zid,asOn);const id=newId();
+  await putBs({id,biz:BSV.zid,k:'s',asOn,form:r.form||'',typed:{...(r.typed||{})},F,at:Date.now()});BSV.sid=id;drawBs();toast('Balance sheet as at '+shortDay(asOn)+' saved')}
+function bsExport(kind){const rec=bsRec();if(!rec)return;const M=bsModel(BSV.zid,{...rec,asOn:rec.asOn||ymd(new Date())});
+  Object.assign(RA,{kind,M,blob:null,name:M.file+(kind==='pdf'?'.pdf':'.xlsx')});$('#raT').textContent='Balance sheet · '+(kind==='pdf'?'PDF':'Excel');$('#raP').textContent=M.book+' · '+M.period;
+  radShow(kind,M)}
+function bsRows(M){const rows=[];for(const side of ['el','as']){rows.push({k:'S',t:side==='el'?'EQUITY AND LIABILITIES':'ASSETS'});
+    for(const g of M.groups.filter(g=>g.side===side)){rows.push({k:'G',t:g.t});for(const l of g.lines)rows.push({k:'L',t:l.label,src:l.v==null?'Not entered':l.src==='e'?'From entries':'Typed',v:l.v});rows.push({k:'U',t:'Total '+g.t.toLowerCase(),v:g.sum})}
+    rows.push({k:'T',t:side==='el'?'Total equity and liabilities':'Total assets',v:side==='el'?M.el:M.as})}
+  return rows}
+function bsNotes(M){const n=[];if(Math.abs(M.diff)>=0.005)n.push('Not balanced by '+bsAmt(Math.abs(M.diff)).replace('₹','Rs ')+': assets are '+(M.diff>0?'more':'less')+' than equity and liabilities. No balancing figure has been added.');
+  if(M.open.length)n.push('Not entered ('+M.open.length+'): '+M.open.join('; ')+'. Left out of the totals.');
+  for(const w of M.warn)n.push(w);if(M.changed)n.push('Entries dated on or before this date changed after this balance sheet was saved; it shows the figures as saved.');
+  n.push('Loans between books of this business cancel out and are not shown. Profit share withdrawn reduces '+M.f.funds.toLowerCase()+'.');n.push(M.f.basis);return n}
+async function buildBsPdf(M){await lib(PDF_SRC);await lib(AT_SRC);let font='helvetica',R='Rs ';const anyDeva=hasDeva(M.biz);if(anyDeva)await loadDeva();
+  try{await lib(FONT_SRC)}catch(e){}
+  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4',orientation:'portrait'});
+  if(window.CB_FONT){try{doc.addFileToVFS('cb-r.ttf',CB_FONT.r);doc.addFont('cb-r.ttf','cb','normal');doc.addFileToVFS('cb-b.ttf',CB_FONT.b);doc.addFont('cb-b.ttf','cb','bold');font='cb';R='₹'}catch(e){font='helvetica';R='Rs '}}
+  const W=doc.internal.pageSize.getWidth(),Hh=doc.internal.pageSize.getHeight(),mx=40,NAVY=[31,42,68],MUTE=[86,96,112],RED=[192,57,43],GRN=[11,122,62],LN=[217,222,231];
+  const mo=v=>v==null?'—':(+v<0?'-':'')+R+inrNum(Math.abs(+v));
+  if(anyDeva){const im=textImg(M.book,{pt:18,bold:true,color:NAVY,maxW:W-2*mx,lh:1.35});doc.addImage(im.data,'PNG',mx,50-18,im.w,im.h)}else{doc.setFont(font,'bold');doc.setFontSize(18);doc.setTextColor(...NAVY);doc.text(M.book,mx,50,{maxWidth:W-2*mx})}
+  doc.setFont(font,'normal');doc.setFontSize(10);doc.setTextColor(...MUTE);
+  doc.text('Balance sheet as at '+M.asOnText+'  ·  '+M.fy,mx,70);doc.text('Business type: '+M.f.t+'  ·  '+(M.saved?'Saved '+new Date(M.at).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):'Generated '+M.gen),mx,84);
+  const body=bsRows(M).map(r=>{if(r.k==='S')return [{content:r.t,colSpan:2,styles:{fillColor:NAVY,textColor:255,fontStyle:'bold'}},{content:'Amount',styles:{fillColor:NAVY,textColor:255,fontStyle:'bold',halign:'right'}}];
+    if(r.k==='G')return [{content:r.t,colSpan:3,styles:{fontStyle:'bold',textColor:NAVY,fillColor:[238,242,248]}}];
+    if(r.k==='L')return [{content:'    '+r.t},{content:r.src,styles:{textColor:r.v==null?RED:MUTE,fontSize:8}},{content:mo(r.v),styles:{halign:'right',textColor:r.v==null?MUTE:r.v<0?RED:[30,34,44]}}];
+    if(r.k==='U')return [{content:r.t,colSpan:2,styles:{fontStyle:'bold'}},{content:mo(r.v),styles:{halign:'right',fontStyle:'bold'}}];
+    return [{content:r.t,colSpan:2,styles:{fontStyle:'bold',fillColor:[223,230,242],textColor:NAVY}},{content:mo(r.v),styles:{halign:'right',fontStyle:'bold',fillColor:[223,230,242],textColor:NAVY}}]});
+  doc.autoTable({startY:98,theme:'grid',body,styles:{font,fontSize:9,cellPadding:{top:4,bottom:4,left:6,right:6},lineColor:LN,lineWidth:.5,textColor:[30,34,44],valign:'middle'},
+    columnStyles:{0:{cellWidth:W-2*mx-200},1:{cellWidth:80},2:{cellWidth:120}},margin:{left:mx,right:mx,top:50,bottom:50}});
+  let y=doc.lastAutoTable.finalY+18;const bal=Math.abs(M.diff)<0.005;if(y>Hh-160){doc.addPage();y=60}
+  doc.setFont(font,'bold');doc.setFontSize(11);doc.setTextColor(...(bal?GRN:RED));
+  doc.text(bal?'Balanced: both sides are '+mo(M.as)+'.':'Not balanced: difference '+mo(Math.abs(M.diff))+' (assets '+(M.diff>0?'more':'less')+' than equity and liabilities).',mx,y,{maxWidth:W-2*mx});y+=20;
+  doc.setFont(font,'normal');doc.setFontSize(8.5);doc.setTextColor(...MUTE);
+  for(const n of bsNotes(M).filter(n=>!/^Not balanced/.test(n))){const lines=doc.splitTextToSize(n,W-2*mx);if(y+lines.length*11>Hh-60){doc.addPage();y=60}doc.text(lines,mx,y);y+=lines.length*11+5}
+  const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFont(font,'normal');doc.setFontSize(8);doc.setTextColor(...MUTE);
+    doc.text(M.note,mx,Hh-24);doc.text('Page '+i+' of '+pages,W-mx,Hh-24,{align:'right'})}
+  return doc.output('blob')}
+async function buildBsXlsx(M){await lib(EXCEL_SRC);const XL=window.ExcelJS,wb=new XL.Workbook();wb.creator='Cash Book';wb.created=new Date();
+  const NAVY='FF1F2A44',LINE='FFD9DEE7',SOFT='FFEEF2F8',TOT='FFDFE6F2',RED='FFC0392B';
+  const MONEY='[>=10000000]"₹"##\\,##\\,##\\,##0.00;[>=100000]"₹"##\\,##\\,##0.00;"₹"##,##0.00',MONEYN='[<=-10000000]-"₹"##\\,##\\,##\\,##0.00;[<=-100000]-"₹"##\\,##\\,##0.00;-"₹"##,##0.00',mf=v=>+v<0?MONEYN:MONEY;
+  const thin={style:'thin',color:{argb:LINE}},box={top:thin,left:thin,bottom:thin,right:thin};
+  const ws=wb.addWorksheet('Balance Sheet');ws.columns=[{width:64},{width:15},{width:22}];
+  ws.pageSetup={paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.5,right:.5,top:.6,bottom:.7,header:.3,footer:.3}};
+  ws.headerFooter={oddFooter:'&L&8'+M.note.replace(/&/g,'&&')+'&R&8Page &P of &N'};
+  ws.mergeCells(1,1,1,3);ws.getCell(1,1).value=M.book;ws.getCell(1,1).font={bold:true,size:16,color:{argb:NAVY}};ws.getRow(1).height=26;
+  ws.mergeCells(2,1,2,3);ws.getCell(2,1).value='Balance sheet as at '+M.asOnText+'  ·  '+M.fy+'  ·  '+M.f.t;ws.getCell(2,1).font={size:10,color:{argb:'FF566070'}};
+  ws.mergeCells(3,1,3,3);ws.getCell(3,1).value=(M.saved?'Saved ':'Generated ')+(M.saved?new Date(M.at).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):M.gen);ws.getCell(3,1).font={size:9,color:{argb:'FF566070'}};
+  let r=5;const gRows=[],tot={};let first=0,gStart=0;
+  for(const x of bsRows(M)){const row=ws.getRow(r);
+    if(x.k==='S'){row.values=[x.t,'Source','Amount'];row.eachCell(c=>{c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:NAVY}};c.border=box});row.getCell(3).alignment={horizontal:'right'};gRows.length=0}
+    else if(x.k==='G'){row.values=[x.t];ws.mergeCells(r,1,r,3);row.getCell(1).font={bold:true,color:{argb:NAVY}};row.getCell(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:SOFT}};gStart=r+1}
+    else if(x.k==='L'){row.values=['   '+x.t,x.src,x.v==null?null:x.v];row.getCell(2).font={size:9,color:{argb:x.v==null?RED:'FF566070'}};if(x.v!=null)row.getCell(3).numFmt=mf(x.v);for(let k=1;k<=3;k++)row.getCell(k).border=box}
+    else if(x.k==='U'){row.values=[x.t,null,{formula:'SUM(C'+gStart+':C'+(r-1)+')',result:x.v}];row.getCell(3).numFmt=mf(x.v);row.font={bold:true};for(let k=1;k<=3;k++)row.getCell(k).border=box;gRows.push(r)}
+    else{row.values=[x.t,null,{formula:gRows.map(g=>'C'+g).join('+'),result:x.v}];row.getCell(3).numFmt=mf(x.v);row.font={bold:true,color:{argb:NAVY}};for(let k=1;k<=3;k++){row.getCell(k).border=box;row.getCell(k).fill={type:'pattern',pattern:'solid',fgColor:{argb:TOT}}}tot[/assets/i.test(x.t)?'as':'el']=r}
+    r++}
+  r++;const d=ws.getRow(r);d.values=['Difference (total assets less total equity and liabilities)',null,{formula:'C'+tot.as+'-C'+tot.el,result:M.diff}];d.getCell(3).numFmt=mf(M.diff);d.font={bold:true,color:{argb:Math.abs(M.diff)<0.005?'FF0B7A3E':RED}};
+  r+=2;for(const n of bsNotes(M)){ws.mergeCells(r,1,r,3);const c=ws.getCell(r,1);c.value=n;c.font={size:9,color:{argb:'FF566070'}};c.alignment={wrapText:true,vertical:'top'};ws.getRow(r).height=Math.max(16,Math.ceil(n.length/110)*14);r++}
+  ws.mergeCells(r,1,r,3);ws.getCell(r,1).value=M.note;ws.getCell(r,1).font={bold:true,size:9};
+  const buf=await wb.xlsx.writeBuffer();return new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+
+/* names used for a mother book's totals, kept in one place: the section of carried balances, the mother book's own total, and the grand total */
+function mbLabels(z){const n=z&&z.name?z.name:'this business';return {carried:'Carried forward from books',own:n+' mother book total',grand:'Grand total for '+n}}
+function isMother(b){return !!b&&!!b.biz&&b.id===motherId(b.biz)&&(mine(b)?!!bizGet(b.biz):partnerBook(b))}
+function carried(b){if(!isMother(b))return [];return bizBooks(bizKey(b)).filter(x=>x.id!==b.id).map(x=>{const L=ledger(x.id);return {b:x,bal:L.end,n:L.arr.length}})}
+function ensureMothers(){if(S.mode==='wait'||(SV.user&&!SV.last)||(S.mode==='cloud'&&!S.got.b))return;
+  for(const z of bizList()){const id=motherId(z.id),ex=S.books.get(id);
+    if(!ex)store.putBook({id,name:(z.name+' Mother Book').slice(0,60),created:Math.min(...bizBooks(z.id).map(b=>+b.created||Date.now()),Date.now())-1,biz:z.id}).catch(()=>{});
+    else if(mine(ex)&&ex.biz!==z.id){ex.biz=z.id;store.putBook(ex).catch(()=>{})}}}
+function goHome(){S.page='home';S.bizId=null;closeDlgs();render()}
+function openBiz(id){if(!bizGet(id)){goHome();return}S.page='biz';S.bizId=id;closeDlgs();render()}
+function openBookPage(id){if(!S.books.has(id))return;S.cur=id;S.page='book';S.sel.clear();S.selecting=false;S.limit=300;savePrefs();closeDlgs();render()}
+function closeDlgs(){for(const d of document.querySelectorAll('dialog[open]'))if(d.id==='bd')d.close();try{window.scrollTo(0,0)}catch(e){}}
+function bizMoney(v){return money(v)}
+function drawHome(){
+  const bz=bizList(),P=SV.user?people():new Map();
+  $('#bizCards').innerHTML=bz.length?bz.map(z=>{const t=bizTotals(z.id);
+    const ps=bizPartnersOf(z);return '<button type="button" class="bcard" data-biz="'+esc(z.id)+'"><span class="bn">'+esc(z.name)+'</span><b class="'+(t.bal<0?'neg':'')+'">'+money(t.bal)+'</b><small>'+esc(plural(t.books.length,'book'))+' · In '+money(t.i)+' · Out '+money(t.o)+(t.w?' · Profit share '+money(t.w):'')+(ps.length?' · Partners: '+esc(ps.map(whoName).join(', ')):'')+'</small></button>'}).join('')
+    :'<div class="sec bempty"><h3>Group your books by business</h3><p>Create a business for each of your companies, then open it to add books or move your books into it. Each business shows the totals of all its books.</p></div>';
+  const loose=bookList().filter(b=>mine(b)&&!bizGet(b.biz)),shared=bookList().filter(b=>!mine(b)&&!partnerBook(b)),sbz=sharedBizList();
+  const brow=(b,btns,sub)=>{const L=ledger(b.id);return '<div class="li"><span class="nm">'+esc(b.name)+'<small>'+esc(sub||(plural(L.arr.length,'entry').replace('entrys','entries')+' · Balance '+money(L.end)))+'</small></span>'+btns+'</div>'};
+  $('#looseSec').innerHTML=loose.length?'<div class="ph ph2"><h2>'+(bz.length?'Books not in a business':'Your books')+'</h2></div><div class="list">'+loose.map(b=>brow(b,'<button type="button" class="btn sm pri" data-openb="'+esc(b.id)+'">Open</button>'+(bz.length?'<button type="button" class="btn sm" data-moveb="'+esc(b.id)+'">Move to business</button>':''))).join('')+'</div>':'';
+  $('#sharedSec').innerHTML=(sbz.length?'<div class="ph ph2"><h2>Businesses shared with you</h2></div><div class="bcards">'+sbz.map(z=>{const t=bizTotals(z.id);return '<button type="button" class="bcard" data-biz="'+esc(z.id)+'"><span class="bn">'+esc(z.name)+'</span><b class="'+(t.bal<0?'neg':'')+'">'+money(t.bal)+'</b><small>'+esc('Shared by '+z.ownerName+' · you are a partner · '+plural(t.books.length,'book'))+'</small></button>'}).join('')+'</div>':'')+(shared.length?'<div class="ph ph2"><h2>Books shared with you</h2></div><div class="list">'+shared.map(b=>{const m=myAccess(b);return brow(b,'<button type="button" class="btn sm pri" data-openb="'+esc(b.id)+'">Open</button>',plural(ledger(b.id).arr.length,'entry').replace('entrys','entries')+' · Shared by '+(P.get(b.owner)||'someone')+(m?' · you see '+capText(m,true):''))}).join('')+'</div>':'');
+  if(!bz.length&&!loose.length&&!shared.length&&!sbz.length)$('#looseSec').innerHTML='<div class="ph ph2"><h2>Your books</h2></div><p class="sec">No books yet. Create a business first, then add books inside it.</p>'}
+function drawBiz(){const z=bizGet(S.bizId);if(!z){S.page='home';return drawHome()}
+  const t=bizTotals(z.id);$('#bizName').textContent=z.name;const sh=!!z.shared;
+  for(const id of ['#bizBs','#bizRen','#bizDel','#bizMove','#bizNewBook'])$(id).hidden=sh;$('#bizBy').hidden=!sh;$('#bizBy').textContent=sh?'Shared by '+z.ownerName+' · you are a partner':'';drawBizPpl(z);
+  $('#bzNet').textContent=money(t.bal);$('#bzNet').className=t.bal<0?'neg':'';
+  $('#bzSub').textContent=plural(t.books.length,'book')+' · '+plural(t.n,'entry').replace('entrys','entries');
+  let h='<div class="in"><span>Cash in</span><b>'+money(t.i)+'</b></div><div class="out"><span>Cash out</span><b>'+money(t.o)+'</b></div>';
+  if(t.w)h+='<div class="wd"><span>Profit share withdrawn</span><b>'+money(t.w)+'</b></div>';
+  if(t.lin||t.lout)h+='<div class="ln"><span>Loans with other businesses</span><b>'+[t.lin?'Received '+money(t.lin):'',t.lout?'Given '+money(t.lout):''].filter(Boolean).join(' · ')+'</b></div>';
+  $('#bzTot').innerHTML=h;
+  const cells=[];const bar=(d,tt)=>'<span class="pb"><i style="width:'+Math.min(100,tt>0?d/tt*100:0)+'%"></i></span>';
+  if(t.ti){const left=r2(t.ti-t.rec);cells.push('<div class="tc i"><span>'+(left>=0?'Left to receive':'Received extra')+'</span><b>'+money(Math.abs(left))+'</b>'+bar(t.rec,t.ti)+'<small>'+money(t.rec)+' of '+money(t.ti)+'</small></div>')}
+  if(t.to){const left=r2(t.to-t.sp);cells.push('<div class="tc o"><span>'+(left>=0?'Budget left':'Over budget')+'</span><b class="'+(left<0?'neg':'')+'">'+money(Math.abs(left))+'</b>'+bar(t.sp,t.to)+'<small>'+money(t.sp)+' of '+money(t.to)+' spent</small></div>')}
+  if(t.ti&&t.to)cells.push('<div class="tc p"><span>Expected profit</span><b class="'+(t.ti-t.to<0?'neg':'')+'">'+money(r2(t.ti-t.to))+'</b><small>From the books with targets</small></div>');
+  {const ac=r2(t.i-t.o);cells.push('<div class="tc p"><span>Profit so far</span><b class="'+(ac<0?'neg':'')+'">'+money(ac)+'</b><small>Cash in minus cash out'+(t.w?' · after profit share '+money(r2(ac-t.w)):'')+'</small></div>')}
+  $('#bzTgt').innerHTML='<div class="tgrid">'+cells.join('')+'</div>'+(t.moved?'<p class="bznote">'+money(t.moved)+' moved between books of this business is left out of these totals, because it stays inside the business.</p>':'');
+  t.books.sort((a,b)=>(isMother(b.b)?1:0)-(isMother(a.b)?1:0));const mo=t.books.find(r=>isMother(r.b));
+  if(mo)$('#bzSub').textContent=plural(t.books.length,'book')+' · same as the '+mbLabels(z).grand.replace(/^Grand/,'grand');
+  $('#bizBooks').innerHTML=t.books.length?t.books.map(r=>{const ms=SV.user?bookMembers(r.b):[],mb=isMother(r.b);
+    return '<div class="bbook'+(mb?' mbook':'')+'"><button type="button" class="bbo" data-openb="'+esc(r.b.id)+'"><span class="bn">'+(mb?'<span class="cap own">Mother book</span> ':'')+esc(r.b.name)+'</span>'+(mb?'<small class="gtl">'+esc(mbLabels(z).grand)+'</small><b class="'+(t.bal<0?'neg':'')+'">'+money(t.bal)+'</b><small>'+esc(mbLabels(z).carried)+' '+money(r2(t.bal-r.end))+'<br>'+esc(mbLabels(z).own)+' '+money(r.end)+'</small>':'<b class="'+(r.end<0?'neg':'')+'">'+money(r.end)+'</b>')+'<small>In '+money(r.T.i)+' · Out '+money(r.T.o)+(r.T.w?' · Profit share '+money(r.T.w):'')+(r.T.lg||r.T.lr?' · Loans '+money(r2(r.T.lr-r.T.lg)):'')+(ms.length?' · Shared with '+plural(ms.length,'person').replace('persons','people'):'')+'</small></button>'+(mb||sh?'':'<button type="button" class="btn sm" data-moveb="'+esc(r.b.id)+'">Move</button>')+'</div>'}).join('')
+    :'<p class="sec">No books in this business yet. Add a new book, or move one of your books here.</p>'}
+/* moving a book with loans still due to books of its business would leave a loan the new rule does not allow.
+   It is never changed or removed: the owner is told and decides. */
+async function moveLoansOK(b,to){const now=b.biz||'',L=openLoans(b).filter(o=>o.other&&mine(o.other)&&((o.other.biz||'')===now)!==((o.other.biz||'')===to));if(!L.length)return true;
+  const due=r2(L.reduce((a,o)=>a+o.x.due,0)),names=[...new Set(L.map(o=>o.other.name))];
+  const r=await ask({title:b.name+' has loans still due',text:plural(L.length,'loan')+' with '+names.join(', ')+' still '+(L.length===1?'has':'have')+' '+money(due)+' due. After the move '+(L.length===1?'it is':'they are')+' between books of different businesses, which new loans cannot be. '+(L.length===1?'It stays':'They stay')+' exactly as '+(L.length===1?'it is':'they are')+' and can still be repaid. You can also repay '+(L.length===1?'it':'them')+' first and then move the book.',ok:'Move anyway'});
+  return !!r}
+async function moveBook(id){const b=S.books.get(id);if(!b||!mine(b))return;if(isMother(b)){toast('A mother book stays with its business.');return}const bz=bizList();
+  if(!bz.length){const r=await ask({title:'Move '+b.name+' to a business',text:'You have no businesses yet. Name the first one, for example one of your companies. You can add more from the main page.',input:'',ok:'Create and move'});if(!r||!r.v)return;if(!await moveLoansOK(b,'~new'))return;
+    const z={id:newId(),name:r.v.slice(0,60),created:Date.now()};await putBiz(z);b.biz=z.id;try{await store.putBook(b)}catch(e){}toast('Moved to '+z.name);render();return}
+  const r=await ask({title:'Move '+b.name,text:'Its entries, loans and sharing stay as they are. Only the business it belongs to changes.',select:[...bz.map(z=>({v:z.id,t:z.name})),{v:'',t:'Not in a business'}],ok:'Move'});
+  if(!r)return;const to=r.s||'';if((b.biz||'')===to)return;if(!await moveLoansOK(b,to))return;b.biz=to;try{await store.putBook(b)}catch(e){}toast(to?'Moved to '+bizGet(to).name:'Moved out of the business');render()}
+async function newBiz(){const r=await ask({title:'New business',text:'For example the name of one of your companies.',input:'',ok:'Create'});if(!r||!r.v)return;const name=r.v.slice(0,60);
+  if(sameCi(bizList().map(z=>z.name),name)){toast('You already have a business called '+name);return}
+  const z={id:newId(),name,created:Date.now()};await putBiz(z);openBiz(z.id)}
+async function renBiz(){const z=bizGet(S.bizId);if(!z)return;const r=await ask({title:'Rename business',input:z.name,ok:'Save'});if(!r||!r.v)return;await putBiz({...z,name:r.v.slice(0,60)});render()}
+async function delBiz(){const z=bizGet(S.bizId);if(!z)return;const mb=S.books.get(motherId(z.id));
+  if(bizBooks(z.id).some(b=>b.id!==motherId(z.id))){toast('Move its books to another business first, or delete them.');return}
+  if(mb&&ledger(mb.id).arr.length){toast('Its mother book still has entries. Move or delete them first.');return}
+  const r=await ask({title:'Delete '+z.name+'?',text:'The business has no books'+(mb?' other than its empty mother book, which goes with it':'')+', so nothing else changes.',ok:'Delete',danger:true});if(!r)return;
+  await putBiz({...z,del:true});if(mb)try{await store.delBook(mb.id)}catch(e){}goHome()}
+async function moveHere(){const z=bizGet(S.bizId);if(!z)return;const cand=bookList().filter(b=>mine(b)&&b.biz!==z.id&&!isMother(b));if(!cand.length){toast('All your books are already in this business');return}
+  const r=await ask({title:'Move a book to '+z.name,select:cand.map(b=>({v:b.id,t:b.name+' · '+(bizGet(b.biz)?bizGet(b.biz).name:'Not in a business')})),ok:'Move here'});if(!r||!r.s)return;
+  const b=S.books.get(r.s);if(!b)return;if(!await moveLoansOK(b,z.id))return;b.biz=z.id;try{await store.putBook(b)}catch(e){}toast('Moved '+b.name);render()}
 const isIn=t=>t==='in'||t==='lr'||t==='rr',isLoan=t=>t==='lg'||t==='lr'||t==='rp'||t==='rr',isLoanOut=t=>t==='lg'||t==='rp';
 function ledger(bookId){
   const arr=[...S.entries.values()].filter(e=>e.book===bookId).sort((a,b)=>((a.date||'')+(a.time||'')).localeCompare((b.date||'')+(b.time||''))||(a.created||0)-(b.created||0));
@@ -465,17 +795,19 @@ const REPN={daily:'Daily summary',monthly:'Monthly summary',cat:'Category summar
 const NAV={list:[],i:-1};let dlgN=0;
 {const sm=HTMLDialogElement.prototype.showModal;HTMLDialogElement.prototype.showModal=function(){this.dataset.ot=String(++dlgN);const r=sm.apply(this,arguments);navButtons();return r};
   document.addEventListener('close',()=>setTimeout(navButtons,0),true)}
-function navState(){const {q,...f}=S.f;return {tab:S.tab,cur:S.cur,f}}
+function navState(){const {q,...f}=S.f;return S.page==='book'?{page:'book',tab:S.tab,cur:S.cur,f}:{page:S.page,biz:S.page==='biz'?S.bizId:null}}
 const navKey=st=>JSON.stringify(st);
-function navRecord(){if(!S.cur&&!NAV.list.length){navButtons();return}const st=navState(),k=navKey(st),top=NAV.list[NAV.i];
+function navRecord(){if(S.page==='book'&&!S.cur&&!NAV.list.length){navButtons();return}const st=navState(),k=navKey(st),top=NAV.list[NAV.i];
   if(!top||navKey(top)!==k){NAV.list=NAV.list.slice(0,NAV.i+1);NAV.list.push(st);if(NAV.list.length>60)NAV.list.shift();NAV.i=NAV.list.length-1}navButtons()}
 function topDialog(){let t=null;for(const d of document.querySelectorAll('dialog[open]'))if(!t||(+d.dataset.ot||0)>(+t.dataset.ot||0))t=d;return t}
-function navGo(st){S.tab=st.tab;if(st.cur&&S.books.has(st.cur))S.cur=st.cur;Object.assign(S.f,st.f);S.sel.clear();S.selecting=false;S.limit=300;savePrefs();render()}
+function navGo(st){if(st.page&&st.page!=='book'){S.page=st.page==='biz'&&bizGet(st.biz)?'biz':'home';S.bizId=S.page==='biz'?st.biz:null;S.sel.clear();S.selecting=false;render();return}S.page='book';S.tab=st.tab;if(st.cur&&S.books.has(st.cur))S.cur=st.cur;Object.assign(S.f,st.f||{});S.sel.clear();S.selecting=false;S.limit=300;savePrefs();render()}
 function navBack(){
   const xm=$('#xMenu');if(xm&&!xm.hidden){xm.hidden=true;navButtons();return true}
   const d=topDialog();if(d){d.close();navButtons();return true}
   if(S.selecting){S.selecting=false;S.sel.clear();render();return true}
   if(NAV.i>0){NAV.i--;navGo(NAV.list[NAV.i]);return true}
+  if(S.page==='book'){const z=bizOf(S.books.get(S.cur));if(z)openBiz(z.id);else goHome();return true}
+  if(S.page==='biz'){goHome();return true}
   return false}
 function navFwd(){if(topDialog())return false;if(NAV.i<NAV.list.length-1){NAV.i++;navGo(NAV.list[NAV.i]);return true}return false}
 function navButtons(){const b=$('#navBack'),f=$('#navFwd');if(!b)return;b.disabled=!(NAV.i>0||document.querySelector('dialog[open]')||S.selecting);f.disabled=!!document.querySelector('dialog[open]')||NAV.i>=NAV.list.length-1}
@@ -486,16 +818,29 @@ function draw(){
   const books=bookList();
   if(!S.books.has(S.cur))S.cur=books[0]?.id||null;
   const book=S.books.get(S.cur);
+  if(S.page==='book'&&!book&&S.mode!=='wait')S.page='home';
+  if(S.page==='biz'&&!bizGet(S.bizId))S.page='home';
+  if(!S.ensT)S.ensT=setTimeout(()=>{S.ensT=0;ensureMothers()},0);
+  document.body.dataset.page=S.page;{const z=bizOf(book);$('#crumb').textContent='‹ '+(z?z.name:'All businesses')}{const mb=$('#mvBtn');if(mb)mb.hidden=!book||!mine(book)||isMother(book);const ml=$('#mlBtn');if(ml)ml.hidden=!book||!mine(book);const mh=$('#mlHome');if(mh)mh.hidden=!movesAll().length}$('#homeV').hidden=S.page!=='home';$('#bizV').hidden=S.page!=='biz';
+  if(S.page==='home')drawHome();else if(S.page==='biz')drawBiz();
   $('#bookName').textContent=book?book.name:(S.mode==='wait'?'Loading…':'No book yet');
-  const shMs=book&&SV.user?bookMembers(book):[],shared=!!book&&(!mine(book)||shMs.length>0),PP=shared?people():null;
-  const PO=partyOnly(book);$('#bookSub').textContent=!book?'Switch book':PO?'Shared by '+(PP.get(book.owner)||'someone')+' · only '+PO.party:!mine(book)?'Shared by '+(PP.get(book.owner)||'someone'):shMs.length?'Shared with '+(shMs.length===1?'1 person':shMs.length+' people'):'Switch book';
+  const shMs=book&&SV.user?bookMembers(book):[],shPs=book&&SV.user?bookPartners(book):[],shared=!!book&&(!mine(book)||shMs.length>0||shPs.length>0),PP=shared?people():null;
+  const PO=partyOnly(book);$('#bookSub').textContent=!book?'Switch book':PO?'Shared by '+(PP.get(book.owner)||'someone')+' · only '+partyList(PO).join(', '):!mine(book)?'Shared by '+(PP.get(book.owner)||(myPartnerRows().find(m=>m.biz_owner===book.owner)||{}).owner_name||'someone')+(partnerBook(book)?' · partner':''):shMs.length?'Shared with '+(shMs.length===1?'1 person':shMs.length+' people'):'Switch book';
+  {const z=bizOf(book),sub=$('#bookSub');if(S.page==='home'){$('#bookName').textContent='Cash Book';sub.textContent='All businesses'}else if(S.page==='biz'){const zz=bizGet(S.bizId);$('#bookName').textContent=zz?zz.name:'Business';sub.textContent='Business'}else if(z&&!PO&&mine(book))sub.textContent=(isMother(book)?'Mother book · ':'')+z.name+(shMs.length?' · shared with '+shMs.length:'')}
   const loading=S.mode==='wait'||(!S.got.b&&!books.length);
   const {L,F,tin,tout,twd,tlg,tlr}=view();const G=!!(S.f.all&&S.f.q.trim());
   {const qa=$('#qAll');qa.setAttribute('aria-pressed',!!S.f.all);$('#q').placeholder=S.f.all?'Search all books':'Search remark, party, amount'}
   const net=r2(tin-tout-twd-tlg+tlr),on=filtersOn();
-  const nb=$('#net');nb.textContent=money(net);nb.classList.toggle('neg',net<0);
-  $('#netLbl').textContent=on?'Net balance for this view':'Net balance';
-  $('#rangeLbl').textContent=rangeText()+' · '+plural(F.length,'entry').replace('entrys','entries')+(on&&book?' · Book balance '+money(L.end):'');
+  const CR=carried(book),crT=r2(CR.reduce((a,c)=>a+c.bal,0)),MO=CR.length>0||isMother(book);
+  const nb=$('#net'),netShown=MO&&!on?r2(L.end+crT):net;nb.textContent=money(netShown);nb.classList.toggle('neg',netShown<0);
+  const ML=mbLabels(bizOf(book));$('#netLbl').textContent=on?'Net balance for this view':MO?ML.grand:'Net balance';
+  $('#rangeLbl').textContent=MO&&!on?ML.carried+' '+money(crT)+' · '+ML.own+' '+money(L.end):rangeText()+' · '+plural(F.length,'entry').replace('entrys','entries')+(on&&book?' · Book balance '+money(L.end):'');
+  {const el=$('#carry');let h='';
+    if(MO){h='<div class="pph"><b>Carried forward from books</b></div>'+(CR.length?CR.map(c=>'<button type="button" class="cfr" data-openb="'+esc(c.b.id)+'"><span class="nm">'+esc(c.b.name)+'<small>Balance carried forward · '+esc(plural(c.n,'entry').replace('entrys','entries'))+' · tap to open</small></span><b class="'+(c.bal<0?'neg':'')+'">'+money(c.bal)+'</b></button>').join('')
+        +'<div class="cft"><span>'+esc(ML.carried)+'</span><b class="'+(crT<0?'neg':'')+'">'+money(crT)+'</b></div><div class="cft"><span>'+esc(ML.own)+'</span><b class="'+(L.end<0?'neg':'')+'">'+money(L.end)+'</b></div><div class="cft big"><span>'+esc(ML.grand)+'</span><b class="'+(L.end+crT<0?'neg':'')+'">'+money(r2(L.end+crT))+'</b></div>'
+        +'<p class="pnote">'+esc(ML.grand)+' is the balance carried forward from the books above plus this book\'s own entries. It is the same as the business balance. To change a carried balance, open its book.'+(on?' Carried balances are not filtered.':'')+'</p>'
+        :'<p class="pnote">When this business has other books, their balances are carried here automatically.</p>')}
+    el.hidden=!h;if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}
   $('#tin').textContent=money(tin);$('#tout').textContent=money(tout);$('#twdBox').hidden=!twd;$('#twd').textContent=money(twd);$('#tlnBox').hidden=!(tlg||tlr);$('#tln').textContent=(tlr?'Received '+money(tlr):'')+(tlr&&tlg?' · ':'')+(tlg?'Given '+money(tlg):'');
   // spark
   const days=[];for(let k=13;k>=0;k--){const d=new Date();d.setDate(d.getDate()-k);days.push(ymd(d))}
@@ -514,6 +859,19 @@ function draw(){
       if(cells.length)h='<div class="tgrid">'+cells.join('')+'</div>';
       if(mine(book))h+='<button type="button" class="tglink" id="tgEdit">'+(cells.length?'Edit targets':'+ Add amount to receive and budget')+'</button>';}
     if(tg.dataset.h!==h){tg.innerHTML=h;tg.dataset.h=h}}
+  {const pe=$('#ppl');let h='';
+    if(book&&SV.user&&shared){const own=mine(book),me=myId(),rows=[];
+      const row=(name,sub,cls,btn)=>'<div class="pr"><span class="nm">'+esc(name)+'<small>'+sub+'</small></span>'+(btn||'')+'</div>';
+      rows.push(row(own?'You':(PP.get(book.owner)||'Owner'),'<span class="cap own">Owner</span>'));
+      const ms=[...shMs].sort((a,b)=>(a.member_id===me?-1:b.member_id===me?1:0)||(a.scope===b.scope?0:a.scope==='party'?1:-1)||whoName(a).localeCompare(whoName(b)));
+      for(const m of ms){const isMe=m.member_id===me;
+        rows.push(row(isMe?'You':whoName(m),(own&&m.member_name&&m.member_email?esc(m.member_email):'')+'<span class="cap '+(m.scope==='party'?'pty':'all')+'">'+esc(capText(m))+'</span>',
+          '',own?(APP?'<button type="button" class="btn sm" data-chg="'+esc(m.member_id)+'">Change</button>':'')+'<button type="button" class="btn sm dan" data-disc="'+esc(m.member_id)+'">Disconnect</button>':''))}
+      for(const m of shPs)if(!shMs.some(x=>x.member_id===m.member_id&&x.scope==='all'))rows.push(row(m.member_id===me?'You':whoName(m),(own&&m.member_name&&m.member_email?esc(m.member_email):'')+'<span class="cap all">Partner · whole business</span>',''));
+      const n=new Set([...shMs,...shPs].map(m=>m.member_id)).size,hd=own?'Shared with '+(n===1?'1 person':n+' people'):PO?'Shared with you for one party':partnerBook(book)?'Shared with you as a partner':'Shared with you';
+      h='<div class="pph"><b>'+esc(hd)+'</b>'+(own&&APP?'<button type="button" class="tglink" data-share="'+esc(book.id)+'">+ Add person</button>':'')+'</div>'+rows.join('');
+      if(PO)h+='<p class="pnote">The owner chose to show you only these entries, so other people in this book are not listed.</p>'}
+    pe.hidden=!h;if(pe.dataset.h!==h){pe.innerHTML=h;pe.dataset.h=h}}
   // filters
   setOpts($('#fCat'),'All categories',allCats(),S.f.cat);
   setOpts($('#fMode'),'All payment modes',allModes(),S.f.mode);
@@ -629,13 +987,13 @@ function ask({title,text='',input=null,select=null,ok='OK',alt=null,danger=false
     const f=$('#af');
     const fin=v=>{f.onsubmit=null;$('#aNo').onclick=null;d.onclose=null;if(d.open)d.close();res(v)};
     f.onsubmit=ev=>{ev.preventDefault();fin({b:(ev.submitter&&ev.submitter.value)||'ok',v:I.value.trim(),s:Se.value})};
-    $('#aNo').onclick=()=>fin(null);d.onclose=()=>fin(null);
+    $('#aNo').onclick=()=>fin(null);d.onclose=()=>{if(!d.open)fin(null)};
     d.showModal();if(input!==null){I.focus();I.select()}
   })}
 
 /* ---------- loans between books: Loan given in one book and Loan received in the other, entered once.
    A repayment is a pair too (Loan repaid / Repayment received), linked to its loan as loanLink:repaymentId. ---------- */
-const bookWritable=b=>!!b&&(mine(b)||((m=>m&&m.scope==='all')(myAccess(b))));
+const bookWritable=b=>!!b&&(mine(b)||partnerBook(b)||((m=>m&&m.scope==='all')(myAccess(b))));
 const loanOf=link=>String(link||'').split(':')[0];
 function loanPair(e){if(!e||!e.link)return null;for(const x of S.entries.values())if(x.link===e.link&&x.id!==e.id&&x.book!==e.book&&isLoan(x.type)&&isIn(x.type)!==isIn(e.type))return x;return null}
 function loanStatement(bookId){const es=[...S.entries.values()].filter(e=>e.book===bookId&&isLoan(e.type));
@@ -644,10 +1002,18 @@ function loanStatement(bookId){const es=[...S.entries.values()].filter(e=>e.book
     const paid=r2(reps.reduce((s,e)=>s+ +e.amt,0)),due=r2(+l.amt-paid);return {loan:l,given:l.type==='lg',other:l.party||'Another book',reps,paid,due}});
   const orphan=es.filter(e=>(e.type==='rp'||e.type==='rr')&&!loans.some(l=>l.link===loanOf(e.link)));
   return {loans:out,orphan}}
+/* who may lend to whom (from 1.21): any two books of the same business, the mother book included; between businesses only
+   business to business, which is recorded in the two mother books; books not in a business only with each other; both books of one owner.
+   Loans made before, or by an older version, stay as they are and can still be repaid. */
+function bookBiz(b){return b&&b.biz&&(!mine(b)||bizGet(b.biz))?b.biz:''}
+function loanKind(a,b){if(!a||!b||a.id===b.id||ownerOf(a)!==ownerOf(b))return '';const za=bookBiz(a),zb=bookBiz(b);
+  if(za&&za===zb)return 'same';if(!za&&!zb)return 'loose';if(za&&zb&&a.id===motherId(za)&&b.id===motherId(zb))return 'b2b';return ''}
+function openLoans(b){const out=[];for(const x of loanStatement(b.id).loans)if(x.due>0.004){const p=loanPair(x.loan);if(p)out.push({x,other:S.books.get(p.book)})}return out}
+function pickHint(cur){const z=bizGet(bookBiz(cur));if(!z)return '';return cur.id===motherId(z.id)?' To lend to another business, choose it under Business to business.':' To lend to another business, use the mother book of '+esc(z.name)+'.'}
 let TR={};
 function openTransfer(e,repayOf){const cur=S.books.get(e?e.book:S.cur);if(!cur){toast('Create a book first');return}
-  const others=bookList().filter(b=>b.id!==cur.id&&bookWritable(b));
-  if(!e&&!repayOf){if(!bookWritable(cur)){toast('This book is shared with you for viewing only.');return}if(!others.length){toast('Add a second book first. A loan moves money from this book to another of your books.');return}}
+  const others=bookList().filter(b=>b.id!==cur.id&&bookWritable(b)&&loanKind(cur,b));
+  if(!e&&!repayOf){if(!bookWritable(cur)){toast('This book is shared with you for viewing only.');return}if(!others.length){const z=bizGet(bookBiz(cur));toast(z?(cur.id===motherId(z.id)?'Add a book to this business, or create another business, to lend to it.':'Add another book to this business first. To lend to another business, use this business\'s mother book.'):'A book not in a business can lend only to another book not in a business. Move it into a business to lend inside that business.');return}}
   let giver=null,taker=null,fromB=cur,toB=null,title='Loan to another book',lead='';
   if(e){const p=loanPair(e);giver=isIn(e.type)?p:e;taker=isIn(e.type)?e:p;fromB=giver?S.books.get(giver.book):null;toB=taker?S.books.get(taker.book):null;title=tyName(e.type)}
   else if(repayOf){const lg=repayOf.given?repayOf.loan:loanPair(repayOf.loan),lr=repayOf.given?loanPair(repayOf.loan):repayOf.loan;
@@ -657,8 +1023,13 @@ function openTransfer(e,repayOf){const cur=S.books.get(e?e.book:S.cur);if(!cur){
     fromB=borrower;toB=lender;title='Repay loan';lead='From <b>'+esc(borrower.name)+'</b> back to <b>'+esc(lender.name)+'</b>. Still due '+money(Math.max(0,repayOf.due))+'.'}
   TR={e,giver,taker,from:fromB,to:toB,repay:repayOf||null};
   $('#trT').textContent=title;
-  $('#trP').innerHTML=lead||(e?(fromB?'From <b>'+esc(fromB.name)+'</b>':'From a book you can no longer see')+' to '+(toB?'<b>'+esc(toB.name)+'</b>':'a book you can no longer see'):'From <b>'+esc(cur.name)+'</b>. Its balance goes down and the other book’s goes up.');
-  const pick=!e&&!repayOf,sel=$('#trTo');sel.innerHTML=(pick?others:[toB].filter(Boolean)).map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('');sel.disabled=!pick;sel.closest('label').hidden=!pick;
+  $('#trP').innerHTML=lead||(e?(fromB?'From <b>'+esc(fromB.name)+'</b>':'From a book you can no longer see')+' to '+(toB?'<b>'+esc(toB.name)+'</b>':'a book you can no longer see'):'From <b>'+esc(cur.name)+'</b>. Its balance goes down and the other book’s goes up.'+(pickHint(cur)));
+  const pick=!e&&!repayOf,sel=$('#trTo');
+  {const opt=b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>';const list=pick?others:[toB].filter(Boolean);const cz=bizOf(cur),groups=new Map();
+    const lk=b=>pick?loanKind(cur,b):'',opt2=b=>lk(b)==='b2b'?'<option value="'+esc(b.id)+'">'+esc((bizGet(bookBiz(b))||{name:b.name}).name)+' (its mother book)</option>':opt(b);
+    for(const b of list){const z=bizOf(b),k=lk(b)==='b2b'?'Business to business':lk(b)==='same'?(mine(b)&&cz?'Inside '+cz.name:'Same business'):lk(b)==='loose'?'Books not in a business':!mine(b)?'Shared with you':z?(cz&&z.id===cz.id?'Same business · '+z.name:z.name):'Not in a business';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(b)}
+    const ks=[...groups.keys()].sort((a,b)=>(a==='Business to business'?1:0)-(b==='Business to business'?1:0));
+    sel.innerHTML=groups.size>1||bizList().length?ks.map(k=>'<optgroup label="'+esc(k)+'">'+groups.get(k).map(opt2).join('')+'</optgroup>').join(''):list.map(opt2).join('')}sel.disabled=!pick;sel.closest('label').hidden=!pick;
   const src=e||{};const now=new Date();$('#trAmt').value=e?String(e.amt):repayOf?String(Math.max(0,repayOf.due)||''):'';$('#trDate').value=src.date||ymd(now);$('#trTime').value=e?(src.time||''):hm(now);$('#trNote').value=src.note||'';$('#trErr').textContent='';
   const can=!e||[giver,taker].filter(Boolean).every(x=>bookWritable(S.books.get(x.book)));
   for(const id of ['#trAmt','#trDate','#trTime','#trNote'])$(id).disabled=!can;$('#trGo').hidden=!can;$('#trDel').hidden=!e||!can;
@@ -669,6 +1040,7 @@ async function saveTransfer(){const amt=r2(calc($('#trAmt').value));if(!(isFinit
   const date=$('#trDate').value||ymd(new Date()),time=$('#trTime').value||'',note=$('#trNote').value.trim().slice(0,200),now=Date.now();
   const {e,giver,taker,repay}=TR;
   if(!e){const from=repay?TR.from:S.books.get(S.cur),to=repay?TR.to:S.books.get($('#trTo').value);if(!from||!to){$('#trErr').textContent='Choose the book that receives the money.';return}
+    if(!repay&&!loanKind(from,to)){$('#trErr').textContent='A loan can go between books of the same business, or from one business to another through their mother books.';return}
     const link=repay?repay.loan.link+':'+newId():newId(),base={amt,date,time,note,cat:'Loan',mode:'',att:'',attType:'',created:now,updated:now,link};
     $('#trd').close();try{await store.putEntry({...base,id:newId(),book:from.id,type:repay?'rp':'lg',party:to.name});await store.putEntry({...base,id:newId(),book:to.id,type:repay?'rr':'lr',party:from.name});
       toast(repay?(amt>repay.due?'Repayment saved. It is '+money(r2(amt-repay.due))+' more than was due.':'Repayment saved in both books'):'Loan saved in both books')}catch(x){}return}
@@ -719,13 +1091,36 @@ function openEntry(e,type,draft){
   $('#eAmt').value=draft?draft.amt:(e?String(e.amt):'');$('#eDate').value=src.date||ymd(now);$('#eTime').value=src.time??(e?'':hm(now));
   $('#eParty').value=src.party||'';$('#eNote').value=src.note||'';$('#eCat').value=src.cat||'';$('#eFile').value='';$('#eErr').textContent='';
   $('#eDel').hidden=!ED.id;$('#eNew').hidden=!!ED.id;
-  if(po){if(!e||!$('#eParty').value)$('#eParty').value=po.party}$('#eParty').readOnly=!!po;
+  {const bk=e?S.books.get(e.book):null,canMove=!!(e&&bk&&mine(bk)&&!isLoan(e.type)),own=bookList().filter(b=>mine(b));$('#eBookL').hidden=!canMove||own.length<2;
+    if(canMove){const gl=new Map();for(const b of own){const z=bizGet(b.biz),k=z?z.name:'Not in a business';if(!gl.has(k))gl.set(k,[]);gl.get(k).push(b)}
+      $('#eBook').innerHTML=[...gl].map(([k,l])=>'<optgroup label="'+esc(k)+'">'+l.map(b=>'<option value="'+esc(b.id)+'"'+(b.id===e.book?' selected':'')+'>'+esc(b.name)+'</option>').join('')+'</optgroup>').join('');
+      $('#eBookH').textContent='To move this entry, pick another book. Its details and bill stay the same.'}
+    else $('#eBook').innerHTML=''}
+  if(po){const L=partyList(po);if(!e||!$('#eParty').value)$('#eParty').value=L[0]||''}$('#eParty').readOnly=!!po&&partyList(po).length<2;
   const ro=!!(po&&e&&!canWrite(e));for(const id of ['#eNew','#eDel'])if(ro)$(id).hidden=true;$('#ef button[type=submit]').hidden=ro;
   setType(ED.type);modeChips();attView();showCalc();
   $('#ed').showModal();if(!e)$('#eAmt').focus();
 }
 function readForm(){return {id:ED.id||null,type:ED.type,mode:ED.mode,att:ED.att,attType:ED.attType,amt:$('#eAmt').value,date:$('#eDate').value,time:$('#eTime').value,party:$('#eParty').value,note:$('#eNote').value,cat:$('#eCat').value}}
 function showCalc(){const v=$('#eAmt').value;const x=calc(v);$('#calc').textContent=/[+\-*/×x÷]/i.test(v.replace(/^-/,''))&&isFinite(x)?'= '+money(r2(x)):''}
+function logMove(old,e){const fb=S.books.get(old.book),tb=S.books.get(e.book),zf=fb&&bizGet(fb.biz),zt=tb&&bizGet(tb.biz);
+  S.mloc=S.mloc||[];S.mloc.push({id:'l'+newId(),entry_id:e.id,entry_kind:e.type,amt:e.amt,entry_date:e.date,party:e.party||'',from_book:old.book,from_name:fb?fb.name:'',from_biz:zf?zf.name:'',to_book:e.book,to_name:tb?tb.name:'',to_biz:zt?zt.name:'',moved_at:new Date().toISOString(),local:true});
+  if(S.mloc.length>2000)S.mloc=S.mloc.slice(-2000);saveLocal()}
+function movesAll(){const srv=SV.user?(S.mlog||[]):[];const loc=(S.mloc||[]).filter(l=>!(SV.user&&!SV.noMoves&&srv.some(r=>r.entry_id===l.entry_id&&r.to_book===l.to_book&&Date.parse(r.moved_at)>=Date.parse(l.moved_at)-600000)));
+  return [...srv,...loc.map(l=>({...l,pending:!!(SV.user&&!SV.noMoves)}))].sort((a,b)=>Date.parse(b.moved_at)-Date.parse(a.moved_at))}
+function drawMoves(){const L=movesAll();let h='',day='';
+  for(const r of L){const d=new Date(r.moved_at),dk=d.toDateString();if(dk!==day){day=dk;h+='<div class="bgh"><b>'+esc(d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}))+'</b></div>'}
+    const bn=(n,z)=>esc(n||'a deleted book')+(z?' <small>('+esc(z)+')</small>':'');
+    h+='<div class="li mlr"><span class="nm">'+money(+r.amt||0)+' · '+esc(tyName(r.entry_kind||'out'))+(r.party?' · '+esc(r.party):'')+'<small>Entry of '+esc(r.entry_date?shortDay(String(r.entry_date).slice(0,10)):'')+'</small><span class="mlw">From '+bn(r.from_name,r.from_biz)+' to '+bn(r.to_name,r.to_biz)+'</span><small>Moved at '+esc(d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}))+(r.pending?' · waiting to sync':'')+'</small></span></div>'}
+  $('#mlB').innerHTML=h||'<p class="sec">No entries have been moved yet. To move one, open it and pick another book.</p>'}
+function openMoves(){drawMoves();if(!$('#mld').open)$('#mld').showModal();if(SV.user&&!SV.busy)sync()}
+async function pullMoves(){if(SV.noMoves)return false;let ch=false;const max=()=>(S.mlog||[]).reduce((m,r)=>Math.max(m,+r.id||0),0);
+  for(let g=0;g<50;g++){const {data,error}=await SV.sb.from('cb_entry_moves').select('*').eq('user_id',myId()).gt('id',max()).order('id').limit(500);
+    if(error){if(/cb_entry_moves|schema cache|does not exist|42P01|PGRST20/i.test((error.message||'')+(error.code||''))){SV.noMoves=true;return ch}throw error}
+    if(!data.length)break;S.mlog=[...(S.mlog||[]),...data];ch=true;if(data.length<500)break}
+  if(ch){try{localStorage.setItem(uk('mlog'),JSON.stringify(S.mlog.slice(-3000)))}catch(e){}
+    S.mloc=(S.mloc||[]).filter(l=>!S.mlog.some(r=>r.entry_id===l.entry_id&&r.to_book===l.to_book&&Date.parse(r.moved_at)>=Date.parse(l.moved_at)-600000));saveLocal()}
+  return ch}
 async function saveEntry(again){
   const amt=r2(calc($('#eAmt').value));
   if(!(amt>0)){$('#eErr').textContent='Enter an amount above zero.';$('#eAmt').focus();return}
@@ -734,10 +1129,16 @@ async function saveEntry(again){
   let cat=$('#eCat').value.trim(),party=$('#eParty').value.trim();
   const ch=[];const ec=cat&&sameCi(allCats(),cat);if(ec)cat=ec;else if(cat){S.settings.cats.push(cat);ch.push(1)}
   const ep=party&&sameCi(allParties(),party);if(ep)party=ep;else if(party){S.settings.parties.push(party);ch.push(1)}
-  const old=ED.id&&S.entries.get(ED.id);const e={...(old?{by:old.by,srv:old.srv}:{}),id:ED.id||newId(),book:ED.book||S.cur,type:ED.type,amt,date,time:$('#eTime').value||'',party,note:$('#eNote').value.trim().slice(0,200),cat,mode:ED.mode||'',att:ED.att||'',attType:ED.attType||'',created:ED.created||Date.now(),updated:Date.now()};
+  const old=ED.id&&S.entries.get(ED.id);
+  let mv=null;if(old&&!$('#eBookL').hidden){const tb=$('#eBook').value,to=S.books.get(tb),from=S.books.get(old.book);
+    if(tb&&tb!==old.book&&to&&mine(to)&&from&&mine(from)&&!isLoan(old.type)){mv=to;
+      const sf=SV.user?bookMembers(from).length:0,st=SV.user?bookMembers(to).length:0,zf=bizGet(from.biz),zt=bizGet(to.biz);
+      const r=await ask({title:'Move this entry to '+to.name+'?',text:'From '+from.name+(zf?' ('+zf.name+')':'')+' to '+to.name+(zt?' ('+zt.name+')':'')+'. Its date, amount, party, category, remark and bill stay the same.'+(sf?' People '+from.name+' is shared with will no longer see it.':'')+(st?' People '+to.name+' is shared with will see it.':''),ok:'Move entry'});
+      if(!r){if(!$('#ed').open)$('#ed').showModal();return}}}
+  const e={...(old?{by:old.by,srv:old.srv}:{}),id:ED.id||newId(),book:mv?mv.id:(ED.book||S.cur),type:ED.type,amt,date,time:$('#eTime').value||'',party,note:$('#eNote').value.trim().slice(0,200),cat,mode:ED.mode||'',att:ED.att||'',attType:ED.attType||'',created:ED.created||Date.now(),updated:Date.now()};
   const was=!!ED.id,keepType=ED.type;
   if(again){openEntry(null,keepType);$('#eDate').value=date}else $('#ed').close();
-  try{if(ch.length&&(S.setReady||S.mode!=='cloud'))store.putSettings().catch(()=>{});await store.putEntry(e);toast(was?'Entry updated':'Entry saved · '+money(amt))}catch(err){}
+  try{if(ch.length&&(S.setReady||S.mode!=='cloud'))store.putSettings().catch(()=>{});if(mv)logMove(old,e);await store.putEntry(e);toast(mv?'Moved to '+mv.name:was?'Entry updated':'Entry saved · '+money(amt))}catch(err){}
 }
 async function compress(file){
   if(!file.type.startsWith('image/')||file.type==='image/gif'||file.type==='image/svg+xml')return file;
@@ -770,17 +1171,23 @@ async function deleteForever(b){
     toast(/fetch|network|Failed/i.test(m)?'Could not reach the server. Nothing was deleted.':'Could not delete: '+(error.message||'').slice(0,120));return}
   await wipeLocalBook(b.id);toast(b.name+' deleted forever'+(data&&data.entries!=null?' ('+plural(+data.entries,'entry').replace('entrys','entries')+' removed)':''))}
 function drawBooks(){
-  const bs=bookList(),P=people();
-  $('#bl').innerHTML=bs.length?bs.map(b=>{const L=ledger(b.id),own=mine(b),ms=SV.user?bookMembers(b):[];
-    const tag=!own?' · Shared by '+(P.get(b.owner)||'someone'):ms.length?' · Shared with '+(ms.length===1?'1 person':ms.length+' people'):'';
-    return '<div class="li'+(b.id===S.cur?' cur':'')+'"><span class="nm">'+esc(b.name)+'<small>'+esc(plural(L.arr.length,'entry').replace('entrys','entries'))+' · Balance '+money(L.end)+esc(tag)+'</small></span>'+
-    (b.id===S.cur?'':'<button class="btn sm pri" data-open="'+esc(b.id)+'">Open</button>')+
+  const bs=bookList(),P=people();const cz=S.page==='biz'?bizGet(S.bizId):bizOf(S.books.get(S.cur));
+  const groups=[];const add=(key,title,list)=>{if(list.length)groups.push({key,title,list})};
+  if(cz)add(cz.id,cz.name,bs.filter(b=>mine(b)&&b.biz===cz.id));
+  for(const z of bizList())if(!cz||z.id!==cz.id)add(z.id,z.name,bs.filter(b=>mine(b)&&b.biz===z.id));
+  add('',bizList().length?'Not in a business':'',bs.filter(b=>mine(b)&&!bizGet(b.biz)));for(const z of sharedBizList())add(z.id,z.name+' · shared by '+z.ownerName,bizBooks(z.id));add('~','Shared with you',bs.filter(b=>!mine(b)&&!partnerBook(b)));
+  const one=b=>{const L=ledger(b.id),own=mine(b),ms=SV.user?bookMembers(b):[];
+    const mya=!own?myAccess(b):null,nm=ms.map(m=>(m.member_id===myId()?'you':whoName(m))+' ('+capText(m,true)+')');
+    const tag=(!own?' · Shared by '+(P.get(b.owner)||'someone')+(mya?' · you see '+capText(mya,true):''):ms.length?' · Shared with '+(nm.length>3?nm.slice(0,3).join(', ')+' and '+(nm.length-3)+' more':nm.join(', ')):'');
+    return '<div class="li'+(b.id===S.cur?' cur':'')+'"><span class="nm">'+esc(b.name)+'<small>'+esc(plural(L.arr.length,'entry').replace('entrys','entries'))+(isMother(b)?' · '+mbLabels(bizOf(b)).grand+' '+money(r2(L.end+carried(b).reduce((a,c)=>a+c.bal,0)))+' · '+mbLabels(bizOf(b)).own+' '+money(L.end):' · Balance '+money(L.end))+esc(tag)+'</small></span>'+
+    (b.id===S.cur&&S.page==='book'?'':'<button class="btn sm pri" data-open="'+esc(b.id)+'">Open</button>')+
     (SV.user&&APP?'<button class="btn sm" data-share="'+esc(b.id)+'">'+(own?'Share':'People')+'</button>':'')+
-    (own?'<button class="btn sm" data-ren="'+esc(b.id)+'">Rename</button>':'')+'<button class="btn sm" data-dup="'+esc(b.id)+'">Duplicate</button>'+
-    (own?'<button class="btn sm dan" data-delb="'+esc(b.id)+'">Delete forever</button>':'<button class="btn sm dan" data-leave="'+esc(b.id)+'">Leave</button>')+'</div>'}).join(''):'<p class="sec">No books yet. Add one below.</p>'}
-async function createBook(name){name=String(name||'').trim();if(!name)return;
+    (own&&bizList().length&&!isMother(b)?'<button class="btn sm" data-moveb="'+esc(b.id)+'">Move</button>':'')+(own?'<button class="btn sm" data-ren="'+esc(b.id)+'">Rename</button>':'')+'<button class="btn sm" data-dup="'+esc(b.id)+'">Duplicate</button>'+
+    (own&&isMother(b)?'':own?'<button class="btn sm dan" data-delb="'+esc(b.id)+'">Delete forever</button>':partnerBook(b)&&!myAccess(b)?'':'<button class="btn sm dan" data-leave="'+esc(b.id)+'">Leave</button>')+'</div>'};
+  $('#bl').innerHTML=bs.length?groups.map(g=>(g.title?'<div class="bgh">'+(g.key&&g.key!=='~'?'<button type="button" class="tglink" data-bizgo="'+esc(g.key)+'">'+esc(g.title)+' ›</button>':'<b>'+esc(g.title)+'</b>')+'</div>':'')+g.list.map(one).join('')).join(''):'<p class="sec">No books yet. Add one below.</p>'}
+async function createBook(name,bizId){name=String(name||'').trim();if(!name)return;if(bizId===undefined)bizId=S.page==='biz'?S.bizId:(bizOf(S.books.get(S.cur))||{}).id||'';
   if(sameCi(bookList().map(b=>b.name),name)){const r=await ask({title:'A book with this name exists',text:'You already have a book called '+name+'. Create another one anyway?',ok:'Create anyway'});if(!r)return}
-  const b={id:newId(),name:name.slice(0,60),created:Date.now()};S.cur=b.id;savePrefs();try{await store.putBook(b);toast('Book created')}catch(e){}}
+  const b={id:newId(),name:name.slice(0,60),created:Date.now(),biz:bizGet(bizId)?bizId:''};S.cur=b.id;S.page='book';savePrefs();try{await store.putBook(b);toast('Book created')}catch(e){}}
 
 /* ---------- settings ---------- */
 function drawSettings(){
@@ -801,7 +1208,7 @@ function drawSettings(){
   }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Cash Book is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
       '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Cash Book from its new icon and sign in once more.</li></ol>')+
-      '<p>Cash Book website, version 1.17</p></div>'}
+      '<p>Cash Book website, version 1.22</p></div>'}
   else if(DESK){el.innerHTML='<div class="sec"><h3>Cash Book for Windows</h3><p>You are using the Windows app, version 1.8. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
   else if(AND){el.innerHTML='<div class="sec"><h3>Cash Book for Android</h3><p>You are using the installed Android app, version 1.8. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
   else{
@@ -878,6 +1285,7 @@ function reportModel(){
   const who=SV.user?(SV.user.name||''):'';
   return {book:b.name,period:rangeText(),filters:filtersText(),gen,who,loans:(S.cur?loanStatement(S.cur).loans:[]).map(x=>({title:(x.given?'Loan given to ':'Loan received from ')+x.other,given:x.given,date:x.loan.date,amt:r2(+x.loan.amt),note:x.loan.note||'',reps:x.reps.map(r=>({date:r.date,amt:r2(+r.amt),note:r.note||''})),paid:x.paid,due:x.due})),
     count:F.length,tin,tout,twd,tlg,tlr,tln:r2(tlr-tlg),net:r2(tin-tout-twd-tlg+tlr),closing:L.end,rows,tg,
+    carried:carried(b).map(c=>({name:c.b.name,n:c.n,bal:c.bal})),mbl:mbLabels(bizOf(b)),
     groups:[['monthly','Month'],['cat','Category'],['party','Party'],['mode','Payment mode'],['daily','Date']].map(([k,h])=>({k,title:REPN[k],head:h,rows:report(F,k)})),
     file:fileBase()}}
 /* Indian grouping, for example 12,34,567.89 */
@@ -915,6 +1323,13 @@ async function buildXlsx(M){
     tr.getCell(7).value={formula:'SUM(G'+(hr+1)+':G'+last+')',result:M.tin};tr.getCell(8).value={formula:'SUM(H'+(hr+1)+':H'+last+')',result:M.tout};tr.getCell(9).value={formula:'SUM(I'+(hr+1)+':I'+last+')',result:M.twd};tr.getCell(10).value={formula:'SUM(J'+(hr+1)+':J'+last+')',result:M.tln};tr.getCell(11).value=M.closing;
     for(let c=1;c<=H.length;c++){const x=tr.getCell(c);x.font={bold:true,color:{argb:c===7?IN:c===8?OUT:c===9?WD:c===10?LN:NAVY}};x.fill={type:'pattern',pattern:'solid',fgColor:{argb:SOFT}};x.border={top:{style:'double',color:{argb:NAVY}},bottom:thin,left:thin,right:thin};if(c>=7){x.numFmt=c===11?mf(M.closing):c===10?mf(M.tln):MONEY;x.alignment={horizontal:'right'}}}
     tr.getCell(6).value='Net '+inrNum(M.net);tr.getCell(6).alignment={horizontal:'right'}}
+  // Carried forward (mother book)
+  if(M.carried.length){const ws=wb.addWorksheet('Carried forward');ws.columns=[{width:40},{width:12},{width:24}];setup(ws,false);title(ws,'Carried forward from books',3);
+    let r=4;header(ws,r,['Book','Entries','Balance carried forward']);r++;const r0=r;
+    M.carried.forEach((c,i)=>{const row=ws.getRow(r);row.values=[c.name,c.n,c.bal];row.getCell(3).numFmt=mf(c.bal);row.getCell(3).alignment={horizontal:'right'};for(let k=1;k<=3;k++){const x=row.getCell(k);x.border=box;if(i%2)x.fill={type:'pattern',pattern:'solid',fgColor:{argb:ZEB}}}r++});
+    const ct=r2(M.carried.reduce((a,c)=>a+c.bal,0));
+    const a=ws.getRow(r);a.values=[M.mbl.carried,null,{formula:'SUM(C'+r0+':C'+(r-1)+')',result:ct}];a.getCell(3).numFmt=mf(ct);a.font={bold:true};for(let k=1;k<=3;k++)a.getCell(k).border=box;r++;
+    const b=ws.getRow(r);b.values=[M.mbl.own,null,M.closing];b.getCell(3).numFmt=mf(M.closing);b.font={bold:true};for(let k=1;k<=3;k++)b.getCell(k).border=box;r++;const g=ws.getRow(r);g.values=[M.mbl.grand,null,{formula:'C'+(r-2)+'+C'+(r-1),result:r2(M.closing+ct)}];g.getCell(3).numFmt=mf(M.closing+ct);g.font={bold:true,size:12};for(let k=1;k<=3;k++){g.getCell(k).border=box;g.getCell(k).fill={type:'pattern',pattern:'solid',fgColor:{argb:SOFT}}}}
   // Loan statement
   if(M.loans.length){const ws=wb.addWorksheet('Loans');ws.columns=[{width:14},{width:46},{width:16},{width:16},{width:16}];setup(ws,false);title(ws,'Loan statement',5);
     let r=4;header(ws,r,['Date','Details','Loan','Repaid','Still due']);r++;
@@ -989,6 +1404,12 @@ async function buildPdf(M){
       body:g.rows.map(r=>[r.label,String(r.n),money(r.i),money(r.o),r.w?money(r.w):'',r.l?(r.l>0?'+':'')+money(r.l):'',money(r2(r.i-r.o-(r.w||0)+(r.l||0)))]),foot:[['Total',String(M.count),money(M.tin),money(M.tout),money(M.twd),(M.tln>0?'+':'')+money(M.tln),money(M.net)]],
       columnStyles:{0:{cellWidth:W-2*mx-568},1:{halign:'right',cellWidth:56},2:{halign:'right',cellWidth:100,textColor:INC},3:{halign:'right',cellWidth:100,textColor:OUTC},4:{halign:'right',cellWidth:96,textColor:WDC},5:{halign:'right',cellWidth:96,textColor:LNC},6:{halign:'right',cellWidth:120,fontStyle:'bold'}},
       didParseCell:d=>{if(d.section!=='body'&&d.column.index>=1)d.cell.styles.halign='right';if(anyDeva)devaCell(d)}})}
+  if(M.carried.length){let yy=doc.lastAutoTable.finalY+26;if(yy>Hh-140){doc.addPage();yy=60}const ct=r2(M.carried.reduce((a,c)=>a+c.bal,0));
+    doc.setFont(font,'bold');doc.setFontSize(11);doc.setTextColor(...NAVY);doc.text('Carried forward from books',mx,yy);
+    doc.autoTable({...common,startY:yy+8,head:[['Book','Entries','Balance carried forward']],body:M.carried.map(c=>[c.name,String(c.n),money(c.bal)]),
+      foot:[[M.mbl.carried,'',money(ct)],[M.mbl.own,'',money(M.closing)],[M.mbl.grand,'',money(r2(M.closing+ct))]],
+      columnStyles:{0:{cellWidth:W-2*mx-240},1:{halign:'right',cellWidth:80},2:{halign:'right',cellWidth:160}},
+      didParseCell:d=>{if(d.section!=='body'&&d.column.index>=1)d.cell.styles.halign='right';if(anyDeva)devaCell(d)}})}
   if(M.loans.length){let yy=doc.lastAutoTable.finalY+26;if(yy>Hh-140){doc.addPage();yy=60}
     doc.setFont(font,'bold');doc.setFontSize(11);doc.setTextColor(...NAVY);doc.text('Loan statement',mx,yy);
     const body=[];for(const L of M.loans){body.push([{content:dmy(L.date),styles:{fontStyle:'bold'}},{content:L.title+(L.note?' · '+L.note:''),styles:{fontStyle:'bold'}},{content:money(L.amt),styles:{fontStyle:'bold',textColor:LNC}},'','']);
@@ -1002,10 +1423,10 @@ async function buildPdf(M){
     if(i>1){if(!dtext(M.book+'  ·  '+M.period,mx,30,{pt:7.5}))doc.text(M.book+'  ·  '+M.period,mx,30);doc.setFont(font,'normal');doc.setFontSize(7.5);doc.setTextColor(...MUTE);doc.setDrawColor(...LN);doc.setLineWidth(.5);doc.line(mx,36,W-mx,36)}
     doc.setDrawColor(...LN);doc.line(mx,Hh-28,W-mx,Hh-28);doc.text('Cash Book  ·  Generated '+M.gen,mx,Hh-16);doc.text('Page '+i+' of '+n,W-mx,Hh-16,{align:'right'})}
   return doc.output('blob')}
-async function exportXls(){const M=reportModel();if(noRows(M.rows))return;toast('Preparing Excel file…');let b;try{b=await buildXlsx(M)}catch(e){toast('Could not load the Excel tool. Check your connection.');return}await saveFile(M.file+'.xlsx',b)}
-async function exportPdf(){const M=reportModel();if(noRows(M.rows))return;toast('Preparing PDF…');let b;try{b=await buildPdf(M)}catch(e){toast('Could not load the PDF tool. Check your connection.');return}await saveFile(M.file+'.pdf',b)}
+async function exportXls(){const M=reportModel();if(!M.carried.length&&noRows(M.rows))return;toast('Preparing Excel file…');let b;try{b=await buildXlsx(M)}catch(e){toast('Could not load the Excel tool. Check your connection.');return}await saveFile(M.file+'.xlsx',b)}
+async function exportPdf(){const M=reportModel();if(!M.carried.length&&noRows(M.rows))return;toast('Preparing PDF…');let b;try{b=await buildPdf(M)}catch(e){toast('Could not load the PDF tool. Check your connection.');return}await saveFile(M.file+'.pdf',b)}
 /* open a report without saving it */
-function previewHtml(M){const t=(head,rows,foot,num)=>'<div class="pvt"><table><thead><tr>'+head.map((h,i)=>'<th'+(num.includes(i)?' class="n"':'')+'>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((c,i)=>'<td'+(num.includes(i)?' class="n"':'')+'>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody>'+(foot?'<tfoot><tr>'+foot.map((c,i)=>'<td'+(num.includes(i)?' class="n"':'')+'>'+esc(c)+'</td>').join('')+'</tr></tfoot>':'')+'</table></div>';
+function previewHtml(M){if(M.bs)return bsHtml(M,false);const t=(head,rows,foot,num)=>'<div class="pvt"><table><thead><tr>'+head.map((h,i)=>'<th'+(num.includes(i)?' class="n"':'')+'>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((c,i)=>'<td'+(num.includes(i)?' class="n"':'')+'>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody>'+(foot?'<tfoot><tr>'+foot.map((c,i)=>'<td'+(num.includes(i)?' class="n"':'')+'>'+esc(c)+'</td>').join('')+'</tr></tfoot>':'')+'</table></div>';
   const m=v=>v===''||v==null?'':(+v<0?'-':'')+'₹'+inrNum(Math.abs(+v));
   let h='<div class="pvh"><b>'+esc(M.book)+'</b><small>'+esc(M.period+(M.filters?' · '+M.filters:'')+' · Generated '+M.gen)+'</small></div>';
   h+='<div class="tgrid"><div class="tc i"><span>Cash in</span><b>'+m(M.tin)+'</b></div><div class="tc o"><span>Cash out</span><b>'+m(M.tout)+'</b></div>'+(M.twd?'<div class="tc w"><span>Profit share</span><b>'+m(M.twd)+'</b></div>':'')+(M.tlg||M.tlr?'<div class="tc"><span>Loans (net)</span><b class="cln">'+(M.tln>0?'+':'')+m(M.tln)+'</b></div>':'')+'<div class="tc"><span>Net</span><b class="'+(M.net<0?'neg':'')+'">'+m(M.net)+'</b></div><div class="tc"><span>Entries</span><b>'+M.count+'</b></div></div>';
@@ -1013,6 +1434,7 @@ function previewHtml(M){const t=(head,rows,foot,num)=>'<div class="pvt"><table><
   h+='<h3 class="pch">Entries</h3>'+t(['Date','Party','Category','Mode','Remark','Cash in','Cash out','Profit share','Loans','Balance'],M.rows.slice(0,1000).map(e=>[dmy(e.date),e.party,e.cat,e.mode,e.note,e.type==='in'?m(e.amt):'',e.type==='out'?m(e.amt):'',e.type==='wd'?m(e.amt):'',e.ln==null?'':(e.ln>0?'+':'')+m(e.ln),m(e.bal)]),['Total','','','','',m(M.tin),m(M.tout),m(M.twd),(M.tln>0?'+':'')+m(M.tln),m(M.closing)],[5,6,7,8,9]);
   if(M.rows.length>1000)h+='<p class="hint">Showing the first 1,000 entries. The file has all of them.</p>';
   for(const g of M.groups.filter(g=>g.k!=='daily'))if(g.rows.length)h+='<h3 class="pch">'+esc(g.title)+'</h3>'+t([g.head,'Entries','Cash in','Cash out','Profit share','Loans','Net'],g.rows.map(r=>[r.label,r.n,m(r.i),m(r.o),r.w?m(r.w):'',r.l?(r.l>0?'+':'')+m(r.l):'',m(r2(r.i-r.o-(r.w||0)+(r.l||0)))]),['Total',M.count,m(M.tin),m(M.tout),m(M.twd),(M.tln>0?'+':'')+m(M.tln),m(M.net)],[1,2,3,4,5,6]);
+  if(M.carried.length){const ct=r2(M.carried.reduce((a,c)=>a+c.bal,0));h+='<h3 class="pch">Carried forward from books</h3>'+t(['Book','Entries','Balance carried forward'],M.carried.map(c=>[c.name,c.n,m(c.bal)]),[M.mbl.carried,'',m(ct)],[1,2])+'<div class="pvt"><table><tbody><tr><td>'+esc(M.mbl.own)+'</td><td class="n">'+m(M.closing)+'</td></tr><tr class="gt"><td><b>'+esc(M.mbl.grand)+'</b></td><td class="n"><b>'+m(r2(M.closing+ct))+'</b></td></tr></tbody></table></div>'}
   if(M.loans.length)h+='<h3 class="pch">Loan statement</h3>'+t(['Date','Details','Loan','Repaid','Still due'],M.loans.flatMap(L=>[[dmy(L.date),L.title+(L.note?' · '+L.note:''),m(L.amt),'',''],...L.reps.map(p=>[dmy(p.date),'Repayment'+(p.note?' · '+p.note:''),'',m(p.amt),'']),['',L.due<=0?'Cleared':'Still due','',m(L.paid),m(L.due)]]),null,[2,3,4]);
   return h}
 let pvUrl='';
@@ -1032,17 +1454,18 @@ async function saveAsFile(name,blob){
     const w=await h.createWritable();await w.write(blob);await w.close();toast('Saved '+(h.name||name));return true}catch(e){if(e&&e.name==='AbortError')return false}}
   return saveFile(name,blob)}
 const RA={kind:null,M:null,blob:null,name:''};
-function reportMenu(kind){const M=reportModel();if(noRows(M.rows))return;Object.assign(RA,{kind,M,blob:null,name:M.file+(kind==='pdf'?'.pdf':'.xlsx')});
+function reportMenu(kind){const M=reportModel();if(!M.carried.length&&noRows(M.rows))return;Object.assign(RA,{kind,M,blob:null,name:M.file+(kind==='pdf'?'.pdf':'.xlsx')});
   $('#raT').textContent=(kind==='pdf'?'PDF':'Excel')+' report';$('#raP').textContent=M.book+' · '+M.period+' · '+ents(M.count);
-  $('#rad [data-ra="share"]').hidden=!canShareFiles();$('#rad [data-ra="email"]').hidden=!((AND&&AND.emailFile)||DESK||(WEB&&!IOS));$('#rad').showModal();if(WEB)webReport(kind,M)}
+  radShow(kind,M)}
+function radShow(kind,M){$('#rad [data-ra="share"]').hidden=!canShareFiles();$('#rad [data-ra="email"]').hidden=!((AND&&AND.emailFile)||DESK||(WEB&&!IOS));$('#rad').showModal();if(WEB)webReport(kind,M)}
 async function webReport(kind,M){const bs=[...document.querySelectorAll('#rad [data-ra]')],p=$('#raP'),t=p.textContent;
   if(IOS){$('#rad [data-ra="open"]').textContent='View';$('#rad [data-ra="save"]').textContent='Save or share';$('#rad [data-ra="share"]').hidden=true;
     $('#raH').textContent='View shows it here. Save or share gives you Save to Files, WhatsApp, Mail and Print.'}
   for(const b of bs)b.disabled=true;p.textContent=t+' · Preparing…';
-  try{const b=kind==='pdf'?await buildPdf(M):await buildXlsx(M);if(RA.M!==M)return;RA.blob=b;p.textContent=t;for(const x of bs)x.disabled=false}
+  try{const b=M.bs?(kind==='pdf'?await buildBsPdf(M):await buildBsXlsx(M)):kind==='pdf'?await buildPdf(M):await buildXlsx(M);if(RA.M!==M)return;RA.blob=b;p.textContent=t;for(const x of bs)x.disabled=false}
   catch(e){if(RA.M!==M)return;for(const x of bs)x.disabled=false;$('#rad').close();toast('Could not make the '+(kind==='pdf'?'PDF':'Excel')+' file. Check your connection.')}}
 async function reportAct(a){const kind=RA.kind;if(!kind)return;$('#rad').close();
-  let blob=RA.blob;if(!blob){toast(kind==='pdf'?'Preparing PDF…':'Preparing Excel file…');try{blob=RA.blob=kind==='pdf'?await buildPdf(RA.M):await buildXlsx(RA.M)}catch(e){toast('Could not load the '+(kind==='pdf'?'PDF':'Excel')+' tool. Check your connection.');return}}
+  let blob=RA.blob;if(!blob){toast(kind==='pdf'?'Preparing PDF…':'Preparing Excel file…');try{blob=RA.blob=RA.M.bs?(kind==='pdf'?await buildBsPdf(RA.M):await buildBsXlsx(RA.M)):kind==='pdf'?await buildPdf(RA.M):await buildXlsx(RA.M)}catch(e){toast('Could not load the '+(kind==='pdf'?'PDF':'Excel')+' tool. Check your connection.');return}}
   if(a==='open')return openBlob(kind,RA.M,blob,RA.name);
   if(a==='save')return saveAsFile(RA.name,blob);
   S.shareNext=a;try{await saveFile(RA.name,blob)}finally{S.shareNext=false}}
@@ -1066,6 +1489,23 @@ async function restore(file){
 
 /* ---------- events ---------- */
 $('#bookBtn').onclick=()=>{drawBooks();$('#bd').showModal()};
+$('#crumb').onclick=()=>{const z=bizOf(S.books.get(S.cur));if(z)openBiz(z.id);else goHome()};
+$('#newBiz').onclick=newBiz;$('#bizRen').onclick=renBiz;$('#bizDel').onclick=delBiz;$('#bizMove').onclick=moveHere;
+$('#bizBs').onclick=()=>openBs(S.bizId);
+$('#bizV').addEventListener('click',e=>{const t=e.target.closest('#bizPAdd,[data-bpdisc],[data-bpleave]');if(!t)return;if(t.id==='bizPAdd')addPartner();else if(t.dataset.bpdisc)removePartner(t.dataset.bpdisc,false);else removePartner(myId(),true)});
+$('#bsDate').onchange=e=>{const v=e.target.value;if(/^\d{4}-\d{2}-\d{2}$/.test(v))bsSet({asOn:v})};
+$('#bsForm').onchange=e=>bsSet({form:e.target.value});
+$('#bsSave').onclick=bsSaveNow;$('#bsBack').onclick=()=>{BSV.sid='';drawBs()};
+$('#bsDelS').onclick=async()=>{const x=bsRec();if(!x||!BSV.sid)return;const r=await ask({title:'Delete this saved balance sheet?',text:'The saved copy as at '+shortDay(x.asOn)+' goes. Your entries stay as they are.',ok:'Delete',danger:true});if(!r)return;await putBs({...x,del:true});BSV.sid='';drawBs()};
+$('#bsd').addEventListener('click',e=>{const t=e.target.closest('[data-bsd],[data-bsx],[data-bsug],[data-bsopen]');if(!t)return;
+  if(t.dataset.bsd)bsSet({asOn:t.dataset.bsd==='fy'?lastFyEnd():ymd(new Date())});
+  else if(t.dataset.bsx)bsExport(t.dataset.bsx);
+  else if(t.dataset.bsug)bsType(t.dataset.bsug,t.dataset.v);
+  else if(t.dataset.bsopen){BSV.sid=t.dataset.bsopen;drawBs()}});
+$('#bsd').addEventListener('change',e=>{const t=e.target.closest('[data-bsk]');if(t)bsType(t.dataset.bsk,t.value)});
+$('#bsd').addEventListener('keydown',e=>{const t=e.target.closest&&e.target.closest('[data-bsk]');if(t&&e.key==='Enter'){e.preventDefault();t.blur()}});
+$('#bizNewBook').onclick=async()=>{const r=await ask({title:'New book in '+((bizGet(S.bizId)||{}).name||'this business'),input:'',ok:'Create'});if(r&&r.v)await createBook(r.v,S.bizId)};
+for(const id of ['#homeV','#bizV'])$(id).addEventListener('click',ev=>{const t=ev.target.closest('[data-biz],[data-openb],[data-moveb],[data-home]');if(!t)return;if(t.dataset.biz)openBiz(t.dataset.biz);else if(t.dataset.openb)openBookPage(t.dataset.openb);else if(t.dataset.moveb)moveBook(t.dataset.moveb);else if(t.dataset.home!==undefined)goHome()});
 $('#setBtn').onclick=()=>{drawSettings();$('#sd').showModal()};
 document.addEventListener('click',ev=>{const c=ev.target.closest('[data-close]');if(c)c.closest('dialog').close()});
 $('#addIn').onclick=()=>openEntry(null,'in');$('#addOut').onclick=()=>openEntry(null,'out');
@@ -1084,8 +1524,13 @@ $('#tgf').onsubmit=async ev=>{ev.preventDefault();const b=S.books.get(S.cur);if(
   if(Number.isNaN(tin)||Number.isNaN(tout)){$('#tgErr').textContent='Enter amounts of zero or more, or leave a box empty.';return}
   $('#tgd').close();try{await store.putBook({...b,tin:tin||null,tout:tout||null});toast('Targets saved')}catch(e){}};
 $('#shF').onsubmit=ev=>{ev.preventDefault();shareAdd($('#shE').value.trim())};
-$('#shAcc').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.shareAcc=b.dataset.acc;for(const x of $('#shAcc').querySelectorAll('button'))x.className=x.dataset.acc===S.shareAcc?'on in':'';$('#shPty').hidden=S.shareAcc!=='party'};
-$('#shBody').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.unshare)shareRemove(b.dataset.unshare,false);else if(b.dataset.leave)shareRemove(myId(),true)});
+$('#shPl').addEventListener('click',ev=>{const t=ev.target.closest('[data-pty]');if(t)togglePty(t.dataset.pty)});
+$('#shPAdd').onclick=()=>{const v=$('#shP').value.trim();if(v){togglePty(v,true);$('#shP').value=''}};
+$('#shP').addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();$('#shPAdd').click()}});
+$('#shAcc').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.shareAcc=b.dataset.acc;for(const x of $('#shAcc').querySelectorAll('button'))x.className=x.dataset.acc===S.shareAcc?'on in':'';$('#shPty').hidden=S.shareAcc!=='party';drawPChips()};
+$('#carry').addEventListener('click',ev=>{const t=ev.target.closest('[data-openb]');if(t)openBookPage(t.dataset.openb)});
+$('#ppl').addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t)return;if(t.dataset.chg){openShare(S.cur);editShare(t.dataset.chg);return}if(t.dataset.disc)shareRemove(t.dataset.disc,false,S.cur);else if(t.dataset.share)openShare(t.dataset.share)});
+$('#shBody').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.edit)editShare(b.dataset.edit);else if(b.dataset.unshare)shareRemove(b.dataset.unshare,false);else if(b.dataset.leave)shareRemove(myId(),true)});
 $('#bl').addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t)return;
   if(t.dataset.share){$('#bd').close();openShare(t.dataset.share)}
   else if(t.dataset.leave){S.shareBook=t.dataset.leave;shareRemove(myId(),true).then(()=>{if(!$('#bd').open)$('#bd').showModal();drawBooks()})}});
@@ -1094,7 +1539,7 @@ $('#lnlist').addEventListener('click',ev=>{const b=ev.target.closest('button');i
   if(b.dataset.id){const e=S.entries.get(b.dataset.id);if(e)openTransfer(e);return}
   if(b.dataset.lopen){const e=S.entries.get(b.dataset.lopen);if(e)openTransfer(e);return}
   if(b.dataset.repay){const x=loanStatement(S.cur).loans.find(y=>y.loan.id===b.dataset.repay);if(x)openTransfer(null,x)}});
-$('#tlnBox').onclick=()=>{if(!$('#loanTab').hidden){S.tab='loans';render()}};$('#trDel').onclick=deleteTransfer;$('#trBtn').onclick=()=>openTransfer(null);$('#toTr').onclick=()=>openTransfer(null);
+$('#tlnBox').onclick=()=>{if(!$('#loanTab').hidden){S.tab='loans';render()}};$('#trDel').onclick=deleteTransfer;$('#trBtn').onclick=()=>openTransfer(null);$('#mlBtn').onclick=()=>{$('#xMenu').hidden=true;navButtons();openMoves()};$('#mlHome').onclick=openMoves;$('#mvBtn').onclick=()=>{$('#xMenu').hidden=true;navButtons();moveBook(S.cur)};$('#toTr').onclick=()=>openTransfer(null);
 $('#tIn').onclick=()=>setType('in');$('#tOut').onclick=()=>setType('out');$('#tWd').onclick=()=>setType('wd');
 $('#eAmt').oninput=showCalc;
 $('#eModes').onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;
@@ -1117,15 +1562,17 @@ $('#list').onclick=ev=>{
   if(ev.target.closest('[data-more]')){S.limit+=300;render();return}
   if(ev.target.closest('[data-clear]')){clearFilters();return}
   const b=ev.target.closest('.ent');if(!b)return;const id=b.dataset.id;
-  if(b.dataset.gbook){const e=S.entries.get(id);if(!e)return;if(S.cur!==e.book&&S.books.has(e.book)){S.cur=e.book;savePrefs();render()}openEntry(e);return}
+  if(b.dataset.gbook){const e=S.entries.get(id);if(!e)return;if((S.cur!==e.book||S.page!=='book')&&S.books.has(e.book)){S.cur=e.book;S.page='book';savePrefs();render()}openEntry(e);return}
   if(S.selecting){S.sel.has(id)?S.sel.delete(id):S.sel.add(id);render();return}
   const e=S.entries.get(id);if(e)openEntry(e)};
 $('#qAll').onclick=()=>{S.f.all=!S.f.all;S.limit=300;if(S.f.all){S.selecting=false;S.sel.clear()}render();$('#q').focus()};
 $('#list').addEventListener('submit',ev=>{if(ev.target.id!=='firstBook')return;ev.preventDefault();createBook($('#fbName').value)});
 $('#bf').onsubmit=async ev=>{ev.preventDefault();const n=$('#bName').value;$('#bName').value='';await createBook(n);drawBooks()};
 $('#bl').onclick=async ev=>{const t=ev.target.closest('button');if(!t)return;
-  if(t.dataset.open){S.cur=t.dataset.open;S.sel.clear();S.limit=300;savePrefs();render();$('#bd').close();return}
-  const id=t.dataset.ren||t.dataset.dup||t.dataset.delb;const b=S.books.get(id);if(!b)return;const bd=$('#bd');
+  if(t.dataset.open){openBookPage(t.dataset.open);$('#bd').close();return}
+  if(t.dataset.bizgo){$('#bd').close();openBiz(t.dataset.bizgo);return}
+  if(t.dataset.moveb){$('#bd').close();moveBook(t.dataset.moveb);return}
+  const id=t.dataset.ren||t.dataset.dup||t.dataset.delb;const b=S.books.get(id);if(!b)return;if(t.dataset.delb&&isMother(b)){toast('A mother book goes when its business is deleted.');return}const bd=$('#bd');
   if(t.dataset.ren){const r=await ask({title:'Rename book',input:b.name,ok:'Rename'});if(r&&r.v){try{await store.putBook({...b,name:r.v.slice(0,60)})}catch(e){}}}
   else if(t.dataset.dup){const r=await ask({title:'Duplicate book',text:'Make a copy of '+b.name+'?',input:b.name+' copy',ok:'Copy with entries',alt:'Copy as empty book'});
     if(r){const nb={id:newId(),name:(r.v||b.name+' copy').slice(0,60),created:Date.now()};try{await store.putBook(nb);if(r.b==='ok'){const es=[...S.entries.values()].filter(e=>e.book===id);await batch(es,e=>store.putEntry({...e,id:newId(),book:nb.id,created:Date.now(),link:''}))}toast('Book copied')}catch(e){}}}
@@ -1224,7 +1671,7 @@ async function boot(hot){
   }
   if(S.mode!=='cloud'){S.mode='local';loadLocal();S.got.b=S.got.e=true;S.setReady=true;const n=$('#note');if(APP){$('#acctTab').hidden=false;$('#acctBtn').hidden=false;setNote();svStart().then(ok=>{if(!ok){SV.ready=true;drawSync()}})}else{n.textContent='Saving in this browser only, because your Claude account could not be reached. Download a backup from Settings to keep your entries safe.';n.hidden=false}}
   render();
-  if(hot&&hot.d){const d=hot.d;setTimeout(()=>{if(S.cur&&!$('#ed').open)openEntry(d.id?S.entries.get(d.id)||null:null,d.type,d)},800)}
+  if(hot&&hot.d){const d=hot.d;if(S.cur)S.page='book';setTimeout(()=>{if(S.cur&&!$('#ed').open)openEntry(d.id?S.entries.get(d.id)||null:null,d.type,d)},800)}
 }
 const H=window.claude&&window.claude.hot;
 if(H&&H.snapshot)H.snapshot(()=>({d:$('#ed').open?readForm():null}));
