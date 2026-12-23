@@ -425,6 +425,11 @@ body[data-page=home] .layout,body[data-page=biz] .layout,body[data-page=home] .d
 .bempty h3{margin:0 0 6px}.bempty p{margin:0;color:var(--mute)}
 .bback{justify-self:start;margin:0;padding:6px 2px;min-height:40px}
 .bznote{margin:10px 0 0;font-size:13px;color:var(--mute)}
+.bzmb{display:grid;gap:4px;margin-top:10px}.bzmb div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:12px;font-size:14px}.bzmb span{color:var(--mute)}.hero .net .bzmb b,.bzmb b{font-size:15px;line-height:1.3;white-space:nowrap;overflow:visible;text-overflow:clip;max-width:none;margin:0}
+.bzopts{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px}.bzopts .tglink{margin:0}
+.bhero:has(#bzMoreBox[hidden]) .hgrid{grid-template-columns:1fr}
+.dellist{margin:8px 0 0;padding-left:18px;color:var(--ink)}
+#aP{white-space:pre-line}
 .bhero .tot{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
 .pchips{display:flex;flex-wrap:wrap;gap:8px}.pchips small{color:var(--mute)}
 .pchip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-weight:700}
@@ -496,11 +501,12 @@ dialog{overscroll-behavior:contain}
 </section>
 <section id="bizV" class="wrap pagev" hidden>
   <button type="button" class="tglink bback" data-home>‹ All businesses</button>
-  <div class="ph"><h1 id="bizName">Business</h1><div class="phb"><button type="button" class="btn sm pri" id="bizBs">Balance sheet</button><button type="button" class="btn sm" id="bizRen">Rename</button><button type="button" class="btn sm dan" id="bizDel">Delete</button></div><small id="bizBy" class="bzby" hidden></small></div>
+  <div class="ph"><h1 id="bizName">Business</h1><div class="phb"><button type="button" class="btn sm" id="bizRen">Rename</button><button type="button" class="btn sm dan" id="bizDel">Delete</button></div><small id="bizBy" class="bzby" hidden></small></div>
   <section class="hero bhero"><div class="hgrid">
-    <div class="net"><span>Business balance</span><b id="bzNet">₹0.00</b><small id="bzSub">All books</small></div>
-    <div><div class="tot" id="bzTot"></div><div id="bzTgt" class="tgt"></div></div>
-  </div></section>
+    <div class="net"><span id="bzLbl">Grand total</span><b id="bzNet">₹0.00</b><small id="bzSub">All books</small><div id="bzMb" class="bzmb"></div></div>
+    <div id="bzMoreBox" hidden><div class="tot" id="bzTot"></div><div id="bzTgt" class="tgt"></div></div>
+  </div>
+  <div class="bzopts"><button type="button" class="tglink" id="bzMore" aria-expanded="false">Show cash in, cash out and targets</button><button type="button" class="tglink" id="bizBs">Balance sheet</button></div></section>
   <div id="bizPpl" class="ppl bzppl" hidden></div>
   <div class="ph ph2"><h2>Books</h2><div class="phb"><button type="button" class="btn sm" id="bizMove">Move a book here</button><button type="button" class="btn sm pri" id="bizNewBook">+ New book</button></div></div>
   <div id="bizBooks" class="bbooks"></div>
