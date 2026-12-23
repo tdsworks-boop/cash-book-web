@@ -512,12 +512,23 @@ function wireAcct(){
   document.addEventListener('click',ev=>{if(ev.target.closest('[data-goacct]')||ev.target.closest('#acctBtn')){S.sTab='acct';drawSettings();$('#sd').showModal()}})}
 
 /* ---------- maths ---------- */
-function calc(s){s=String(s).replace(/,/g,'').replace(/[×x]/gi,'*').replace(/÷/g,'/').replace(/₹/g,'').trim();if(!s)return NaN;let i=0;
-  const ws=()=>{while(s[i]===' ')i++};
-  function atom(){ws();if(s[i]==='('){i++;const v=expr();ws();if(s[i]!==')')throw 0;i++;return v}if(s[i]==='-'){i++;return -atom()}const m=/^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));if(!m)throw 0;i+=m[0].length;return parseFloat(m[0])}
-  function term(){let v=atom();for(;;){ws();const c=s[i];if(c==='*'||c==='/'){i++;const r=atom();v=c==='*'?v*r:v/r}else return v}}
-  function expr(){let v=term();for(;;){ws();const c=s[i];if(c==='+'||c==='-'){i++;const r=term();v=c==='+'?v+r:v-r}else return v}}
-  try{const v=expr();ws();return i<s.length||!isFinite(v)?NaN:v}catch(e){return NaN}}
+/* 1.28: one sum engine for the amount box and the calculator. BODMAS: brackets, then powers (right to left),
+   then × and ÷ (left to right), then + and − (left to right). A minus works before a number or a bracket.
+   Percent as on a phone: 200 + 10% = 220, 200 × 10% = 20. No eval; results rounded to 10 decimals (0.1 + 0.2 = 0.3). */
+function calcX(src){let s=String(src??'').replace(/,/g,'').replace(/[×xX*]/g,'*').replace(/÷/g,'/').replace(/[−–]/g,'-').replace(/₹/g,'').replace(/\s+/g,'');
+  if(!s)return {err:'Type a sum'};let i=0;const E=m=>{throw {calc:m}};
+  const num=()=>{const m=/^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));if(!m)E(i>=s.length?'Finish the sum':s[i]===')'?'There is a bracket with nothing in it':'Check the sum where it says '+s.slice(i,i+3));i+=m[0].length;return parseFloat(m[0])};
+  function primary(){if(s[i]==='('){i++;const v=expr();if(i>=s.length)E('Close the bracket');if(s[i]!==')')E('Check the sum where it says '+s.slice(i,i+3));i++;return v}return num()}
+  function postfix(){let v=primary(),pct=false;while(s[i]==='%'){i++;v=v/100;pct=true}return {v,pct}}
+  function power(){const b=postfix();if(s[i]==='^'){i++;const e=unary();const v=Math.pow(b.v,e.v);if(!isFinite(v))E('That number is too large');return {v,pct:false}}return b}
+  function unary(){if(s[i]==='-'){i++;const r=unary();return {v:-r.v,pct:r.pct}}if(s[i]==='+'){i++;return unary()}return power()}
+  function term(){let r=unary(),v=r.v,pct=r.pct;for(;;){const c=s[i];
+      if(c==='*'||c==='/'){i++;const q=unary();if(c==='/'){if(q.v===0)E("You can't divide by zero");v=v/q.v}else v=v*q.v;pct=false}
+      else if(c==='('){const q=unary();v=v*q.v;pct=false}else return {v,pct}}}
+  function expr(){let v=term().v;for(;;){const c=s[i];if(c==='+'||c==='-'){i++;const R=term();const d=R.pct?v*R.v:R.v;v=c==='+'?v+d:v-d}else return v}}
+  try{let v=expr();if(i<s.length)E(s[i]===')'?'There is a closing bracket too many':'Check the sum where it says '+s.slice(i,i+3));if(!isFinite(v))E('That number is too large');
+    if(Math.abs(v)<1e15)v=Math.round(v*1e10)/1e10;if(Object.is(v,-0))v=0;return {v}}catch(e){if(e&&e.calc)return {err:e.calc};throw e}}
+function calc(s){const r=calcX(s);return r.err?NaN:r.v}
 /* 1.25: books in alphabetical order (upper and lower case alike), a business's mother book above its other books */
 /* 1.27: when a name needs two lines in the top box, its small second line steps aside so nothing is cut */
 /* 1.27: light or dark for the whole app, kept on this device. '' follows the device. */
@@ -530,6 +541,8 @@ function applyTheme(mode,save){const r=document.documentElement;if(mode)r.datase
   const dk=themeNow()==='dark';for(const m of document.querySelectorAll('meta[name=theme-color]')){m.removeAttribute('media');m.content=dk?'#0e1116':'#ffffff'}
   const b=document.getElementById('thmBtn');if(b){b.classList.toggle('isdark',dk);b.setAttribute('aria-label',dk?'Switch to light mode':'Switch to dark mode')}
   if(document.getElementById('sd')&&document.getElementById('sd').open&&S.sTab==='look')drawSettings()}
+/* 1.28: a headline figure that does not fit its card gets smaller type instead of being cut with ... */
+function fitBig(){for(const b of document.querySelectorAll('.net b')){b.style.fontSize='';if(!b.offsetParent)continue;let f=parseFloat(getComputedStyle(b).fontSize),n=0;while(b.scrollWidth>b.clientWidth+1&&f>16&&n++<30){f-=2;b.style.fontSize=f+'px'}}}
 function fitPick(){const n=$('#bookName'),b=$('#bookBtn');if(!n||!b)return;b.classList.remove('two');const lh=parseFloat(getComputedStyle(n).lineHeight)||18;if(n.scrollHeight>lh*1.5)b.classList.add('two')}
 function bookList(){return [...S.books.values()].sort((a,b)=>(/^mb-/.test(b.id)?1:0)-(/^mb-/.test(a.id)?1:0)||byName(a,b))}
 /* ---------- businesses: a level above books. Kept with your settings; each of your books names its business. ---------- */
@@ -640,7 +653,7 @@ function drawBs(){const zid=BSV.zid;if(!bizGet(zid)){$('#bsd').close();return}co
   $('#bsDate').value=asOn;$('#bsDate').disabled=view;$('#bsForm').value=rec.form||'';$('#bsForm').disabled=view;$('#bsQ').hidden=view;
   $('#bsFyEnd').textContent='31 Mar '+lastFyEnd().slice(0,4)+', year end';
   $('#bsInfo').textContent=view?'Saved copy. Later entries do not change it.':plural(M.count,'entry').replace('entrys','entries')+' up to this date, from '+plural(bizBooks(zid).length,'book')+'. Lines marked from entries fill in by themselves; type the rest.';
-  $('#bsB').innerHTML=bsHtml(M,!view);
+  BSV.M=M;$('#bsB').innerHTML=bsHtml(M,!view);
   $('#bsSave').hidden=view;$('#bsBack').hidden=!view;$('#bsDelS').hidden=!view;
   $('#bsNoSv').hidden=!(SV.user&&SV.noBs);
   const L=bsSaved(zid);$('#bsList').innerHTML=L.length?L.map(x=>'<div class="li'+(x.id===BSV.sid?' cur':'')+'"><span class="nm">As at '+esc(shortDay(x.asOn))+'<small>'+esc((BS_FORMS[x.form]||BS_FORMS['']).t+' · saved '+new Date(x.at).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}))+'</small></span>'+(x.id===BSV.sid?'':'<button type="button" class="btn sm" data-bsopen="'+esc(x.id)+'">Open</button>')+'</div>').join(''):'<p class="pnote">None saved yet. Save one to keep its figures as they are on that date.</p>'}
@@ -773,7 +786,7 @@ function drawBiz(){const z=bizGet(S.bizId);if(!z){S.page='home';return drawHome(
   {const so=sortPref('books');$('#sortBooks').value=so;$('#sortBooks').closest('label').hidden=t.books.length<3;t.books=sortRows(t.books.map(r=>({o:r.b,bal:r.end,top:isMother(r.b),r})),so).map(x=>x.r)}const mo=t.books.find(r=>isMother(r.b));
   if(mo)$('#bzSub').textContent='All '+plural(t.books.length,'book')+' of '+z.name+' added up';
   $('#bizBooks').innerHTML=t.books.length?t.books.map(r=>{const ms=SV.user?bookMembers(r.b):[],mb=isMother(r.b);
-    return '<div class="bbook'+(mb?' mbook':'')+'"><button type="button" class="bbo" data-openb="'+esc(r.b.id)+'"><span class="bn">'+(mb?'<span class="cap own">Mother book</span> ':'')+esc(r.b.name)+'</span>'+'<b class="'+(r.end<0?'neg':'')+'">'+money(r.end)+'</b>'+(mb?'<small>Its own entries. The grand total above adds the other books to it.</small>':'')+'<small>In '+money(r.T.i)+' · Out '+money(r.T.o)+(r.T.w?' · Profit share '+money(r.T.w):'')+(r.T.lg||r.T.lr?' · Loans '+money(r2(r.T.lr-r.T.lg)):'')+(ms.length?' · Shared with '+plural(ms.length,'person').replace('persons','people'):'')+'</small></button>'+(mb||sh?'':'<button type="button" class="btn sm" data-moveb="'+esc(r.b.id)+'">Move</button>')+'</div>'}).join('')
+    return '<div class="bbook'+(mb?' mbook':'')+'"><button type="button" class="bbo" data-openb="'+esc(r.b.id)+'"><span class="bn">'+(mb?'<span class="cap own">Mother book</span> ':'')+esc(r.b.name)+'</span>'+'<b class="'+(r.end<0?'neg':'')+'">'+money(r.end)+'</b>'+(mb?'<small>Its own entries. The grand total above adds the other books to it.</small>':'')+'<small class="kvs"><span>In '+money(r.T.i)+'</span><span>Out '+money(r.T.o)+'</span>'+(r.T.w?'<span>Profit share '+money(r.T.w)+'</span>':'')+(r.T.lg||r.T.lr?'<span>Loans '+money(r2(r.T.lr-r.T.lg))+'</span>':'')+(ms.length?'<span>Shared with '+plural(ms.length,'person').replace('persons','people')+'</span>':'')+'</small></button>'+(mb||sh?'':'<button type="button" class="btn sm" data-moveb="'+esc(r.b.id)+'">Move</button>')+'</div>'}).join('')
     :'<p class="sec">No books in this business yet. Add a new book, or move one of your books here.</p>'}
 /* moving a book with loans still due to books of its business would leave a loan the new rule does not allow.
    It is never changed or removed: the owner is told and decides. */
@@ -905,7 +918,7 @@ function draw(){
   const shMs=book&&SV.user?bookMembers(book):[],shPs=book&&SV.user?bookPartners(book):[],shared=!!book&&(!mine(book)||shMs.length>0||shPs.length>0),PP=shared?people():null;
   const PO=partyOnly(book);$('#bookSub').textContent=!book?'Switch book':PO?'Shared by '+(PP.get(book.owner)||'someone')+' · only '+partyList(PO).join(', '):!mine(book)?'Shared by '+(PP.get(book.owner)||(myPartnerRows().find(m=>m.biz_owner===book.owner)||{}).owner_name||'someone')+(partnerBook(book)?' · partner':''):shMs.length?'Shared with '+(shMs.length===1?'1 person':shMs.length+' people'):'Switch book';
   {const z=bizOf(book),sub=$('#bookSub');if(S.page==='home'){$('#bookName').textContent='Cash Book';sub.textContent='All businesses'}else if(S.page==='biz'){const zz=bizGet(S.bizId);$('#bookName').textContent=zz?zz.name:'Business';sub.textContent='Business'}else if(z&&!PO&&mine(book))sub.textContent=(isMother(book)?'Mother book · ':'')+z.name+(shMs.length?' · shared with '+shMs.length:'')}
-  fitPick();
+  fitPick();setTimeout(fitBig,0);
   const loading=S.mode==='wait'||(!S.got.b&&!books.length);
   const {L,F,tin,tout,twd,tlg,tlr}=view();const G=!!(S.f.all&&S.f.q.trim());
   {const qa=$('#qAll');qa.setAttribute('aria-pressed',!!S.f.all);$('#q').placeholder=S.f.all?'Search all books':'Search remark, party, amount'}
@@ -1316,7 +1329,7 @@ function drawSettings(){
   }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Cash Book is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
       '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Cash Book from its new icon and sign in once more.</li></ol>')+
-      '<p>Cash Book website, version 1.27</p></div>'}
+      '<p>Cash Book website, version 1.28</p></div>'}
   else if(DESK){el.innerHTML='<div class="sec"><h3>Cash Book for Windows</h3><p>You are using the Windows app, version 1.8. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
   else if(AND){el.innerHTML='<div class="sec"><h3>Cash Book for Android</h3><p>You are using the installed Android app, version 1.8. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
   else{
@@ -1659,10 +1672,82 @@ function suggestFor(inp,src){const host=inp.closest('label')||inp,box=document.c
   box.addEventListener('pointerdown',ev=>ev.preventDefault());
   box.addEventListener('click',ev=>{const b=ev.target.closest('[data-v]');if(!b)return;inp.value=b.dataset.v;box.hidden=true;inp.dispatchEvent(new Event('change',{bubbles:true}))});
   return box}
-function keepTogether(n){const fx=t=>{if(/ · | (?=[-−+]?₹)/.test(t.data))t.data=t.data.replace(/ · /g,'\u00a0· ').replace(/ (?=[-−+]?₹)/g,'\u00a0')};
+function keepTogether(n){const fx=t=>{if(/ · | (?=[-−+]?₹)|[-−+]₹/.test(t.data))t.data=t.data.replace(/ · /g,'\u00a0· ').replace(/ (?=[-−+]?₹)/g,'\u00a0').replace(/([-−+])₹/g,'$1\u2060₹')};
   if(n.nodeType===3)fx(n);else if(n.nodeType===1&&!/^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT|OPTION)$/.test(n.tagName)){const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let t;while((t=w.nextNode()))fx(t)}}
 keepTogether(document.body);new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData')keepTogether(m.target);else for(const a of m.addedNodes)keepTogether(a)}}).observe(document.body,{childList:true,subtree:true,characterData:true});
-addEventListener('resize',()=>fitPick());
+addEventListener('resize',()=>{fitPick();fitBig()});
+/* ---------- 1.28: calculator ---------- */
+const CAL={x:'',target:null};
+function calShow(x){return String(x).replace(/\d+(\.\d*)?/g,m=>{const [a,b]=m.split('.');return (+a).toLocaleString('en-IN')+(b!==undefined?'.'+b:'')}).replace(/\*/g,' × ').replace(/\//g,' ÷ ').replace(/(^|[^(^])-/g,'$1 − ').replace(/\+/g,' + ').replace(/\^/g,'^').replace(/\s+/g,' ').trim()}
+function calNum(v){const a=Math.abs(v),neg=v<0;let t=a>=1e15?a.toExponential(6):a.toFixed(10).replace(/\.?0+$/,'');const [i,d]=t.split('.');return (neg?'−':'')+(/e/.test(t)?t:(+i).toLocaleString('en-IN')+(d?'.'+d:''))}
+function calDraw(msg){$('#cExpr').textContent=CAL.x?calShow(CAL.x):'0';const r=CAL.x?calcX(CAL.x):null;
+  $('#cRes').textContent=r&&!r.err&&/[-+*/^%(]/.test(CAL.x.replace(/^-/,''))?'= '+calNum(r.v):'';
+  $('#cMsg').textContent=msg!=null?msg:(r&&r.err==="You can't divide by zero"?r.err:'');$('#cUse').hidden=!CAL.target}
+function calKey(k){const x=CAL.x;
+  if(k==='clear'){CAL.x='';return calDraw('')}
+  if(k==='back'){CAL.x=x.slice(0,-1);return calDraw()}
+  if(k==='eq'){if(!x)return calDraw('');const r=calcX(x);if(r.err)return calDraw(r.err);CAL.x=String(r.v);return calDraw('')}
+  if('+*/^'.includes(k)){if(!x&&k!=='-')return calDraw();if(/[-+*/^]$/.test(x))CAL.x=x.slice(0,-1)+k;else CAL.x=x+k;return calDraw()}
+  if(k==='.'){const last=x.split(/[-+*/^()%]/).pop();if(last.includes('.'))return;CAL.x=x+(last===''?'0.':'.');return calDraw()}
+  if(/^[0-9(]$/.test(k)&&/[%)]$/.test(x))k='*'+k;
+  CAL.x=x+k;if(CAL.x.length>80)CAL.x=CAL.x.slice(0,80);calDraw()}
+function openCalc(targetId){CAL.target=targetId?document.getElementById(targetId):null;if((targetId||'')!==CAL.last){CAL.last=targetId||'';if(CAL.target)CAL.x=''}
+  if(CAL.target){const v=CAL.target.value.trim().replace(/,/g,'').replace(/₹/g,'');if(v)CAL.x=v.replace(/[×x]/gi,'*').replace(/÷/g,'/')}
+  const d=$('#cald');calDraw('');if(!d.open)d.showModal()}
+$('#cald').addEventListener('click',ev=>{const b=ev.target.closest('[data-ck]');if(b)calKey(b.dataset.ck)});
+$('#cald').addEventListener('keydown',ev=>{if(ev.ctrlKey||ev.metaKey||ev.altKey)return;const k=ev.key;let m=null;
+  if(/^[0-9]$/.test(k)||'()%.^'.includes(k)&&k.length===1)m=k;else if(k==='+'||k==='-')m=k;else if(k==='*'||k==='x'||k==='X')m='*';else if(k==='/')m='/';
+  else if(k==='Enter'||k==='=')m='eq';else if(k==='Backspace')m='back';else if(k==='Delete'||k==='c'||k==='C')m='clear';
+  if(m){ev.preventDefault();calKey(m)}});
+$('#cUse').onclick=()=>{const t=CAL.target;if(!t)return;const r=calcX(CAL.x);if(r.err){calDraw(r.err);return}
+  if(r.v<0){calDraw("An amount can't be negative. Change the sum to give a positive answer.");return}
+  if(r.v===0){calDraw('The answer is zero. Enter an amount above zero.');return}
+  const a=r2(r.v);t.value=String(a);t.dispatchEvent(new Event('input',{bubbles:true}));$('#cald').close();
+  toast(a!==r.v?'Rounded to two decimals: '+money(a):'Amount set to '+money(a));try{t.focus()}catch(e){}};
+document.addEventListener('click',ev=>{const c=ev.target.closest('[data-calc]');if(c){ev.preventDefault();openCalc(c.dataset.calc||'')}
+  const p=ev.target.closest('[data-print]');if(p){ev.preventDefault();printNow()}
+  if(ev.target.closest('[data-bsprint]')){ev.preventDefault();printNow('bs')}});
+/* ---------- 1.28: print. A clean A4 page on white of what this page shows, through the device's own print window. ---------- */
+const pTxt=el=>el?el.textContent.replace(/\u2060/g,'').replace(/\s+/g,' ').trim():'';
+function pTable(head,rows,numFrom){return '<table class="prt"><thead><tr>'+head.map((h,i)=>'<th'+(i>=numFrom?' class="n"':'')+'>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
+  rows.map(r=>'<tr'+(r.cls?' class="'+r.cls+'"':'')+'>'+r.c.map((v,i)=>'<td'+(i>=numFrom?' class="n"':'')+'>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function pLines(lines){return '<table class="prt plines"><tbody>'+lines.map(l=>'<tr class="'+(l.cls||'')+'"><td>'+esc(l.t)+'</td><td class="n">'+esc(l.v)+'</td></tr>').join('')+'</tbody></table>'}
+function buildPrint(kind){const when=new Date().toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
+  const head=(t,sub)=>'<header class="phd"><h1>'+esc(t)+'</h1><p>'+esc(sub)+'</p></header>';
+  if(kind==='bs'&&BSV.M){const M=BSV.M;return {title:M.book,html:bsHtml(M,false)}}
+  if(S.page==='home'){let h=head('Your businesses','Cash Book · Printed '+when);
+    const cards=sel=>[...document.querySelectorAll(sel)].map(c=>({c:[pTxt(c.querySelector('.bn')),pTxt(c.querySelector('small')).replace(/^Grand total\s*·\s*/,''),pTxt(c.querySelector('b'))]}));
+    const mine=cards('#bizCards .bcard');if(mine.length)h+=pTable(['Business','Books','Grand total'],mine,2);
+    const sh=cards('#sharedSec .bcard');if(sh.length)h+='<h2>Businesses shared with you</h2>'+pTable(['Business','Books','Grand total'],sh,2);
+    const lo=[...document.querySelectorAll('#looseSec .li')].map(r=>{const t=pTxt(r.querySelector('small'));const m=/Balance\s*(-?₹[\d,.]+)/.exec(t);return {c:[pTxt(r.querySelector('.nm')).replace(t,'').trim(),m?m[1]:'']}});
+    if(lo.length)h+='<h2>Books not in a business</h2>'+pTable(['Book','Balance'],lo,1);
+    if(!mine.length&&!sh.length&&!lo.length)h+='<p>No businesses yet.</p>';return {title:'Your businesses',html:h}}
+  if(S.page==='biz'){const z=bizGet(S.bizId);if(!z)return null;let h=head(z.name,'Business · Printed '+when);
+    const rows=[...document.querySelectorAll('#bizBooks .bbo')].map(c=>{const nm=c.querySelector('.bn').cloneNode(true);nm.querySelectorAll('.cap').forEach(x=>x.remove());
+      const kv={};c.querySelectorAll('.kvs span').forEach(sp=>{const t=pTxt(sp);const m=/^(.*?)\s*(-?₹[\d,.]+)$/.exec(t);if(m)kv[m[1]]=m[2]});
+      return {c:[pTxt(nm)+(c.closest('.mbook')?' (mother book)':''),kv['In']||'',kv['Out']||'',pTxt(c.querySelector(':scope>b'))]}});
+    h+=pTable(['Book','Cash in','Cash out','Balance'],rows,1);
+    const L=[...document.querySelectorAll('#bzMb>div')].map(d=>({t:pTxt(d.querySelector('span')),v:pTxt(d.querySelector('b'))}));
+    L.push({t:pTxt($('#bzNet').previousElementSibling)||('Grand total for '+z.name),v:pTxt($('#bzNet')),cls:'gt'});if(L.length>1)L[L.length-1].cls='gt sum';
+    h+='<h2>Totals</h2>'+pLines(L);
+    const ln=[...document.querySelectorAll('#bizLoans .lncard')];if(ln.length)h+='<h2>Loans with other businesses</h2>'+ln.map(pLoanCard).join('');
+    return {title:z.name,html:h}}
+  const b=S.books.get(S.cur);if(!b)return null;const z=bizOf(b);const sub=(z?z.name+' · ':'')+'Printed '+when;
+  if(S.tab==='parties'){const rows=[...document.querySelectorAll('#plist .prow')].map(r=>({c:[pTxt(r.querySelector('.pn b')),pTxt(r.querySelector('.pn small')),pTxt(r.querySelector('.pv span')),pTxt(r.querySelector('.pv b'))]}));
+    return {title:b.name+' · Parties',html:head(b.name+' · Parties',sub)+(rows.length?pTable(['Party','Details','','Amount'],rows,3):'<p>No parties yet.</p>')}}
+  if(S.tab==='loans'){const ln=[...document.querySelectorAll('#lnlist .lncard')];const tg=[...document.querySelectorAll('#lnlist .psum .tc')].map(c=>({t:pTxt(c.querySelector('span')),v:pTxt(c.querySelector('b'))}));
+    return {title:b.name+' · Loans',html:head(b.name+' · Loans',sub)+(tg.length?pLines(tg):'')+(ln.length?ln.map(pLoanCard).join(''):'<p>No loans.</p>')}}
+  const M=reportModel();const full=isMother(b)&&z?z.name+' Mother Book':M.book;let h=previewHtml(M).replace(/<p class="pvsw">.*?<\/p>/,'').replace('<b>'+esc(M.book)+'</b>','<b>'+esc(full)+'</b>');
+  return {title:full,html:h}}
+function pLoanCard(c){const t=pTxt(c.querySelector('.lnh b'));const rows=[...c.querySelectorAll('.lnr')].map(r=>({t:pTxt(r.querySelector('span')),v:pTxt(r.querySelector('b')),cls:r.classList.contains('lsum')?'sum':''})).filter(r=>r.v);
+  return '<h3>'+esc(t)+'</h3>'+pLines(rows)}
+function printNow(kind){let r;try{r=buildPrint(kind)}catch(e){r=null}if(!r){toast('Nothing to print on this page yet.');return}
+  const q=x=>'"'+String(x).replace(/[\\"]/g,' ').replace(/[\r\n]+/g,' ').slice(0,90)+'"';
+  $('#printArea').innerHTML='<div class="prx">'+r.html+'</div>';
+  let ps=$('#printPage');if(!ps){ps=document.createElement('style');ps.id='printPage';document.head.appendChild(ps)}ps.textContent='@media print{@page{size:A4;margin:16mm 12mm 16mm;@top-left{content:'+q(r.title)+';font:8.5pt sans-serif;color:#555}@top-right{content:"Cash Book";font:8.5pt sans-serif;color:#555}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8.5pt sans-serif;color:#555}}}';
+  const old=document.title;document.title=r.title+' · Cash Book';const back=()=>{document.title=old;removeEventListener('afterprint',back)};addEventListener('afterprint',back);
+  if(AND&&AND.printPage){try{AND.printPage(r.title)}catch(e){toast('Printing is not available on this phone.')}setTimeout(back,4000);return}
+  try{window.print()}catch(e){toast('Printing is not available here.')}}
 applyTheme(themePref(),false);darkMq.addEventListener('change',()=>{if(!themePref())applyTheme('',false)});
 $('#thmBtn').onclick=()=>applyTheme(themeNow()==='dark'?'light':'dark',true);
 $('#sBody').addEventListener('click',ev=>{const b=ev.target.closest('[data-thm]');if(b)applyTheme(b.dataset.thm,true)});
