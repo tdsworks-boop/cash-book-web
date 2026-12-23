@@ -434,6 +434,13 @@ body[data-page=book] .crumb{display:block}
 .bgh{margin:8px 2px 0;font-size:14px}.bgh .tglink{margin:0;padding:4px 0;min-height:36px;font-size:15px}.bgh b{color:var(--mute)}
 .mlr .nm{font-weight:800}.mlw{display:block;font-weight:600;font-size:14px;margin-top:3px}.mlw small{color:var(--mute);font-weight:500}
 #mlHome{justify-self:start}
+/* 1.20: mother book */
+.carry .cfr{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:9px 12px}
+.carry .cfr .nm{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}.carry .cfr .nm small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.carry .cfr b{white-space:nowrap;font-weight:800}.carry b.neg{color:var(--out)}
+.carry .cft{display:flex;justify-content:space-between;gap:10px;padding:4px 4px 0;font-weight:700}.carry .cft.big{font-size:18px;font-weight:800}
+.carry .cfr:focus-visible{outline:3px solid var(--brand)}
+.mbook .bbo{border-color:var(--brand)}
 /* ---------- website: iPhone Safari ---------- */
 .wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 @media(min-width:720px){.wrap{padding-left:max(24px,env(safe-area-inset-left));padding-right:max(24px,env(safe-area-inset-right))}}
@@ -496,6 +503,7 @@ dialog{overscroll-behavior:contain}
       <div class="sparkl"><span>Last 14 days</span><span><em>In</em><em class="o">Out</em></span></div>
       <div id="tgt" class="tgt"></div>
       <div id="ppl" class="ppl"></div>
+      <div id="carry" class="ppl carry" hidden></div>
     </div>
   </div></section>
   <div class="sideadd"><button class="big in" data-add="in">+ Cash in <kbd>I</kbd></button><button class="big out" data-add="out">− Cash out <kbd>O</kbd></button></div>
