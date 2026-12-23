@@ -126,6 +126,7 @@ header .wrap{display:flex;align-items:center;gap:10px;min-height:64px}
 .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh2);padding:6px;display:grid;min-width:190px}
 .menu button{display:flex;align-items:center;gap:10px;border:0;background:transparent;border-radius:10px;min-height:44px;padding:0 12px;font-weight:600;text-align:left}
 .menu button:hover{background:var(--surface2)}
+.menu button.mdan{color:var(--out);border-top:1px solid var(--line);border-radius:0 0 10px 10px}.menu button.mdan i{color:var(--out)}
 .menu i{font-style:normal;font:800 11px var(--fd);border-radius:6px;padding:3px 6px;background:var(--surface2);color:var(--brand);min-width:38px;text-align:center}
 .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:12px 0 2px}
 @media(max-width:719px){.filters{display:none;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-top:10px;box-shadow:var(--sh1)}
@@ -216,6 +217,7 @@ dialog::backdrop{background:rgba(14,17,22,.55)}
 .df .left{margin-right:auto}
 @media(max-width:420px){.df .btn{flex:1 1 auto}.df .left{flex:0 0 auto}}
 .fl{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--mute)}
+.fbf{display:grid;gap:12px;max-width:420px;margin:0 auto;text-align:left}
 .fl input,.fl select,.fl textarea,.inp{min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--bg);padding:10px 14px;font-size:16px;font-weight:400;color:var(--ink);width:100%}
 .fl input:focus,.fl textarea:focus,.inp:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 4px color-mix(in srgb,var(--brand) 18%,transparent)}
 .fl textarea{resize:vertical}
@@ -426,6 +428,9 @@ body[data-page=home] .layout,body[data-page=biz] .layout,body[data-page=home] .d
 .bempty h3{margin:0 0 6px}.bempty p{margin:0;color:var(--mute)}
 .bback{justify-self:start;margin:0;padding:6px 2px;min-height:40px}
 .bznote{margin:10px 0 0;font-size:13px;color:var(--mute)}
+.bznew{width:100%;margin:-4px 0 0}
+.sortby{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--mute);max-width:100%}.sortby select{min-height:38px;border-radius:11px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:0 10px;font:600 14px var(--fb,inherit);max-width:100%}
+#homeV>.sortby{justify-self:start;margin-top:-6px}.bfhint{margin:12px 2px 0}
 .bzmb{display:grid;gap:4px;margin-top:10px}.bzmb div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:12px;font-size:14px}.bzmb span{color:var(--mute)}.hero .net .bzmb b,.bzmb b{font-size:15px;line-height:1.3;white-space:nowrap;overflow:visible;text-overflow:clip;max-width:none;margin:0}
 .bzopts{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px}.bzopts .tglink{margin:0}
 .bhero:has(#bzMoreBox[hidden]) .hgrid{grid-template-columns:1fr}
@@ -495,6 +500,7 @@ dialog{overscroll-behavior:contain}
 
 <section id="homeV" class="wrap pagev" hidden>
   <div class="ph"><h1>Your businesses</h1><button type="button" class="btn pri" id="newBiz">+ New business</button></div>
+  <label class="sortby">Sort<select id="sortBiz" aria-label="Sort businesses"><option value="az">A to Z</option><option value="za">Z to A</option><option value="new">Latest first</option><option value="hi">Highest net balance</option><option value="lo">Lowest net balance</option></select></label>
   <div id="bizCards" class="bcards"></div>
   <div id="looseSec"></div>
   <div id="sharedSec"></div>
@@ -503,14 +509,16 @@ dialog{overscroll-behavior:contain}
 <section id="bizV" class="wrap pagev" hidden>
   <button type="button" class="tglink bback" data-home>‹ All businesses</button>
   <div class="ph"><h1 id="bizName">Business</h1><div class="phb"><button type="button" class="btn sm" id="bizRen">Rename</button><button type="button" class="btn sm dan" id="bizDel">Delete</button></div><small id="bizBy" class="bzby" hidden></small></div>
+  <button type="button" class="btn pri bznew" id="bizNewBook">+ New book</button>
   <section class="hero bhero"><div class="hgrid">
     <div class="net"><span id="bzLbl">Grand total</span><b id="bzNet">₹0.00</b><small id="bzSub">All books</small><div id="bzMb" class="bzmb"></div></div>
     <div id="bzMoreBox" hidden><div class="tot" id="bzTot"></div><div id="bzTgt" class="tgt"></div></div>
   </div>
   <div class="bzopts"><button type="button" class="tglink" id="bzMore" aria-expanded="false">Show cash in, cash out and targets</button><button type="button" class="tglink" id="bizBs">Balance sheet</button></div></section>
   <div id="bizPpl" class="ppl bzppl" hidden></div>
-  <div class="ph ph2"><h2>Books</h2><div class="phb"><button type="button" class="btn sm" id="bizMove">Move a book here</button><button type="button" class="btn sm pri" id="bizNewBook">+ New book</button></div></div>
+  <div class="ph ph2"><h2>Books</h2><label class="sortby">Sort<select id="sortBooks" aria-label="Sort books"><option value="az">A to Z</option><option value="za">Z to A</option><option value="new">Latest first</option><option value="hi">Highest net balance</option><option value="lo">Lowest net balance</option></select></label><div class="phb"><button type="button" class="btn sm" id="bizMove">Move a book here</button><button type="button" class="btn sm" id="bizNewBook2">+ New book</button></div></div>
   <div id="bizBooks" class="bbooks"></div>
+  <div id="bizLoans"></div>
 </section>
 <div class="wrap layout">
 <aside class="side">
@@ -537,7 +545,7 @@ dialog{overscroll-behavior:contain}
     <div class="tools">
       <button class="btn" id="fBtn" aria-expanded="false" aria-controls="filters">Filters <span class="badge" id="fCount" hidden>0</span></button>
       <div class="mwrap"><button class="btn" id="xBtn" aria-haspopup="true" aria-expanded="false" aria-label="More actions">More</button>
-        <div class="menu" id="xMenu" hidden><button id="selBtn"><i>✓</i>Select entries</button><button id="trBtn"><i>⇄</i>Loan to another book</button><button id="mvBtn"><i>▦</i>Move to a business</button><button id="mlBtn"><i>↪</i>Moved entries</button><button id="xPdf"><i>PDF</i>PDF report</button><button id="xXls"><i>XLSX</i>Excel report</button><button id="xCsv"><i>CSV</i>CSV file</button></div></div>
+        <div class="menu" id="xMenu" hidden><button id="selBtn"><i>✓</i>Select entries</button><button id="trBtn"><i>⇄</i>Loan to another book</button><button id="mvBtn"><i>▦</i>Move to a business</button><button id="mlBtn"><i>↪</i>Moved entries</button><button id="xPdf"><i>PDF</i>PDF report</button><button id="xXls"><i>XLSX</i>Excel report</button><button id="xCsv"><i>CSV</i>CSV file</button><button id="xDelBook" class="mdan"><i>✕</i>Delete this book</button></div></div>
     </div>
   </div>
   <div class="filters" id="filters">
@@ -697,7 +705,7 @@ dialog{overscroll-behavior:contain}
   <div class="dh"><h2>Your books</h2><button type="button" class="ib" data-close>Close</button></div>
   <div class="dbody">
     <div id="bl" class="list"></div>
-    <form id="bf" class="addrow"><input id="bName" class="inp" maxlength="60" placeholder="New book, e.g. Studio expenses" aria-label="New book name"><button class="btn pri">Add book</button></form>
+    <p class="pnote bfhint" id="bfHint">To add a book, open its business and tap <b>+ New book</b>.</p>
   </div>
 </dialog>
 
