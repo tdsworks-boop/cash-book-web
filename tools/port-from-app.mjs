@@ -92,7 +92,7 @@ async function webReport(kind,M){const bs=[...document.querySelectorAll('#rad [d
   if(IOS){$('#rad [data-ra="open"]').textContent='View';$('#rad [data-ra="save"]').textContent='Save or share';$('#rad [data-ra="share"]').hidden=true;
     $('#raH').textContent='View shows it here. Save or share gives you Save to Files, WhatsApp, Mail and Print.'}
   for(const b of bs)b.disabled=true;p.textContent=t+' · Preparing…';
-  try{const b=kind==='pdf'?await buildPdf(M):await buildXlsx(M);if(RA.M!==M)return;RA.blob=b;p.textContent=t;for(const x of bs)x.disabled=false}
+  try{const b=M.bs?(kind==='pdf'?await buildBsPdf(M):await buildBsXlsx(M)):kind==='pdf'?await buildPdf(M):await buildXlsx(M);if(RA.M!==M)return;RA.blob=b;p.textContent=t;for(const x of bs)x.disabled=false}
   catch(e){if(RA.M!==M)return;for(const x of bs)x.disabled=false;$('#rad').close();toast('Could not make the '+(kind==='pdf'?'PDF':'Excel')+' file. Check your connection.')}}`, 'report menu');
 sub(`  if(kind==='pdf'){showPreview(M.book+' · PDF','',URL.createObjectURL(blob));return}`,
 `  if(WEB&&TOUCH){showPreview(M.book,previewHtml(M));return}
