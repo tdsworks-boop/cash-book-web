@@ -256,7 +256,7 @@ function live(){try{if(SV.ch)SV.sb.removeChannel(SV.ch);SV.ch=null;if(!SV.user||
   const kick=()=>soon(700);
   SV.ch=SV.sb.channel('cb-live-'+myId()).on('postgres_changes',{event:'*',schema:'public',table:'cb_entries'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_books'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_book_members'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_party_targets'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_biz_members'},kick).subscribe()}catch(e){}}
 /* ---------- sharing a book ---------- */
-function openShare(bid){S.shareBook=bid;S.shareAcc='all';for(const x of $('#shAcc').querySelectorAll('button'))x.className=x.dataset.acc==='all'?'on in':'';$('#shPty').hidden=true;$('#shP').value='';$('#shAdd').checked=false;S.sharePty=[];S.shareEdit=null;$('#shE').readOnly=false;$('#shE').value='';$('#shGo').textContent='Add person';drawPChips();$('#shM').textContent='';$('#shM').className='err';drawShare();if(!$('#shd').open)$('#shd').showModal();if(SV.user&&!SV.busy)sync()}
+function openShare(bid){S.shareBook=bid;S.shareAcc='all';for(const x of $('#shAcc').querySelectorAll('button'))x.className=x.dataset.acc==='all'?'on in':'';$('#shPty').hidden=true;$('#shPs').value='';$('#shAdd').checked=false;S.sharePty=[];S.shareEdit=null;$('#shE').readOnly=false;$('#shE').value='';$('#shGo').textContent='Add person';drawPChips();$('#shM').textContent='';$('#shM').className='err';drawShare();if(!$('#shd').open)$('#shd').showModal();if(SV.user&&!SV.busy)sync()}
 function drawShare(){
   const b=S.books.get(S.shareBook),el=$('#shBody');if(!b){$('#shd').close();return}
   $('#shT').textContent=(mine(b)?'Share ':'')+b.name;
@@ -270,9 +270,15 @@ function drawShare(){
   for(const m of sorted){const me=m.member_id===myId();h+='<div class="li"><span class="nm">'+esc(me?'You':whoName(m))+'<small>'+(own&&m.member_name&&m.member_email?esc(m.member_email):'')+'<span class="cap '+(m.scope==='party'?'pty':'all')+'">'+esc(capText(m))+'</span></small></span>'+(own?'<button type="button" class="btn sm" data-edit="'+esc(m.member_id)+'">Change</button><button type="button" class="btn sm dan" data-unshare="'+esc(m.member_id)+'">Disconnect</button>':me?'<button type="button" class="btn sm dan" data-leave="'+esc(b.id)+'">Leave</button>':'')+'</div>'}
   if(!ms.length)h+='<p style="margin:6px 2px 0">Not shared with anyone yet.</p>';
   el.innerHTML=h+'</div></div>';$('#shF').hidden=!own}
-function bookParties(bid){const m=new Map();for(const e of S.entries.values())if(e.book===bid&&String(e.party||'').trim()){const v=e.party.trim();if(!m.has(pk(v)))m.set(pk(v),v)}for(const x of S.sharePty||[])if(!m.has(pk(x)))m.set(pk(x),x);return [...m.values()].sort((a,b)=>a.localeCompare(b))}
-function drawPChips(){const el=$('#shPl');if(!el)return;const sel=S.sharePty||[],all=bookParties(S.shareBook);
-  el.innerHTML=all.length?all.map(p=>{const on=sel.some(x=>pk(x)===pk(p));return '<button type="button" class="pchip'+(on?' on':'')+'" data-pty="'+esc(p)+'" aria-pressed="'+on+'">'+(on?'✓ ':'')+esc(p)+'</button>'}).join(''):'<small>This book has no parties yet. Type one below.</small>'}
+/* 1.26: the parties to share are those in this book's own entries (not work values or other books).
+   A party a person already has keeps its row even when the book no longer has entries for it, so no access is lost by accident. */
+function entryParties(bid){const m=new Map();for(const e of S.entries.values())if(e.book===bid&&!e.del&&String(e.party||'').trim()){const v=e.party.trim();if(!m.has(pk(v)))m.set(pk(v),v)}return m}
+function bookParties(bid){const m=entryParties(bid);for(const x of S.sharePty||[])if(!m.has(pk(x)))m.set(pk(x),x);return [...m.values()].sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:'base'}))}
+function drawPChips(){const el=$('#shPl');if(!el)return;const sel=S.sharePty||[],has=entryParties(S.shareBook),all=bookParties(S.shareBook);
+  $('#shPs').hidden=all.length<=8;const q=$('#shPs').hidden?'':$('#shPs').value.trim().toLowerCase();
+  $('#shPn').textContent=sel.length?sel.length+' chosen':'';
+  el.innerHTML=all.length?all.map(p=>{const on=sel.some(x=>pk(x)===pk(p)),gone=!has.has(pk(p));return '<label class="ptk'+(on?' on':'')+'"'+(q&&!p.toLowerCase().includes(q)?' hidden':'')+'><input type="checkbox" data-pty="'+esc(p)+'"'+(on?' checked':'')+'><span>'+esc(p)+(gone?'<small>No entries in this book now</small>':'')+'</span></label>'}).join('')+(q&&!all.some(p=>p.toLowerCase().includes(q))?'<p class="ptnone">No party matches.</p>':'')
+    :'<p class="ptnone">This book has no entries with a party yet. Add entries with a party name first, then share it by party.</p>'}
 function togglePty(p,force){const sel=S.sharePty||(S.sharePty=[]);const i=sel.findIndex(x=>pk(x)===pk(p));if(i>=0&&force!==true)sel.splice(i,1);else if(i<0)sel.push(p.trim());drawPChips()}
 function editShare(mid){const b=S.books.get(S.shareBook);const m=(S.members||[]).find(x=>x.book_owner===ownerOf(b)&&x.book_id===b.id&&x.member_id===mid);if(!m)return;
   S.shareEdit=m;$('#shE').value=m.member_email||'';$('#shE').readOnly=true;S.shareAcc=m.scope==='party'?'party':'all';for(const x of $('#shAcc').querySelectorAll('button'))x.className=x.dataset.acc===S.shareAcc?'on in':'';
@@ -283,7 +289,7 @@ async function shareAdd(email){
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){m.textContent='Type the email address that person signed up with.';return}
   go.disabled=true;
   try{await sync();if(pending()&&SV.out['b:'+S.shareBook])throw new Error('This book has not reached the server yet. Check your connection and try again.');
-    const acc=S.shareAcc||'all';{const typed=$('#shP').value.trim();if(typed){togglePty(typed,true);$('#shP').value=''}}
+    const acc=S.shareAcc||'all';
     const pl=acc==='party'?[...(S.sharePty||[])]:[];
     if(acc==='party'&&!pl.length){m.textContent='Choose the party or parties this person can see.';return}
     const nf=er=>er&&/function|schema cache|PGRST202/i.test((er.message||'')+(er.code||''));
@@ -939,8 +945,6 @@ function draw(){
   $('#fDur').value=S.f.dur;$('#fType').value=S.f.type;
   $('#fFrom').hidden=$('#fTo').hidden=S.f.dur!=='custom';$('#fFrom').value=S.f.from;$('#fTo').value=S.f.to;
   $('#fClear').hidden=!on;{const ft=$('#ftot'),show=on&&!!book&&S.tab==='entries'&&!G;ft.hidden=!show;if(show)ft.innerHTML='<div>Entries shown<b>'+F.length+'</b></div><div class="i">Cash in<b>'+money(tin)+'</b></div><div class="o">Cash out<b>'+money(tout)+'</b></div>'+(twd?'<div class="w">Profit share<b>'+money(twd)+'</b></div>':'')+((tlg||tlr)?'<div class="l">Loans<b>'+(tlr-tlg>=0?'+':'−')+money(Math.abs(r2(tlr-tlg)))+'</b></div>':'')+'<div>Net<b>'+money(r2(tin-tout-twd-tlg+tlr))+'</b></div>';}{const fc=['type','cat','mode','party'].filter(k=>S.f[k]).length+(S.f.dur!=='all'?1:0);$('#fCount').textContent=fc;$('#fCount').hidden=!fc}
-  $('#pl').innerHTML=allParties().map(v=>'<option value="'+esc(v)+'">').join('');
-  $('#cl').innerHTML=allCats().map(v=>'<option value="'+esc(v)+'">').join('');
   navRecord();
   // tabs
   for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.tab===S.tab);
@@ -1297,7 +1301,7 @@ function drawSettings(){
   }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Cash Book is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
       '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Cash Book from its new icon and sign in once more.</li></ol>')+
-      '<p>Cash Book website, version 1.25</p></div>'}
+      '<p>Cash Book website, version 1.26</p></div>'}
   else if(DESK){el.innerHTML='<div class="sec"><h3>Cash Book for Windows</h3><p>You are using the Windows app, version 1.8. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
   else if(AND){el.innerHTML='<div class="sec"><h3>Cash Book for Android</h3><p>You are using the installed Android app, version 1.8. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
   else{
@@ -1611,7 +1615,9 @@ document.addEventListener('click',ev=>{const c=ev.target.closest('[data-close]')
 $('#addIn').onclick=()=>openEntry(null,'in');$('#addOut').onclick=()=>openEntry(null,'out');
 for(const b of document.querySelectorAll('[data-add]'))b.onclick=()=>openEntry(null,b.dataset.add);
 $('#fBtn').onclick=()=>{const f=$('#filters'),o=!f.classList.contains('open');f.classList.toggle('open',o);$('#fBtn').setAttribute('aria-expanded',o)};
-const xm=$('#xMenu');$('#xBtn').onclick=ev=>{ev.stopPropagation();xm.hidden=!xm.hidden;$('#xBtn').setAttribute('aria-expanded',!xm.hidden)};
+const xm=$('#xMenu');$('#xBtn').onclick=ev=>{ev.stopPropagation();xm.hidden=!xm.hidden;$('#xBtn').setAttribute('aria-expanded',!xm.hidden);if(!xm.hidden)fitMenu(xm)};
+/* 1.26: keep a menu fully on screen: inside the left and right edges, and scrolled clear of the bottom bar */
+function fitMenu(m){m.style.left='0';m.style.right='auto';const r=m.getBoundingClientRect(),pad=12;let dx=0;if(r.right>innerWidth-pad)dx=innerWidth-pad-r.right;if(r.left+dx<pad)dx=pad-r.left;if(dx)m.style.left=dx+'px';try{m.scrollIntoView({block:'nearest'})}catch(e){}}
 document.addEventListener('click',ev=>{if(!xm.hidden&&!ev.target.closest('#xMenu')){xm.hidden=true;$('#xBtn').setAttribute('aria-expanded',false)}else if(ev.target.closest('#xMenu button')){xm.hidden=true}});
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!xm.hidden){xm.hidden=true;$('#xBtn').focus()}});
 wireAcct();
@@ -1624,9 +1630,24 @@ $('#tgf').onsubmit=async ev=>{ev.preventDefault();const b=S.books.get(S.cur);if(
   if(Number.isNaN(tin)||Number.isNaN(tout)){$('#tgErr').textContent='Enter amounts of zero or more, or leave a box empty.';return}
   $('#tgd').close();try{await store.putBook({...b,tin:tin||null,tout:tout||null});toast('Targets saved')}catch(e){}};
 $('#shF').onsubmit=ev=>{ev.preventDefault();shareAdd($('#shE').value.trim())};
-$('#shPl').addEventListener('click',ev=>{const t=ev.target.closest('[data-pty]');if(t)togglePty(t.dataset.pty)});
-$('#shPAdd').onclick=()=>{const v=$('#shP').value.trim();if(v){togglePty(v,true);$('#shP').value=''}};
-$('#shP').addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();$('#shPAdd').click()}});
+/* 1.26: suggestions for party and category are drawn as a solid list inside the form, not the phone's own popup,
+   which some Android phones draw see-through over the page. Typing a new name still works. */
+/* bring a just-opened list fully into view, above a form's sticky footer */
+function showWhole(el){if(el.hidden)return;const sc=el.closest('dialog')||document.scrollingElement,ft=sc.querySelector&&sc.querySelector('.df'),r=el.getBoundingClientRect();
+  const limit=Math.min(innerHeight,ft?ft.getBoundingClientRect().top:innerHeight)-8;if(r.bottom>limit)sc.scrollTop+=Math.min(r.bottom-limit,r.top-60)}
+function suggestFor(inp,src){const host=inp.closest('label')||inp,box=document.createElement('div');box.className='sugl';box.hidden=true;box.setAttribute('role','listbox');host.after(box);
+  const draw=()=>{if(inp.readOnly||document.activeElement!==inp){box.hidden=true;return}const q=inp.value.trim().toLowerCase();let L=src().filter(v=>!q||v.toLowerCase().includes(q));
+    L.sort((a,b)=>(b.toLowerCase().startsWith(q)?1:0)-(a.toLowerCase().startsWith(q)?1:0));if(L.length===1&&L[0].toLowerCase()===q)L=[];
+    box.innerHTML=L.slice(0,60).map(v=>'<button type="button" role="option" data-v="'+esc(v)+'">'+esc(v)+'</button>').join('');box.hidden=!L.length;if(L.length)setTimeout(()=>showWhole(box),60)};
+  inp.addEventListener('focus',draw);inp.addEventListener('input',draw);inp.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==inp)box.hidden=true},150));
+  inp.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!box.hidden){ev.stopPropagation();ev.preventDefault();box.hidden=true}});
+  box.addEventListener('pointerdown',ev=>ev.preventDefault());
+  box.addEventListener('click',ev=>{const b=ev.target.closest('[data-v]');if(!b)return;inp.value=b.dataset.v;box.hidden=true;inp.dispatchEvent(new Event('change',{bubbles:true}))});
+  return box}
+suggestFor($('#eParty'),allParties);suggestFor($('#eCat'),allCats);
+$('#shPl').addEventListener('change',ev=>{const t=ev.target.closest('[data-pty]');if(t)togglePty(t.dataset.pty)});
+$('#shPs').addEventListener('input',()=>drawPChips());
+$('#shPs').addEventListener('keydown',ev=>{if(ev.key==='Enter')ev.preventDefault()});
 $('#shAcc').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.shareAcc=b.dataset.acc;for(const x of $('#shAcc').querySelectorAll('button'))x.className=x.dataset.acc===S.shareAcc?'on in':'';$('#shPty').hidden=S.shareAcc!=='party';drawPChips()};
 $('#carry').addEventListener('click',ev=>{const t=ev.target.closest('[data-openb]');if(t)openBookPage(t.dataset.openb)});
 $('#ppl').addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t)return;if(t.dataset.chg){openShare(S.cur);editShare(t.dataset.chg);return}if(t.dataset.disc)shareRemove(t.dataset.disc,false,S.cur);else if(t.dataset.share)openShare(t.dataset.share)});
