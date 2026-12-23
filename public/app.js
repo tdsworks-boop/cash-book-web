@@ -139,6 +139,8 @@ function myAccess(b){if(!b||mine(b)||!SV.user)return null;return (S.members||[])
 function partyOnly(b){const m=myAccess(b);return m&&m.scope==='party'?m:null}
 const samePartyName=(a,b)=>String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase();
 function canWrite(e){const b=S.books.get(e.book),m=partyOnly(b);return !m||(m.can_add&&samePartyName(e.party,m.party))}
+function capText(m,short){if(m.scope==='party')return short?m.party+' only':'Only entries for '+m.party+(m.can_add?' · can add':' · view only');return short?'whole book':'Whole book · can add and edit'}
+function whoName(m){return m.member_name||m.member_email||'Someone'}
 function bookMembers(b){const o=ownerOf(b);return (S.members||[]).filter(m=>m.book_owner===o&&m.book_id===b.id)}
 async function pull(){
   let since=SV.cursor?new Date(Date.parse(SV.cursor)-5000).toISOString():'1970-01-01T00:00:00Z',max=SV.cursor,ch=false;
@@ -160,7 +162,7 @@ async function pull(){
       if(!bk||bk.deleted)continue;S.books.set(bid,fromB(bk,S.books.get(bid)));ch=true;
       for(let i=0;;i+=1000){const {data,error}=await SV.sb.from('cb_entries').select('*').eq('user_id',o).eq('book',bid).order('id').range(i,i+999);if(error)throw error;
         for(const r of data)applyRow('e',r);if(data.length<1000)break}}
-    for(const b of [...S.books.values()])if(!mine(b)&&!keys.has(b.owner+'|'+b.id)){dropBookLocal(b.id);ch=true}
+    for(const b of [...S.books.values()])if(!mine(b)&&!keys.has(b.owner+'|'+b.id)){const gone=b.name;dropBookLocal(b.id);ch=true;if(SV.cursor)toast('You no longer have access to '+gone+'. The owner stopped sharing it.')}
   }
   {const {data,error}=await SV.sb.from('cb_book_targets').select('*');
     if(error){if(/cb_book_targets|schema cache|does not exist|42P01|PGRST20/i.test((error.message||'')+(error.code||'')))SV.tgtTable=false;else throw error}
@@ -195,8 +197,9 @@ function drawShare(){
   const P=people(),o=ownerOf(b),ms=bookMembers(b),own=mine(b);
   const row=(name,sub,btn)=>'<div class="li"><span class="nm">'+esc(name)+'<small>'+esc(sub)+'</small></span>'+(btn||'')+'</div>';
   const po=partyOnly(b);let h='<div class="sec"><p>'+(own?'Add people by the email of their Cash Book account. Choose whether they see the whole book or only one party’s entries.':po?'You can see only the entries for '+po.party+(po.can_add?', and add new ones for them.':'.'):'This book is shared with you. Everyone here sees the same entries.')+'</p><div class="list">';
-  h+=row(own?'You':(P.get(o)||'Owner'),'Owner');
-  for(const m of ms){const me=m.member_id===myId();const acc=m.scope==='party'?'Only entries for '+m.party+(m.can_add?' · can add':' · view only'):'Whole book · can add and edit';h+=row(me?'You':(m.member_name||m.member_email),(m.member_name?m.member_email+' · ':'')+acc,own?'<button type="button" class="btn sm dan" data-unshare="'+esc(m.member_id)+'">Remove</button>':me?'<button type="button" class="btn sm dan" data-leave="'+esc(b.id)+'">Leave</button>':'')}
+  h+='<div class="li"><span class="nm">'+esc(own?'You':(P.get(o)||'Owner'))+'<small><span class="cap own">Owner</span></small></span></div>';
+  const sorted=[...ms].sort((a,c)=>(a.scope===c.scope?0:a.scope==='party'?1:-1)||whoName(a).localeCompare(whoName(c)));
+  for(const m of sorted){const me=m.member_id===myId();h+='<div class="li"><span class="nm">'+esc(me?'You':whoName(m))+'<small>'+(own&&m.member_name&&m.member_email?esc(m.member_email):'')+'<span class="cap '+(m.scope==='party'?'pty':'all')+'">'+esc(capText(m))+'</span></small></span>'+(own?'<button type="button" class="btn sm dan" data-unshare="'+esc(m.member_id)+'">Disconnect</button>':me?'<button type="button" class="btn sm dan" data-leave="'+esc(b.id)+'">Leave</button>':'')+'</div>'}
   if(!ms.length)h+='<p style="margin:6px 2px 0">Not shared with anyone yet.</p>';
   el.innerHTML=h+'</div></div>';$('#shF').hidden=!own}
 async function shareAdd(email){
@@ -213,12 +216,14 @@ async function shareAdd(email){
     await pullMembers();drawShare();render()}
   catch(e){const s=String(e&&e.message||e);m.className='err';m.textContent=/fetch|network/i.test(s)?'Could not reach the server. Check your connection.':s}
   finally{go.disabled=false}}
-async function shareRemove(mid,leave){
-  const b=S.books.get(S.shareBook);if(!b)return;
-  const r=await ask(leave?{title:'Leave '+b.name+'?',text:'The book and its entries leave this '+DEV+'. The owner and others keep them. You can be added again later.',ok:'Leave book',danger:true}:{title:'Remove this person?',text:'They can no longer see or change '+b.name+'.',ok:'Remove',danger:true});
-  if(!$('#shd').open)$('#shd').showModal();if(!r)return;
+async function shareRemove(mid,leave,bid){
+  if(bid)S.shareBook=bid;const b=S.books.get(S.shareBook);if(!b)return;const wasOpen=$('#shd').open;
+  const m=(S.members||[]).find(x=>x.book_owner===ownerOf(b)&&x.book_id===b.id&&x.member_id===mid),who=m?whoName(m):'this person';
+  const r=await ask(leave?{title:'Leave '+b.name+'?',text:'The book and its entries leave this '+DEV+'. The owner and others keep them. You can be added again later.',ok:'Leave book',danger:true}:{title:'Disconnect '+who+'?',text:who+' can no longer see or change '+b.name+'. The book leaves their phone or computer the next time it syncs. Your entries stay as they are, and you can add them again later.',ok:'Disconnect',danger:true});
+  if(wasOpen&&!$('#shd').open)$('#shd').showModal();if(!r)return;
+  if(!navigator.onLine){toast('You are offline. Connect to the internet to disconnect someone.');return}
   try{const {error}=await SV.sb.from('cb_book_members').delete().eq('book_owner',ownerOf(b)).eq('book_id',b.id).eq('member_id',mid);if(error)throw error;
-    if(leave){dropBookLocal(b.id);saveLocal();saveOut();$('#shd').close();toast('You left '+b.name)}else toast('Removed');
+    if(leave){dropBookLocal(b.id);saveLocal();saveOut();if($('#shd').open)$('#shd').close();toast('You left '+b.name)}else toast('Disconnected '+who);
     await pullMembers();if($('#shd').open)drawShare();render()}
   catch(e){toast('Could not change sharing. Check your connection.')}}
 async function sync(manual){
@@ -514,6 +519,18 @@ function draw(){
       if(cells.length)h='<div class="tgrid">'+cells.join('')+'</div>';
       if(mine(book))h+='<button type="button" class="tglink" id="tgEdit">'+(cells.length?'Edit targets':'+ Add amount to receive and budget')+'</button>';}
     if(tg.dataset.h!==h){tg.innerHTML=h;tg.dataset.h=h}}
+  {const pe=$('#ppl');let h='';
+    if(book&&SV.user&&shared){const own=mine(book),me=myId(),rows=[];
+      const row=(name,sub,cls,btn)=>'<div class="pr"><span class="nm">'+esc(name)+'<small>'+sub+'</small></span>'+(btn||'')+'</div>';
+      rows.push(row(own?'You':(PP.get(book.owner)||'Owner'),'<span class="cap own">Owner</span>'));
+      const ms=[...shMs].sort((a,b)=>(a.member_id===me?-1:b.member_id===me?1:0)||(a.scope===b.scope?0:a.scope==='party'?1:-1)||whoName(a).localeCompare(whoName(b)));
+      for(const m of ms){const isMe=m.member_id===me;
+        rows.push(row(isMe?'You':whoName(m),(own&&m.member_name&&m.member_email?esc(m.member_email):'')+'<span class="cap '+(m.scope==='party'?'pty':'all')+'">'+esc(capText(m))+'</span>',
+          '',own?'<button type="button" class="btn sm dan" data-disc="'+esc(m.member_id)+'">Disconnect</button>':''))}
+      const n=shMs.length,hd=own?'Shared with '+(n===1?'1 person':n+' people'):PO?'Shared with you for one party':'Shared with you';
+      h='<div class="pph"><b>'+esc(hd)+'</b>'+(own&&APP?'<button type="button" class="tglink" data-share="'+esc(book.id)+'">+ Add person</button>':'')+'</div>'+rows.join('');
+      if(PO)h+='<p class="pnote">The owner chose to show you only these entries, so other people in this book are not listed.</p>'}
+    pe.hidden=!h;if(pe.dataset.h!==h){pe.innerHTML=h;pe.dataset.h=h}}
   // filters
   setOpts($('#fCat'),'All categories',allCats(),S.f.cat);
   setOpts($('#fMode'),'All payment modes',allModes(),S.f.mode);
@@ -772,7 +789,8 @@ async function deleteForever(b){
 function drawBooks(){
   const bs=bookList(),P=people();
   $('#bl').innerHTML=bs.length?bs.map(b=>{const L=ledger(b.id),own=mine(b),ms=SV.user?bookMembers(b):[];
-    const tag=!own?' · Shared by '+(P.get(b.owner)||'someone'):ms.length?' · Shared with '+(ms.length===1?'1 person':ms.length+' people'):'';
+    const mya=!own?myAccess(b):null,nm=ms.map(m=>(m.member_id===myId()?'you':whoName(m))+' ('+capText(m,true)+')');
+    const tag=!own?' · Shared by '+(P.get(b.owner)||'someone')+(mya?' · you see '+capText(mya,true):''):ms.length?' · Shared with '+(nm.length>3?nm.slice(0,3).join(', ')+' and '+(nm.length-3)+' more':nm.join(', ')):'';
     return '<div class="li'+(b.id===S.cur?' cur':'')+'"><span class="nm">'+esc(b.name)+'<small>'+esc(plural(L.arr.length,'entry').replace('entrys','entries'))+' · Balance '+money(L.end)+esc(tag)+'</small></span>'+
     (b.id===S.cur?'':'<button class="btn sm pri" data-open="'+esc(b.id)+'">Open</button>')+
     (SV.user&&APP?'<button class="btn sm" data-share="'+esc(b.id)+'">'+(own?'Share':'People')+'</button>':'')+
@@ -801,7 +819,7 @@ function drawSettings(){
   }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Cash Book is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
       '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Cash Book from its new icon and sign in once more.</li></ol>')+
-      '<p>Cash Book website, version 1.17</p></div>'}
+      '<p>Cash Book website, version 1.18</p></div>'}
   else if(DESK){el.innerHTML='<div class="sec"><h3>Cash Book for Windows</h3><p>You are using the Windows app, version 1.8. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
   else if(AND){el.innerHTML='<div class="sec"><h3>Cash Book for Android</h3><p>You are using the installed Android app, version 1.8. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
   else{
@@ -1085,6 +1103,7 @@ $('#tgf').onsubmit=async ev=>{ev.preventDefault();const b=S.books.get(S.cur);if(
   $('#tgd').close();try{await store.putBook({...b,tin:tin||null,tout:tout||null});toast('Targets saved')}catch(e){}};
 $('#shF').onsubmit=ev=>{ev.preventDefault();shareAdd($('#shE').value.trim())};
 $('#shAcc').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.shareAcc=b.dataset.acc;for(const x of $('#shAcc').querySelectorAll('button'))x.className=x.dataset.acc===S.shareAcc?'on in':'';$('#shPty').hidden=S.shareAcc!=='party'};
+$('#ppl').addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t)return;if(t.dataset.disc)shareRemove(t.dataset.disc,false,S.cur);else if(t.dataset.share)openShare(t.dataset.share)});
 $('#shBody').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.unshare)shareRemove(b.dataset.unshare,false);else if(b.dataset.leave)shareRemove(myId(),true)});
 $('#bl').addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t)return;
   if(t.dataset.share){$('#bd').close();openShare(t.dataset.share)}

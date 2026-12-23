@@ -400,6 +400,17 @@ dialog.pvd .dbody>*+*{margin-top:14px}
 .pvsw{display:none;color:var(--mute);font-size:13px}
 .pvt td:first-child{white-space:nowrap}
 @media(max-width:719px){.pvsw{display:block}.pvt table{min-width:640px}}
+/* 1.18: people connected to a shared book */
+.ppl{margin-top:14px;display:grid;gap:8px}.ppl[hidden]{display:none}
+.pph{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.pph b{font-weight:800}
+.pph .tglink{margin:0;min-height:40px;padding:6px 2px}
+.pr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:9px 12px}
+.pr .nm{margin-right:auto;font-weight:700;min-width:0;flex:1 1 auto;overflow-wrap:anywhere}.pr .btn{flex:none}
+.pr .nm small{display:block;font-weight:400;color:var(--mute);font-size:13px;margin-top:2px}
+.cap{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--surface2);color:var(--ink)}
+.cap.own{background:var(--accSoft)}.cap.all{background:rgba(22,163,74,.14);color:var(--in)}.cap.pty{background:var(--lnSoft);color:var(--ln)}
+.pnote{margin:0;color:var(--mute);font-size:13px}
+.nm small .cap{display:table;margin-top:4px}
 /* ---------- website: iPhone Safari ---------- */
 .wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 @media(min-width:720px){.wrap{padding-left:max(24px,env(safe-area-inset-left));padding-right:max(24px,env(safe-area-inset-right))}}
@@ -443,6 +454,7 @@ dialog{overscroll-behavior:contain}
       <div class="spark" id="spark" aria-hidden="true"></div>
       <div class="sparkl"><span>Last 14 days</span><span><em>In</em><em class="o">Out</em></span></div>
       <div id="tgt" class="tgt"></div>
+      <div id="ppl" class="ppl"></div>
     </div>
   </div></section>
   <div class="sideadd"><button class="big in" data-add="in">+ Cash in <kbd>I</kbd></button><button class="big out" data-add="out">− Cash out <kbd>O</kbd></button></div>
@@ -588,7 +600,7 @@ dialog{overscroll-behavior:contain}
         <label style="display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px"><input type="checkbox" id="shAdd" style="width:22px;height:22px"> Let them add entries for this party</label>
         <p style="margin:0;color:var(--mute);font-size:14px">They see only entries with this party, and their totals. Not the rest of the book, its targets or other people.</p></div>
       <div class="addrow"><input id="shE" class="inp" type="email" autocomplete="off" placeholder="Their Cash Book account email" aria-label="Email of the person to add"><button class="btn pri" id="shGo">Add person</button></div>
-      <p style="margin:0;color:var(--mute);font-size:13px">To change someone's access, add their email again with the new choice.</p>
+      <p style="margin:0;color:var(--mute);font-size:13px">To change someone's access, add their email again with the new choice. Disconnect removes them at once; your entries stay.</p>
     </form>
     <div id="shM" class="err" role="alert"></div></div>
 </dialog>
