@@ -136,6 +136,49 @@ function applyRow(k,r){const map=k==='b'?S.books:S.entries,l=map.get(r.id);
   if(k==='e'&&l&&l.srv&&l.srv.o&&l.srv.o!==r.user_id&&S.books.has(l.book)&&ownerOf(S.books.get(l.book))===l.srv.o)return false;
   map.set(r.id,k==='b'?fromB(r,l):fromE(r));return true}
 function dropBookLocal(id){S.books.delete(id);for(const [eid,e] of [...S.entries])if(e.book===id){S.entries.delete(eid);delete SV.out['e:'+eid]}delete SV.out['b:'+id];for(const k of [...S.ptg.keys()])if(k.startsWith(id+'|')){S.ptg.delete(k);delete SV.out['p:'+k]}}
+/* ---------- partners: a whole business shared with someone. The server decides what a partner can see: every book whose
+   business is the shared one, at the moment of each request, so books moved in or out follow at once. ---------- */
+function bizMemAll(){return S.bizMem||[]}
+function myPartnerRows(){if(!SV.user)return [];const me=myId();return bizMemAll().filter(m=>m.member_id===me)}
+function isPartnerOf(owner,zid){return !!zid&&myPartnerRows().some(m=>m.biz_owner===owner&&m.biz_id===zid)}
+function partnerBook(b){return !!b&&!mine(b)&&isPartnerOf(b.owner,b.biz)}
+const shKey=(o,z)=>'sh:'+o+':'+z;
+function bizKey(b){return mine(b)?b.biz:shKey(b.owner,b.biz)}
+function sharedBizList(){const seen=new Set();return myPartnerRows().filter(m=>{const k=m.biz_owner+'|'+m.biz_id;if(seen.has(k))return false;seen.add(k);return true})
+  .map(m=>({id:shKey(m.biz_owner,m.biz_id),name:m.biz_name||'Business',owner:m.biz_owner,bid:m.biz_id,ownerName:m.owner_name||m.owner_email||'someone',created:0,shared:true}))}
+function bizPartnersOf(z){if(!z)return [];const o=z.shared?z.owner:myId(),bid=z.shared?z.bid:z.id;return bizMemAll().filter(m=>m.biz_owner===o&&m.biz_id===bid)}
+function bookPartners(b){if(!b||!b.biz||!SV.user)return [];const o=ownerOf(b);return bizMemAll().filter(m=>m.biz_owner===o&&m.biz_id===b.biz)}
+async function pullBizMembers(){
+  const {data,error}=await SV.sb.from('cb_biz_members').select('*');
+  if(error){if(/cb_biz_members|schema cache|does not exist|42P01|PGRST20/i.test((error.message||'')+(error.code||''))){SV.noBizShare=true;S.bizMem=[];return null}throw error}
+  SV.noBizShare=false;S.bizMem=data||[];try{localStorage.setItem(uk('bmem'),JSON.stringify(S.bizMem))}catch(e){}
+  return S.bizMem}
+async function addPartner(){const z=bizGet(S.bizId);if(!z||z.shared)return;
+  if(!SV.user){toast('Sign in first. Partners need a Cash Book account too.');return}
+  if(SV.noBizShare){toast('Your server needs the 1.22 update before a business can be shared.');return}
+  const r=await ask({title:'Add a partner to '+z.name,text:'Type the email of their Cash Book account. They will see every book of '+z.name+' in full, its mother book and any book you add later, and can add and edit entries. Only you can share, move entries, change books or see the balance sheet.',input:'',ok:'Add partner'});
+  if(!r||!r.v)return;
+  try{await sync()}catch(e){}
+  try{const {data,error}=await SV.sb.rpc('cb_share_biz',{p_biz:z.id,p_email:r.v});if(error)throw error;await pullBizMembers();render();toast((data&&(data.name||data.email))+' is now a partner in '+z.name)}
+  catch(e){const s=String(e&&e.message||e);toast(/fetch|network/i.test(s)?'Could not reach the server. Check your connection.':/cb_share_biz|schema cache|PGRST20/i.test(s)?'Your server needs the 1.22 update before a business can be shared.':s)}}
+async function removePartner(mid,leave){const z=bizGet(S.bizId);if(!z)return;const o=z.shared?z.owner:myId(),bid=z.shared?z.bid:z.id;
+  const m=bizMemAll().find(x=>x.biz_owner===o&&x.biz_id===bid&&x.member_id===mid),who=m?whoName(m):'this partner';
+  const r=await ask(leave?{title:'Leave '+z.name+'?',text:'Its books leave this '+DEV+'. A book shared with you on its own stays.',ok:'Leave',danger:true}
+    :{title:'Disconnect '+who+'?',text:who+' stops seeing every book of '+z.name+' at once, and its books leave their devices at their next sync. A book you shared with them on its own stays shared.',ok:'Disconnect',danger:true});
+  if(!r)return;
+  try{const {error}=await SV.sb.from('cb_biz_members').delete().eq('biz_owner',o).eq('biz_id',bid).eq('member_id',mid);if(error)throw error;
+    await pullBizMembers();toast(leave?'You left '+z.name:'Disconnected '+who);if(leave)goHome();else render();sync()}
+  catch(e){toast('Could not change the partners. Check your connection.')}}
+function drawBizPpl(z){const el=$('#bizPpl');if(!el)return;if(!SV.user){el.hidden=!z.shared;el.innerHTML='';return}
+  const ps=bizPartnersOf(z),me=myId();let h='';
+  const row=(name,sub,btn)=>'<div class="pr"><span class="nm">'+esc(name)+'<small>'+sub+'</small></span>'+(btn||'')+'</div>';
+  if(z.shared){h='<div class="pph"><b>Shared with you as a partner</b></div>'+row(z.ownerName,'<span class="cap own">Owner</span>')+ps.map(m=>row(m.member_id===me?'You':whoName(m),'<span class="cap all">Partner · whole business</span>',m.member_id===me?'<button type="button" class="btn sm dan" data-bpleave="1">Leave</button>':'')).join('')
+      +'<p class="pnote">You see every book of '+esc(z.name)+' in full and can add and edit entries. Only '+esc(z.ownerName)+' can share it, move entries, change its books or see its balance sheet.</p>'}
+  else{h='<div class="pph"><b>'+(ps.length?'Partners ('+ps.length+')':'Partners')+'</b><button type="button" class="tglink" id="bizPAdd">+ Add partner</button></div>'
+      +ps.map(m=>row(whoName(m),(m.member_name&&m.member_email?esc(m.member_email):'')+'<span class="cap all">Partner · whole business</span>','<button type="button" class="btn sm dan" data-bpdisc="'+esc(m.member_id)+'">Disconnect</button>')).join('')
+      +'<p class="pnote">'+(ps.length?'Partners see every book of this business in full, its mother book and any book added later, and can add and edit entries. Only you can share, move entries, change books or see the balance sheet.':'Share the whole business with a partner. They see all its books and can add and edit entries.')+'</p>'}
+  el.hidden=false;if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}
+
 async function pullMembers(){
   const {data,error}=await SV.sb.from('cb_book_members').select('*');
   if(error){if(/cb_book_members|schema cache|does not exist|42P01|PGRST20/i.test((error.message||'')+(error.code||''))){SV.noShare=true;return null}throw error}
@@ -145,7 +188,7 @@ function people(){const m=new Map();for(const r of S.members||[]){m.set(r.member
 function myAccess(b){if(!b||mine(b)||!SV.user)return null;return (S.members||[]).find(m=>m.book_owner===b.owner&&m.book_id===b.id&&m.member_id===myId())||null}
 function partyList(m){if(!m)return [];const a=Array.isArray(m.parties)&&m.parties.length?m.parties:[m.party];const out=[];for(const x of a){const v=String(x||'').trim();if(v&&!out.some(y=>pk(y)===pk(v)))out.push(v)}return out}
 function partyOK(m,party){return partyList(m).some(p=>pk(p)===pk(party))}
-function partyOnly(b){const m=myAccess(b);return m&&m.scope==='party'?m:null}
+function partyOnly(b){if(partnerBook(b))return null;const m=myAccess(b);return m&&m.scope==='party'?m:null}
 const samePartyName=(a,b)=>String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase();
 function canWrite(e){const b=S.books.get(e.book),m=partyOnly(b);return !m||(m.can_add&&partyOK(m,e.party))}
 function capText(m,short){if(m.scope==='party'){const L=partyList(m),t=L.length>2&&short?L.slice(0,2).join(', ')+' and '+(L.length-2)+' more':L.join(', ');return short?t+' only':'Only entries for '+t+(m.can_add?' · can add':' · view only')}return short?'whole book':'Whole book · can add and edit'}
@@ -154,7 +197,7 @@ function bookMembers(b){const o=ownerOf(b);return (S.members||[]).filter(m=>m.bo
 async function pull(){
   let since=SV.cursor?new Date(Date.parse(SV.cursor)-5000).toISOString():'1970-01-01T00:00:00Z',max=SV.cursor,ch=false;
   const later=(a,b)=>!b||Date.parse(a)>Date.parse(b);
-  const mem=await pullMembers();
+  const mem=await pullMembers();let bm=null;try{bm=await pullBizMembers()}catch(e){if(!SV.noBizShare)throw e}
   for(const [t,k] of [['cb_books','b'],['cb_entries','e']]){
     let from=since;
     for(let guard=0;guard<500;guard++){
@@ -168,6 +211,8 @@ async function pull(){
     const me=myId(),keys=new Set(mem.filter(m=>m.member_id===me).map(m=>m.book_owner+'|'+m.book_id));
     let osig={};try{osig=JSON.parse(localStorage.getItem(uk('msig'))||'{}')||{}}catch(e){}const nsig={};
     for(const m of mem)if(m.member_id===me)nsig[m.book_owner+'|'+m.book_id]=m.scope+'|'+partyList(m).map(pk).sort().join('|')+'|'+(m.can_add?1:0);
+    if(bm)for(const z of bm.filter(x=>x.member_id===me)){const {data:zb,error:ez}=await SV.sb.from('cb_books').select('id,user_id,business,deleted').eq('user_id',z.biz_owner).eq('business',z.biz_id).eq('deleted',false);if(ez)throw ez;
+      for(const r of zb||[]){const key=r.user_id+'|'+r.id;keys.add(key);nsig[key]='partner'}}
     for(const key of keys){const [o,bid]=key.split('|');const l=S.books.get(bid);if(l&&ownerOf(l)===o&&!(osig[key]!==undefined&&osig[key]!==nsig[key]))continue;
       const {data:bk,error:e1}=await SV.sb.from('cb_books').select('*').eq('user_id',o).eq('id',bid).maybeSingle();if(e1)throw e1;
       if(!bk||bk.deleted)continue;S.books.set(bid,fromB(bk,S.books.get(bid)));ch=true;
@@ -209,7 +254,7 @@ async function pull(){
   saveOut()}
 function live(){try{if(SV.ch)SV.sb.removeChannel(SV.ch);SV.ch=null;if(!SV.user||!SV.sb.channel)return;
   const kick=()=>soon(700);
-  SV.ch=SV.sb.channel('cb-live-'+myId()).on('postgres_changes',{event:'*',schema:'public',table:'cb_entries'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_books'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_book_members'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_party_targets'},kick).subscribe()}catch(e){}}
+  SV.ch=SV.sb.channel('cb-live-'+myId()).on('postgres_changes',{event:'*',schema:'public',table:'cb_entries'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_books'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_book_members'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_party_targets'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_biz_members'},kick).subscribe()}catch(e){}}
 /* ---------- sharing a book ---------- */
 function openShare(bid){S.shareBook=bid;S.shareAcc='all';for(const x of $('#shAcc').querySelectorAll('button'))x.className=x.dataset.acc==='all'?'on in':'';$('#shPty').hidden=true;$('#shP').value='';$('#shAdd').checked=false;S.sharePty=[];S.shareEdit=null;$('#shE').readOnly=false;$('#shE').value='';$('#shGo').textContent='Add person';drawPChips();$('#shM').textContent='';$('#shM').className='err';drawShare();if(!$('#shd').open)$('#shd').showModal();if(SV.user&&!SV.busy)sync()}
 function drawShare(){
@@ -299,6 +344,7 @@ async function useUser(u){
   try{SV.out=JSON.parse(localStorage.getItem(uk('out'))||'{}')||{}}catch(e){SV.out={}}
   SV.cursor=WEB?S.lsCur:localStorage.getItem(uk('cur'))||'';SV.last=+localStorage.getItem(uk('last'))||0;
   try{S.members=JSON.parse(localStorage.getItem(uk('mem'))||'[]')||[]}catch(e){S.members=[]}
+  try{S.bizMem=JSON.parse(localStorage.getItem(uk('bmem'))||'[]')||[]}catch(e){S.bizMem=[]}
   try{S.mlog=JSON.parse(localStorage.getItem(uk('mlog'))||'[]')||[]}catch(e){S.mlog=[]}
   if(WEB)try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
   live();
@@ -363,7 +409,7 @@ async function signOut(){
   if(n){const r=await ask({title:'Some changes are not on the server yet',text:plural(n,'change')+' on this '+DEV+' have not reached the server. If you sign out now they will be lost from this '+DEV+'. Download a backup first, or sign out anyway?',ok:'Sign out anyway',danger:true});if(!r)return false}
   SV.manualOut=true;
   try{if(SV.ch)SV.sb.removeChannel(SV.ch);SV.ch=null}catch(e){}
-  try{localStorage.removeItem(uk('mem'))}catch(e){}S.members=[];S.mlog=[];
+  try{localStorage.removeItem(uk('mem'));localStorage.removeItem(uk('bmem'))}catch(e){}S.members=[];S.bizMem=[];S.mlog=[];
   try{await SV.sb.auth.signOut({scope:'local'})}catch(e){}
   try{for(const p of ['out','cur','last'])localStorage.removeItem(uk(p));localStorage.removeItem(LK);localStorage.removeItem('cb.lastUser')}catch(e){}
   S.cur=null;savePrefs();deviceMode();toast('Signed out');return true}
@@ -470,9 +516,9 @@ function bookList(){return [...S.books.values()].sort((a,b)=>(a.created||0)-(b.c
 /* ---------- businesses: a level above books. Kept with your settings; each of your books names its business. ---------- */
 function bizAll(){return Array.isArray(S.settings.biz)?S.settings.biz:[]}
 function bizList(){return bizAll().filter(z=>z&&z.id&&!z.del).sort((a,b)=>(a.created||0)-(b.created||0))}
-function bizGet(id){return id?bizList().find(z=>z.id===id)||null:null}
-function bizOf(b){return b&&mine(b)?bizGet(b.biz):null}
-function bizBooks(id){return bookList().filter(b=>mine(b)&&b.biz===id&&bizGet(id))}
+function bizGet(id){if(id&&String(id).startsWith('sh:'))return sharedBizList().find(z=>z.id===id)||null;return id?bizList().find(z=>z.id===id)||null:null}
+function bizOf(b){return b&&mine(b)?bizGet(b.biz):partnerBook(b)?bizGet(shKey(b.owner,b.biz)):null}
+function bizBooks(id){if(id&&String(id).startsWith('sh:')){const z=bizGet(id);return z?bookList().filter(b=>!mine(b)&&b.owner===z.owner&&b.biz===z.bid):[]}return bookList().filter(b=>mine(b)&&b.biz===id&&bizGet(id))}
 function mergeBiz(a,b){const m=new Map();for(const z of [...(a||[]),...(b||[])]){if(!z||!z.id)continue;const o=m.get(z.id);if(!o||(+z.upd||0)>(+o.upd||0))m.set(z.id,z)}return [...m.values()].map(z=>({id:String(z.id).slice(0,40),name:String(z.name||'Business').slice(0,60),created:+z.created||0,upd:+z.upd||0,...(z.del?{del:true}:{})}))}
 async function putBiz(z){S.settings.biz=mergeBiz(bizAll(),[{...z,upd:Date.now()}]);await store.putSettings()}
 /* totals for a business: its books added up. A loan between two books of the same business only moves money inside it,
@@ -644,8 +690,8 @@ async function buildBsXlsx(M){await lib(EXCEL_SRC);const XL=window.ExcelJS,wb=ne
 
 /* names used for a mother book's totals, kept in one place: the section of carried balances, the mother book's own total, and the grand total */
 function mbLabels(z){const n=z&&z.name?z.name:'this business';return {carried:'Carried forward from books',own:n+' mother book total',grand:'Grand total for '+n}}
-function isMother(b){return !!b&&mine(b)&&!!b.biz&&b.id===motherId(b.biz)&&!!bizGet(b.biz)}
-function carried(b){if(!isMother(b))return [];return bizBooks(b.biz).filter(x=>x.id!==b.id).map(x=>{const L=ledger(x.id);return {b:x,bal:L.end,n:L.arr.length}})}
+function isMother(b){return !!b&&!!b.biz&&b.id===motherId(b.biz)&&(mine(b)?!!bizGet(b.biz):partnerBook(b))}
+function carried(b){if(!isMother(b))return [];return bizBooks(bizKey(b)).filter(x=>x.id!==b.id).map(x=>{const L=ledger(x.id);return {b:x,bal:L.end,n:L.arr.length}})}
 function ensureMothers(){if(S.mode==='wait'||(SV.user&&!SV.last)||(S.mode==='cloud'&&!S.got.b))return;
   for(const z of bizList()){const id=motherId(z.id),ex=S.books.get(id);
     if(!ex)store.putBook({id,name:(z.name+' Mother Book').slice(0,60),created:Math.min(...bizBooks(z.id).map(b=>+b.created||Date.now()),Date.now())-1,biz:z.id}).catch(()=>{});
@@ -658,15 +704,16 @@ function bizMoney(v){return money(v)}
 function drawHome(){
   const bz=bizList(),P=SV.user?people():new Map();
   $('#bizCards').innerHTML=bz.length?bz.map(z=>{const t=bizTotals(z.id);
-    return '<button type="button" class="bcard" data-biz="'+esc(z.id)+'"><span class="bn">'+esc(z.name)+'</span><b class="'+(t.bal<0?'neg':'')+'">'+money(t.bal)+'</b><small>'+esc(plural(t.books.length,'book'))+' · In '+money(t.i)+' · Out '+money(t.o)+(t.w?' · Profit share '+money(t.w):'')+'</small></button>'}).join('')
+    const ps=bizPartnersOf(z);return '<button type="button" class="bcard" data-biz="'+esc(z.id)+'"><span class="bn">'+esc(z.name)+'</span><b class="'+(t.bal<0?'neg':'')+'">'+money(t.bal)+'</b><small>'+esc(plural(t.books.length,'book'))+' · In '+money(t.i)+' · Out '+money(t.o)+(t.w?' · Profit share '+money(t.w):'')+(ps.length?' · Partners: '+esc(ps.map(whoName).join(', ')):'')+'</small></button>'}).join('')
     :'<div class="sec bempty"><h3>Group your books by business</h3><p>Create a business for each of your companies, then open it to add books or move your books into it. Each business shows the totals of all its books.</p></div>';
-  const loose=bookList().filter(b=>mine(b)&&!bizGet(b.biz)),shared=bookList().filter(b=>!mine(b));
+  const loose=bookList().filter(b=>mine(b)&&!bizGet(b.biz)),shared=bookList().filter(b=>!mine(b)&&!partnerBook(b)),sbz=sharedBizList();
   const brow=(b,btns,sub)=>{const L=ledger(b.id);return '<div class="li"><span class="nm">'+esc(b.name)+'<small>'+esc(sub||(plural(L.arr.length,'entry').replace('entrys','entries')+' · Balance '+money(L.end)))+'</small></span>'+btns+'</div>'};
   $('#looseSec').innerHTML=loose.length?'<div class="ph ph2"><h2>'+(bz.length?'Books not in a business':'Your books')+'</h2></div><div class="list">'+loose.map(b=>brow(b,'<button type="button" class="btn sm pri" data-openb="'+esc(b.id)+'">Open</button>'+(bz.length?'<button type="button" class="btn sm" data-moveb="'+esc(b.id)+'">Move to business</button>':''))).join('')+'</div>':'';
-  $('#sharedSec').innerHTML=shared.length?'<div class="ph ph2"><h2>Shared with you</h2></div><div class="list">'+shared.map(b=>{const m=myAccess(b);return brow(b,'<button type="button" class="btn sm pri" data-openb="'+esc(b.id)+'">Open</button>',plural(ledger(b.id).arr.length,'entry').replace('entrys','entries')+' · Shared by '+(P.get(b.owner)||'someone')+(m?' · you see '+capText(m,true):''))}).join('')+'</div>':'';
-  if(!bz.length&&!loose.length&&!shared.length)$('#looseSec').innerHTML='<div class="ph ph2"><h2>Your books</h2></div><p class="sec">No books yet. Create a business first, then add books inside it.</p>'}
+  $('#sharedSec').innerHTML=(sbz.length?'<div class="ph ph2"><h2>Businesses shared with you</h2></div><div class="bcards">'+sbz.map(z=>{const t=bizTotals(z.id);return '<button type="button" class="bcard" data-biz="'+esc(z.id)+'"><span class="bn">'+esc(z.name)+'</span><b class="'+(t.bal<0?'neg':'')+'">'+money(t.bal)+'</b><small>'+esc('Shared by '+z.ownerName+' · you are a partner · '+plural(t.books.length,'book'))+'</small></button>'}).join('')+'</div>':'')+(shared.length?'<div class="ph ph2"><h2>Books shared with you</h2></div><div class="list">'+shared.map(b=>{const m=myAccess(b);return brow(b,'<button type="button" class="btn sm pri" data-openb="'+esc(b.id)+'">Open</button>',plural(ledger(b.id).arr.length,'entry').replace('entrys','entries')+' · Shared by '+(P.get(b.owner)||'someone')+(m?' · you see '+capText(m,true):''))}).join('')+'</div>':'');
+  if(!bz.length&&!loose.length&&!shared.length&&!sbz.length)$('#looseSec').innerHTML='<div class="ph ph2"><h2>Your books</h2></div><p class="sec">No books yet. Create a business first, then add books inside it.</p>'}
 function drawBiz(){const z=bizGet(S.bizId);if(!z){S.page='home';return drawHome()}
-  const t=bizTotals(z.id);$('#bizName').textContent=z.name;
+  const t=bizTotals(z.id);$('#bizName').textContent=z.name;const sh=!!z.shared;
+  for(const id of ['#bizBs','#bizRen','#bizDel','#bizMove','#bizNewBook'])$(id).hidden=sh;$('#bizBy').hidden=!sh;$('#bizBy').textContent=sh?'Shared by '+z.ownerName+' · you are a partner':'';drawBizPpl(z);
   $('#bzNet').textContent=money(t.bal);$('#bzNet').className=t.bal<0?'neg':'';
   $('#bzSub').textContent=plural(t.books.length,'book')+' · '+plural(t.n,'entry').replace('entrys','entries');
   let h='<div class="in"><span>Cash in</span><b>'+money(t.i)+'</b></div><div class="out"><span>Cash out</span><b>'+money(t.o)+'</b></div>';
@@ -682,7 +729,7 @@ function drawBiz(){const z=bizGet(S.bizId);if(!z){S.page='home';return drawHome(
   t.books.sort((a,b)=>(isMother(b.b)?1:0)-(isMother(a.b)?1:0));const mo=t.books.find(r=>isMother(r.b));
   if(mo)$('#bzSub').textContent=plural(t.books.length,'book')+' · same as the '+mbLabels(z).grand.replace(/^Grand/,'grand');
   $('#bizBooks').innerHTML=t.books.length?t.books.map(r=>{const ms=SV.user?bookMembers(r.b):[],mb=isMother(r.b);
-    return '<div class="bbook'+(mb?' mbook':'')+'"><button type="button" class="bbo" data-openb="'+esc(r.b.id)+'"><span class="bn">'+(mb?'<span class="cap own">Mother book</span> ':'')+esc(r.b.name)+'</span>'+(mb?'<small class="gtl">'+esc(mbLabels(z).grand)+'</small><b class="'+(t.bal<0?'neg':'')+'">'+money(t.bal)+'</b><small>'+esc(mbLabels(z).carried)+' '+money(r2(t.bal-r.end))+'<br>'+esc(mbLabels(z).own)+' '+money(r.end)+'</small>':'<b class="'+(r.end<0?'neg':'')+'">'+money(r.end)+'</b>')+'<small>In '+money(r.T.i)+' · Out '+money(r.T.o)+(r.T.w?' · Profit share '+money(r.T.w):'')+(r.T.lg||r.T.lr?' · Loans '+money(r2(r.T.lr-r.T.lg)):'')+(ms.length?' · Shared with '+plural(ms.length,'person').replace('persons','people'):'')+'</small></button>'+(mb?'':'<button type="button" class="btn sm" data-moveb="'+esc(r.b.id)+'">Move</button>')+'</div>'}).join('')
+    return '<div class="bbook'+(mb?' mbook':'')+'"><button type="button" class="bbo" data-openb="'+esc(r.b.id)+'"><span class="bn">'+(mb?'<span class="cap own">Mother book</span> ':'')+esc(r.b.name)+'</span>'+(mb?'<small class="gtl">'+esc(mbLabels(z).grand)+'</small><b class="'+(t.bal<0?'neg':'')+'">'+money(t.bal)+'</b><small>'+esc(mbLabels(z).carried)+' '+money(r2(t.bal-r.end))+'<br>'+esc(mbLabels(z).own)+' '+money(r.end)+'</small>':'<b class="'+(r.end<0?'neg':'')+'">'+money(r.end)+'</b>')+'<small>In '+money(r.T.i)+' · Out '+money(r.T.o)+(r.T.w?' · Profit share '+money(r.T.w):'')+(r.T.lg||r.T.lr?' · Loans '+money(r2(r.T.lr-r.T.lg)):'')+(ms.length?' · Shared with '+plural(ms.length,'person').replace('persons','people'):'')+'</small></button>'+(mb||sh?'':'<button type="button" class="btn sm" data-moveb="'+esc(r.b.id)+'">Move</button>')+'</div>'}).join('')
     :'<p class="sec">No books in this business yet. Add a new book, or move one of your books here.</p>'}
 /* moving a book with loans still due to books of its business would leave a loan the new rule does not allow.
    It is never changed or removed: the owner is told and decides. */
@@ -777,8 +824,8 @@ function draw(){
   document.body.dataset.page=S.page;{const z=bizOf(book);$('#crumb').textContent='‹ '+(z?z.name:'All businesses')}{const mb=$('#mvBtn');if(mb)mb.hidden=!book||!mine(book)||isMother(book);const ml=$('#mlBtn');if(ml)ml.hidden=!book||!mine(book);const mh=$('#mlHome');if(mh)mh.hidden=!movesAll().length}$('#homeV').hidden=S.page!=='home';$('#bizV').hidden=S.page!=='biz';
   if(S.page==='home')drawHome();else if(S.page==='biz')drawBiz();
   $('#bookName').textContent=book?book.name:(S.mode==='wait'?'Loading…':'No book yet');
-  const shMs=book&&SV.user?bookMembers(book):[],shared=!!book&&(!mine(book)||shMs.length>0),PP=shared?people():null;
-  const PO=partyOnly(book);$('#bookSub').textContent=!book?'Switch book':PO?'Shared by '+(PP.get(book.owner)||'someone')+' · only '+partyList(PO).join(', '):!mine(book)?'Shared by '+(PP.get(book.owner)||'someone'):shMs.length?'Shared with '+(shMs.length===1?'1 person':shMs.length+' people'):'Switch book';
+  const shMs=book&&SV.user?bookMembers(book):[],shPs=book&&SV.user?bookPartners(book):[],shared=!!book&&(!mine(book)||shMs.length>0||shPs.length>0),PP=shared?people():null;
+  const PO=partyOnly(book);$('#bookSub').textContent=!book?'Switch book':PO?'Shared by '+(PP.get(book.owner)||'someone')+' · only '+partyList(PO).join(', '):!mine(book)?'Shared by '+(PP.get(book.owner)||(myPartnerRows().find(m=>m.biz_owner===book.owner)||{}).owner_name||'someone')+(partnerBook(book)?' · partner':''):shMs.length?'Shared with '+(shMs.length===1?'1 person':shMs.length+' people'):'Switch book';
   {const z=bizOf(book),sub=$('#bookSub');if(S.page==='home'){$('#bookName').textContent='Cash Book';sub.textContent='All businesses'}else if(S.page==='biz'){const zz=bizGet(S.bizId);$('#bookName').textContent=zz?zz.name:'Business';sub.textContent='Business'}else if(z&&!PO&&mine(book))sub.textContent=(isMother(book)?'Mother book · ':'')+z.name+(shMs.length?' · shared with '+shMs.length:'')}
   const loading=S.mode==='wait'||(!S.got.b&&!books.length);
   const {L,F,tin,tout,twd,tlg,tlr}=view();const G=!!(S.f.all&&S.f.q.trim());
@@ -820,7 +867,8 @@ function draw(){
       for(const m of ms){const isMe=m.member_id===me;
         rows.push(row(isMe?'You':whoName(m),(own&&m.member_name&&m.member_email?esc(m.member_email):'')+'<span class="cap '+(m.scope==='party'?'pty':'all')+'">'+esc(capText(m))+'</span>',
           '',own?(APP?'<button type="button" class="btn sm" data-chg="'+esc(m.member_id)+'">Change</button>':'')+'<button type="button" class="btn sm dan" data-disc="'+esc(m.member_id)+'">Disconnect</button>':''))}
-      const n=shMs.length,hd=own?'Shared with '+(n===1?'1 person':n+' people'):PO?'Shared with you for one party':'Shared with you';
+      for(const m of shPs)if(!shMs.some(x=>x.member_id===m.member_id&&x.scope==='all'))rows.push(row(m.member_id===me?'You':whoName(m),(own&&m.member_name&&m.member_email?esc(m.member_email):'')+'<span class="cap all">Partner · whole business</span>',''));
+      const n=new Set([...shMs,...shPs].map(m=>m.member_id)).size,hd=own?'Shared with '+(n===1?'1 person':n+' people'):PO?'Shared with you for one party':partnerBook(book)?'Shared with you as a partner':'Shared with you';
       h='<div class="pph"><b>'+esc(hd)+'</b>'+(own&&APP?'<button type="button" class="tglink" data-share="'+esc(book.id)+'">+ Add person</button>':'')+'</div>'+rows.join('');
       if(PO)h+='<p class="pnote">The owner chose to show you only these entries, so other people in this book are not listed.</p>'}
     pe.hidden=!h;if(pe.dataset.h!==h){pe.innerHTML=h;pe.dataset.h=h}}
@@ -945,7 +993,7 @@ function ask({title,text='',input=null,select=null,ok='OK',alt=null,danger=false
 
 /* ---------- loans between books: Loan given in one book and Loan received in the other, entered once.
    A repayment is a pair too (Loan repaid / Repayment received), linked to its loan as loanLink:repaymentId. ---------- */
-const bookWritable=b=>!!b&&(mine(b)||((m=>m&&m.scope==='all')(myAccess(b))));
+const bookWritable=b=>!!b&&(mine(b)||partnerBook(b)||((m=>m&&m.scope==='all')(myAccess(b))));
 const loanOf=link=>String(link||'').split(':')[0];
 function loanPair(e){if(!e||!e.link)return null;for(const x of S.entries.values())if(x.link===e.link&&x.id!==e.id&&x.book!==e.book&&isLoan(x.type)&&isIn(x.type)!==isIn(e.type))return x;return null}
 function loanStatement(bookId){const es=[...S.entries.values()].filter(e=>e.book===bookId&&isLoan(e.type));
@@ -1127,7 +1175,7 @@ function drawBooks(){
   const groups=[];const add=(key,title,list)=>{if(list.length)groups.push({key,title,list})};
   if(cz)add(cz.id,cz.name,bs.filter(b=>mine(b)&&b.biz===cz.id));
   for(const z of bizList())if(!cz||z.id!==cz.id)add(z.id,z.name,bs.filter(b=>mine(b)&&b.biz===z.id));
-  add('',bizList().length?'Not in a business':'',bs.filter(b=>mine(b)&&!bizGet(b.biz)));add('~','Shared with you',bs.filter(b=>!mine(b)));
+  add('',bizList().length?'Not in a business':'',bs.filter(b=>mine(b)&&!bizGet(b.biz)));for(const z of sharedBizList())add(z.id,z.name+' · shared by '+z.ownerName,bizBooks(z.id));add('~','Shared with you',bs.filter(b=>!mine(b)&&!partnerBook(b)));
   const one=b=>{const L=ledger(b.id),own=mine(b),ms=SV.user?bookMembers(b):[];
     const mya=!own?myAccess(b):null,nm=ms.map(m=>(m.member_id===myId()?'you':whoName(m))+' ('+capText(m,true)+')');
     const tag=(!own?' · Shared by '+(P.get(b.owner)||'someone')+(mya?' · you see '+capText(mya,true):''):ms.length?' · Shared with '+(nm.length>3?nm.slice(0,3).join(', ')+' and '+(nm.length-3)+' more':nm.join(', ')):'');
@@ -1135,7 +1183,7 @@ function drawBooks(){
     (b.id===S.cur&&S.page==='book'?'':'<button class="btn sm pri" data-open="'+esc(b.id)+'">Open</button>')+
     (SV.user&&APP?'<button class="btn sm" data-share="'+esc(b.id)+'">'+(own?'Share':'People')+'</button>':'')+
     (own&&bizList().length&&!isMother(b)?'<button class="btn sm" data-moveb="'+esc(b.id)+'">Move</button>':'')+(own?'<button class="btn sm" data-ren="'+esc(b.id)+'">Rename</button>':'')+'<button class="btn sm" data-dup="'+esc(b.id)+'">Duplicate</button>'+
-    (own&&isMother(b)?'':own?'<button class="btn sm dan" data-delb="'+esc(b.id)+'">Delete forever</button>':'<button class="btn sm dan" data-leave="'+esc(b.id)+'">Leave</button>')+'</div>'};
+    (own&&isMother(b)?'':own?'<button class="btn sm dan" data-delb="'+esc(b.id)+'">Delete forever</button>':partnerBook(b)&&!myAccess(b)?'':'<button class="btn sm dan" data-leave="'+esc(b.id)+'">Leave</button>')+'</div>'};
   $('#bl').innerHTML=bs.length?groups.map(g=>(g.title?'<div class="bgh">'+(g.key&&g.key!=='~'?'<button type="button" class="tglink" data-bizgo="'+esc(g.key)+'">'+esc(g.title)+' ›</button>':'<b>'+esc(g.title)+'</b>')+'</div>':'')+g.list.map(one).join('')).join(''):'<p class="sec">No books yet. Add one below.</p>'}
 async function createBook(name,bizId){name=String(name||'').trim();if(!name)return;if(bizId===undefined)bizId=S.page==='biz'?S.bizId:(bizOf(S.books.get(S.cur))||{}).id||'';
   if(sameCi(bookList().map(b=>b.name),name)){const r=await ask({title:'A book with this name exists',text:'You already have a book called '+name+'. Create another one anyway?',ok:'Create anyway'});if(!r)return}
@@ -1160,7 +1208,7 @@ function drawSettings(){
   }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Cash Book is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
       '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Cash Book from its new icon and sign in once more.</li></ol>')+
-      '<p>Cash Book website, version 1.21</p></div>'}
+      '<p>Cash Book website, version 1.22</p></div>'}
   else if(DESK){el.innerHTML='<div class="sec"><h3>Cash Book for Windows</h3><p>You are using the Windows app, version 1.8. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
   else if(AND){el.innerHTML='<div class="sec"><h3>Cash Book for Android</h3><p>You are using the installed Android app, version 1.8. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
   else{
@@ -1444,6 +1492,7 @@ $('#bookBtn').onclick=()=>{drawBooks();$('#bd').showModal()};
 $('#crumb').onclick=()=>{const z=bizOf(S.books.get(S.cur));if(z)openBiz(z.id);else goHome()};
 $('#newBiz').onclick=newBiz;$('#bizRen').onclick=renBiz;$('#bizDel').onclick=delBiz;$('#bizMove').onclick=moveHere;
 $('#bizBs').onclick=()=>openBs(S.bizId);
+$('#bizV').addEventListener('click',e=>{const t=e.target.closest('#bizPAdd,[data-bpdisc],[data-bpleave]');if(!t)return;if(t.id==='bizPAdd')addPartner();else if(t.dataset.bpdisc)removePartner(t.dataset.bpdisc,false);else removePartner(myId(),true)});
 $('#bsDate').onchange=e=>{const v=e.target.value;if(/^\d{4}-\d{2}-\d{2}$/.test(v))bsSet({asOn:v})};
 $('#bsForm').onchange=e=>bsSet({form:e.target.value});
 $('#bsSave').onclick=bsSaveNow;$('#bsBack').onclick=()=>{BSV.sid='';drawBs()};
