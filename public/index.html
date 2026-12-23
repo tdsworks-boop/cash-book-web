@@ -411,6 +411,29 @@ dialog.pvd .dbody>*+*{margin-top:14px}
 .cap.own{background:var(--accSoft)}.cap.all{background:rgba(22,163,74,.14);color:var(--in)}.cap.pty{background:var(--lnSoft);color:var(--ln)}
 .pnote{margin:0;color:var(--mute);font-size:13px}
 .nm small .cap{display:table;margin-top:4px}
+/* 1.19: businesses above books */
+body[data-page=home] .layout,body[data-page=biz] .layout,body[data-page=home] .dock,body[data-page=biz] .dock{display:none}
+.pagev{padding-top:18px;padding-bottom:40px;display:grid;gap:16px;align-content:start}.pagev[hidden]{display:none}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.ph h1{margin:0;font:800 clamp(24px,6vw,32px)/1.15 var(--fd);overflow-wrap:anywhere;min-width:0}
+.ph h2{margin:0;font:800 19px var(--fd)}.ph2{margin-top:6px}.phb{display:flex;gap:8px;flex-wrap:wrap}
+.bcards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.bcard,.bbo{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px 18px;box-shadow:var(--sh1);min-width:0}
+.bcard:focus-visible,.bbo:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.bcard .bn,.bbo .bn{font-weight:800;font-size:18px;overflow-wrap:anywhere}.bcard b{font:800 clamp(24px,7vw,30px) var(--fd);color:var(--in)}.bcard b.neg,.bbo b.neg{color:var(--out)}
+.bcard small,.bbo small{color:var(--mute);font-size:13px;line-height:1.4}
+.bbooks{display:grid;gap:10px}.bbook{display:flex;gap:8px;align-items:center}.bbook .bbo{flex:1;padding:12px 14px;border-radius:16px}.bbo b{font:800 20px var(--fd)}
+.bempty h3{margin:0 0 6px}.bempty p{margin:0;color:var(--mute)}
+.bback{justify-self:start;margin:0;padding:6px 2px;min-height:40px}
+.bznote{margin:10px 0 0;font-size:13px;color:var(--mute)}
+.bhero .tot{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.pchips{display:flex;flex-wrap:wrap;gap:8px}.pchips small{color:var(--mute)}
+.pchip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-weight:700}
+.pchip.on{background:var(--lnSoft);color:var(--ln);border-color:var(--ln)}
+.crumb{display:none;margin:0 0 6px;padding:4px 2px;min-height:40px;text-align:left}
+body[data-page=book] .crumb{display:block}
+.bgh{margin:8px 2px 0;font-size:14px}.bgh .tglink{margin:0;padding:4px 0;min-height:36px;font-size:15px}.bgh b{color:var(--mute)}
+.mlr .nm{font-weight:800}.mlw{display:block;font-weight:600;font-size:14px;margin-top:3px}.mlw small{color:var(--mute);font-weight:500}
+#mlHome{justify-self:start}
 /* ---------- website: iPhone Safari ---------- */
 .wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 @media(min-width:720px){.wrap{padding-left:max(24px,env(safe-area-inset-left));padding-right:max(24px,env(safe-area-inset-right))}}
@@ -445,8 +468,26 @@ dialog{overscroll-behavior:contain}
   <button class="ib" id="setBtn" aria-label="Settings"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" stroke="currentColor" stroke-width="2" fill="none"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" stroke="currentColor" stroke-width="1.8" fill="none"/></svg><span class="lbl">Settings</span></button>
 </div></header>
 
+<section id="homeV" class="wrap pagev" hidden>
+  <div class="ph"><h1>Your businesses</h1><button type="button" class="btn pri" id="newBiz">+ New business</button></div>
+  <div id="bizCards" class="bcards"></div>
+  <div id="looseSec"></div>
+  <div id="sharedSec"></div>
+  <button type="button" class="tglink" id="mlHome" hidden>Moved entries</button>
+</section>
+<section id="bizV" class="wrap pagev" hidden>
+  <button type="button" class="tglink bback" data-home>‹ All businesses</button>
+  <div class="ph"><h1 id="bizName">Business</h1><div class="phb"><button type="button" class="btn sm" id="bizRen">Rename</button><button type="button" class="btn sm dan" id="bizDel">Delete</button></div></div>
+  <section class="hero bhero"><div class="hgrid">
+    <div class="net"><span>Business balance</span><b id="bzNet">₹0.00</b><small id="bzSub">All books</small></div>
+    <div><div class="tot" id="bzTot"></div><div id="bzTgt" class="tgt"></div></div>
+  </div></section>
+  <div class="ph ph2"><h2>Books</h2><div class="phb"><button type="button" class="btn sm" id="bizMove">Move a book here</button><button type="button" class="btn sm pri" id="bizNewBook">+ New book</button></div></div>
+  <div id="bizBooks" class="bbooks"></div>
+</section>
 <div class="wrap layout">
 <aside class="side">
+  <button type="button" class="tglink crumb" id="crumb">‹ All businesses</button>
   <section class="hero"><div class="hgrid">
     <div class="net"><span id="netLbl">Net balance</span><b id="net">₹0.00</b><small id="rangeLbl">All entries</small></div>
     <div>
@@ -468,7 +509,7 @@ dialog{overscroll-behavior:contain}
     <div class="tools">
       <button class="btn" id="fBtn" aria-expanded="false" aria-controls="filters">Filters <span class="badge" id="fCount" hidden>0</span></button>
       <div class="mwrap"><button class="btn" id="xBtn" aria-haspopup="true" aria-expanded="false" aria-label="More actions">More</button>
-        <div class="menu" id="xMenu" hidden><button id="selBtn"><i>✓</i>Select entries</button><button id="trBtn"><i>⇄</i>Loan to another book</button><button id="xPdf"><i>PDF</i>PDF report</button><button id="xXls"><i>XLSX</i>Excel report</button><button id="xCsv"><i>CSV</i>CSV file</button></div></div>
+        <div class="menu" id="xMenu" hidden><button id="selBtn"><i>✓</i>Select entries</button><button id="trBtn"><i>⇄</i>Loan to another book</button><button id="mvBtn"><i>▦</i>Move to a business</button><button id="mlBtn"><i>↪</i>Moved entries</button><button id="xPdf"><i>PDF</i>PDF report</button><button id="xXls"><i>XLSX</i>Excel report</button><button id="xCsv"><i>CSV</i>CSV file</button></div></div>
     </div>
   </div>
   <div class="filters" id="filters">
@@ -505,6 +546,7 @@ dialog{overscroll-behavior:contain}
     <label class="fl">Amount (you can type sums like 1200+350)<input id="eAmt" inputmode="decimal" autocomplete="off" placeholder="0"></label>
     <div id="calc" class="hint"></div>
     <div class="row2"><label class="fl">Date<input id="eDate" type="date"></label><label class="fl">Time<input id="eTime" type="time"></label></div>
+    <label class="fl" id="eBookL" hidden>Book<select id="eBook" class="inp"></select><small id="eBookH" style="margin:2px 0 0;color:var(--mute);font-size:13px"></small></label>
     <label class="fl">Party name<input id="eParty" list="pl" autocomplete="off" maxlength="80" placeholder="Who paid you, or whom you paid"></label>
     <label class="fl">Remark<textarea id="eNote" maxlength="200" rows="2" placeholder="Item, bill number or other details"></textarea></label>
     <label class="fl">Category<input id="eCat" list="cl" autocomplete="off" maxlength="60" placeholder="Pick one or type a new one"></label>
@@ -595,14 +637,19 @@ dialog{overscroll-behavior:contain}
   <div class="dh"><h2 id="shT">Share book</h2><button type="button" class="ib" data-close>Close</button></div>
   <div class="dbody"><div id="shBody"></div>
     <form id="shF" hidden style="display:grid;gap:12px">
-      <div class="fl"><span>What they can see</span><div class="seg" id="shAcc"><button type="button" data-acc="all" class="on in">Whole book</button><button type="button" data-acc="party">One party only</button></div></div>
-      <div id="shPty" hidden style="display:grid;gap:10px"><label class="fl">Party they can see<input id="shP" class="inp" list="pl" autocomplete="off" placeholder="For example Steel supplier"></label>
-        <label style="display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px"><input type="checkbox" id="shAdd" style="width:22px;height:22px"> Let them add entries for this party</label>
-        <p style="margin:0;color:var(--mute);font-size:14px">They see only entries with this party, and their totals. Not the rest of the book, its targets or other people.</p></div>
+      <div class="fl"><span>What they can see</span><div class="seg" id="shAcc"><button type="button" data-acc="all" class="on in">Whole book</button><button type="button" data-acc="party">Chosen parties</button></div></div>
+      <div id="shPty" hidden style="display:grid;gap:10px"><div class="fl"><span>Parties they can see</span><div id="shPl" class="pchips"></div><div class="addrow"><input id="shP" class="inp" list="pl" autocomplete="off" placeholder="Another party, e.g. Steel supplier" aria-label="Add a party"><button type="button" class="btn" id="shPAdd">Add</button></div></div>
+        <label style="display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px"><input type="checkbox" id="shAdd" style="width:22px;height:22px"> Let them add entries for these parties</label>
+        <p style="margin:0;color:var(--mute);font-size:14px">They see only entries with these parties, and their totals. Not the rest of the book, its targets or other people.</p></div>
       <div class="addrow"><input id="shE" class="inp" type="email" autocomplete="off" placeholder="Their Cash Book account email" aria-label="Email of the person to add"><button class="btn pri" id="shGo">Add person</button></div>
-      <p style="margin:0;color:var(--mute);font-size:13px">To change someone's access, add their email again with the new choice. Disconnect removes them at once; your entries stay.</p>
+      <p style="margin:0;color:var(--mute);font-size:13px">Use Change on a person to change what they see. Disconnect removes them at once; your entries stay.</p>
     </form>
     <div id="shM" class="err" role="alert"></div></div>
+</dialog>
+
+<dialog id="mld">
+  <div class="dh"><h2>Moved entries</h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody"><p class="pnote">Every entry moved from one book to another, newest first. Only you see this list, and it cannot be changed.</p><div id="mlB" class="list"></div></div>
 </dialog>
 
 <dialog id="bd">

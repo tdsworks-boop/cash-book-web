@@ -19,7 +19,7 @@ const sameCi=(list,v)=>list.find(x=>x.toLowerCase()===String(v).toLowerCase());
 
 const DEF={cats:['Sales','Salary','Fees received','Profit share','Rent','Food','Travel','Fuel','Electricity','Phone and internet','Office','Materials','Shopping','Medical','Education','Household','Other'],modes:['Cash','Bank transfer','UPI','Card','Cheque'],parties:[]};
 const S={db:null,uid:null,mode:'wait',books:new Map(),entries:new Map(),ptg:new Map(),settings:JSON.parse(JSON.stringify(DEF)),setReady:false,got:{b:false,e:false},cur:null,
-  f:{q:'',dur:'all',type:'',cat:'',mode:'',party:'',from:'',to:''},tab:'entries',rep:'daily',sel:new Set(),selecting:false,limit:300,dl:null,assets:null,desktop:null,noSave:false,sTab:'cats'};
+  f:{q:'',dur:'all',type:'',cat:'',mode:'',party:'',from:'',to:''},tab:'entries',page:'home',bizId:null,rep:'daily',sel:new Set(),selecting:false,limit:300,dl:null,assets:null,desktop:null,noSave:false,sTab:'cats'};
 try{const p=JSON.parse(localStorage.getItem('cb.prefs')||'{}');if(p.cur)S.cur=p.cur;if(p.rep)S.rep=p.rep;if(p.f)for(const k of ['dur','type','cat','mode','party','from','to'])if(typeof p.f[k]==='string')S.f[k]=p.f[k]}catch(e){}
 function savePrefs(){try{const {q,...f}=S.f;localStorage.setItem('cb.prefs',JSON.stringify({cur:S.cur,rep:S.rep,f}))}catch(e){}}
 
@@ -32,8 +32,8 @@ function toast(msg,undo){let t=$('.toast');if(!t){t=document.createElement('div'
 /* ---------- storage ---------- */
 let LK='cb.local.v1';
 const pk=s=>String(s||'').trim().toLowerCase();
-function loadLocal(){S.lsCur='';try{const o=JSON.parse(localStorage.getItem(LK)||'null');if(o){S.books=new Map((o.books||[]).map(b=>[b.id,b]));S.entries=new Map((o.entries||[]).map(e=>[e.id,e]));S.ptg=new Map((o.ptg||[]).filter(p=>p&&p.book&&pk(p.party)).map(p=>[p.book+'|'+pk(p.party),p]));if(o.settings)S.settings=o.settings;S.lsCur=o.cur||''}}catch(e){}}
-function saveLocal(){if(S.noSave)return;try{localStorage.setItem(LK,JSON.stringify({books:[...S.books.values()],entries:[...S.entries.values()],ptg:[...S.ptg.values()],settings:S.settings,cur:SV.user?SV.cursor:''}))}catch(e){if(WEB&&SV.user){soon(50);if(!S.lsFull){S.lsFull=true;toast('This browser is out of space, so entries are kept on your server only.')}}else toast('Could not save on this device')}}
+function loadLocal(){S.lsCur='';try{const o=JSON.parse(localStorage.getItem(LK)||'null');if(o){S.books=new Map((o.books||[]).map(b=>[b.id,b]));S.entries=new Map((o.entries||[]).map(e=>[e.id,e]));S.ptg=new Map((o.ptg||[]).filter(p=>p&&p.book&&pk(p.party)).map(p=>[p.book+'|'+pk(p.party),p]));if(o.settings)S.settings=o.settings;S.mloc=Array.isArray(o.moves)?o.moves:[];S.lsCur=o.cur||''}}catch(e){}}
+function saveLocal(){if(S.noSave)return;try{localStorage.setItem(LK,JSON.stringify({books:[...S.books.values()],entries:[...S.entries.values()],ptg:[...S.ptg.values()],settings:S.settings,moves:S.mloc||[],cur:SV.user?SV.cursor:''}))}catch(e){if(WEB&&SV.user){soon(50);if(!S.lsFull){S.lsFull=true;toast('This browser is out of space, so entries are kept on your server only.')}}else toast('Could not save on this device')}}
 const C={};
 function refs(){const base='data/users/'+S.uid;C.books=S.db.collection(base+'/lists/books');C.entries=S.db.collection(base+'/lists/entries');C.set=S.db.collection(base).doc('settings')}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -45,7 +45,7 @@ const store={
   putPtg(p){const k=p.book+'|'+pk(p.party);S.ptg.set(k,p);render();saveLocal();Q('p',k)},
   delPtg(k){const old=S.ptg.get(k);if(!old)return;S.ptg.delete(k);render();saveLocal();Q('p',k,old)},
   async delBook(id){for(const k of [...S.ptg.keys()])if(k.startsWith(id+'|'))S.ptg.delete(k);const old=S.books.get(id);S.books.delete(id);render();if(S.mode==='cloud')await w(()=>C.books.doc(id).delete());else{saveLocal();Q('b',id,old)}},
-  async putEntry(e){if(!canWrite(e)){toast('This book is shared with you for viewing only.');throw new Error('view only')}S.entries.set(e.id,e);render();if(S.mode==='cloud')await w(()=>C.entries.doc(e.id).set(e));else{saveLocal();Q('e',e.id)}},
+  async putEntry(e){if(!canWrite(e)){const m=partyOnly(S.books.get(e.book));toast(m&&m.can_add?'You can add entries only for '+partyList(m).join(', ')+'.':'This book is shared with you for viewing only.');throw new Error('view only')}S.entries.set(e.id,e);render();if(S.mode==='cloud')await w(()=>C.entries.doc(e.id).set(e));else{saveLocal();Q('e',e.id)}},
   async delEntry(id){const old=S.entries.get(id);if(old&&!canWrite(old)){toast('This book is shared with you for viewing only.');throw new Error('view only')}S.entries.delete(id);render();if(S.mode==='cloud')await w(()=>C.entries.doc(id).delete());else{saveLocal();Q('e',id,old)}},
   async putSettings(){render();if(S.mode==='cloud'){if(!S.setReady){toast('Settings are still loading. Try again in a moment.');return}await w(()=>C.set.set(S.settings))}else{saveLocal();Q('s','s')}}
 };
@@ -59,7 +59,7 @@ function subscribe(){
   const fail=()=>{clearTimeout(timer);note.textContent='Your saved books could not be reached right now. Reopen the app in a little while.';note.hidden=false};
   C.books.onSnapshot(s=>{S.books=new Map(s.docs.map(d=>[d.id,d.data()]));if(!s.metadata.fromCache)S.got.b=true;done();render()},fail);
   C.entries.onSnapshot(s=>{S.entries=new Map(s.docs.map(d=>[d.id,d.data()]));if(!s.metadata.fromCache)S.got.e=true;done();render()},fail);
-  C.set.onSnapshot(s=>{if(s.exists){const d=s.data();S.settings={cats:[...(d.cats||DEF.cats)],modes:[...(d.modes||DEF.modes)],parties:[...(d.parties||[])]}}if(!s.metadata.fromCache)S.setReady=true;render()},()=>{});
+  C.set.onSnapshot(s=>{if(s.exists){const d=s.data();S.settings={cats:[...(d.cats||DEF.cats)],modes:[...(d.modes||DEF.modes)],parties:[...(d.parties||[])],biz:Array.isArray(d.biz)?d.biz:[]}}if(!s.metadata.fromCache)S.setReady=true;render()},()=>{});
 }
 
 /* ---------- server sync (Supabase): sign-in, profiles and per-user data ---------- */
@@ -80,9 +80,9 @@ const pending=()=>Object.keys(SV.out).length;
 const myId=()=>SV.user&&SV.user.id;
 const ownerOf=b=>(b&&b.owner)||myId();
 const mine=b=>!b||!b.owner||b.owner===myId();
-const bRow=(b,del)=>{const r={user_id:myId(),id:String(b.id),name:String(b.name||'Book').slice(0,60),created:Math.round(+b.created)||null,deleted:!!del};if(!SV.noTargets&&SV.tgtTable!==true){r.recv_target=+b.tin>0?r2(+b.tin):null;r.exp_budget=+b.tout>0?r2(+b.tout):null}return r};
+const bRow=(b,del)=>{const r={user_id:myId(),id:String(b.id),name:String(b.name||'Book').slice(0,60),created:Math.round(+b.created)||null,deleted:!!del};if(!SV.noBiz)r.business=b.biz?String(b.biz).slice(0,40):null;if(!SV.noTargets&&SV.tgtTable!==true){r.recv_target=+b.tin>0?r2(+b.tin):null;r.exp_budget=+b.tout>0?r2(+b.tout):null}return r};
 const eRow=(e,del,owner)=>({...(SV.noKind?{}:{kind:e.type==='wd'||isLoan(e.type)?e.type:'',link:String(e.link||'')}),user_id:owner,id:String(e.id),book:String(e.book||''),type:isIn(e.type)?'in':'out',amt:Math.max(0,r2(+e.amt||0)),date:/^\d{4}-\d{2}-\d{2}$/.test(e.date)?e.date:ymd(new Date()),time:String(e.time||''),party:String(e.party||'').slice(0,80),note:String(e.note||'').slice(0,200),cat:String(e.cat||'').slice(0,80),mode:String(e.mode||'').slice(0,80),att:String(e.att||''),att_type:String(e.attType||''),created:Math.round(+e.created)||null,updated:Math.round(+e.updated)||null,deleted:!!del});
-const fromB=(r,prev)=>({id:r.id,name:r.name,created:+r.created||0,owner:r.user_id,tin:(r.recv_target!==undefined&&SV.tgtTable!==true)?(r.recv_target==null?null:+r.recv_target):(prev?prev.tin:null),tout:(r.exp_budget!==undefined&&SV.tgtTable!==true)?(r.exp_budget==null?null:+r.exp_budget):(prev?prev.tout:null)});
+const fromB=(r,prev)=>({id:r.id,name:r.name,created:+r.created||0,owner:r.user_id,biz:r.business!==undefined?(r.business||''):(prev&&prev.biz||''),tin:(r.recv_target!==undefined&&SV.tgtTable!==true)?(r.recv_target==null?null:+r.recv_target):(prev?prev.tin:null),tout:(r.exp_budget!==undefined&&SV.tgtTable!==true)?(r.exp_budget==null?null:+r.exp_budget):(prev?prev.tout:null)});
 const fromE=r=>({id:r.id,book:r.book,type:['wd','lg','rp'].includes(r.kind)&&r.type==='out'||['lr','rr'].includes(r.kind)&&r.type==='in'?r.kind:r.type,link:r.link||'',amt:+r.amt,date:r.date,time:r.time||'',party:r.party||'',note:r.note||'',cat:r.cat||'',mode:r.mode||'',att:r.att||'',attType:r.att_type||'',created:+r.created||0,updated:+r.updated||0,by:r.created_by||r.user_id||'',srv:{o:r.user_id,b:r.book,i:r.id}});
 function entryOwner(e){const b=S.books.get(e.book);if(b)return ownerOf(b);return (e.srv&&e.srv.i===e.id&&e.srv.o)||myId()}
 const cleanAdds=a=>(Array.isArray(a)?a:[]).filter(x=>x&&+x.amt>0).slice(0,300).map(x=>({id:String(x.id||newId()).slice(0,40),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:'',amt:r2(+x.amt),note:String(x.note||'').slice(0,120)}));
@@ -100,6 +100,7 @@ async function push(){
     if(cur)done.push([cur,ow])}
   const up=async(t,rows)=>{for(let i=0;i<rows.length;i+=400){let part=rows.slice(i,i+400);let {error}=await SV.sb.from(t).upsert(part,{onConflict:'user_id,id'});
     if(error&&t==='cb_entries'&&/kind|link/.test(error.message||'')&&!SV.noKind){SV.noKind=true;part=part.map(({kind,link,...x})=>x);({error}=await SV.sb.from(t).upsert(part,{onConflict:'user_id,id'}))}
+    if(error&&t==='cb_books'&&/business/.test(error.message||'')&&!SV.noBiz){SV.noBiz=true;part=part.map(({business,...x})=>x);({error}=await SV.sb.from(t).upsert(part,{onConflict:'user_id,id'}))}
     if(error&&t==='cb_books'&&/recv_target|exp_budget/.test(error.message||'')){SV.noTargets=true;part=part.map(({recv_target,exp_budget,...x})=>x);({error}=await SV.sb.from(t).upsert(part,{onConflict:'user_id,id'}))}
     if(error)throw error}};
   await up('cb_books',bs);
@@ -117,7 +118,11 @@ async function push(){
       if(r.error){if(/cb_party_targets|schema cache|does not exist|42P01|PGRST20/i.test((r.error.message||'')+(r.error.code||''))){SV.ptTable=false;break}throw r.error}
       if(cur){cur.sv=true;pd=true}}
     if(pd)saveLocal()}
-  if(st){const s=S.settings;const {error}=await SV.sb.from('cb_settings').upsert({user_id:myId(),cats:s.cats,modes:s.modes,parties:s.parties},{onConflict:'user_id'});if(error)throw error}
+  if(st){const s=S.settings;
+    if(!SV.noBiz){const {data:cur,error:e0}=await SV.sb.from('cb_settings').select('businesses').eq('user_id',myId()).maybeSingle();if(e0&&/businesses/.test(e0.message||''))SV.noBiz=true;else if(e0)throw e0;else s.biz=mergeBiz(cur&&Array.isArray(cur.businesses)?cur.businesses:[],bizAll())}
+    let {error}=await SV.sb.from('cb_settings').upsert({user_id:myId(),cats:s.cats,modes:s.modes,parties:s.parties,...(SV.noBiz?{}:{businesses:bizAll()})},{onConflict:'user_id'});
+    if(error&&/businesses/.test(error.message||'')&&!SV.noBiz){SV.noBiz=true;({error}=await SV.sb.from('cb_settings').upsert({user_id:myId(),cats:s.cats,modes:s.modes,parties:s.parties},{onConflict:'user_id'}))}
+    if(error)throw error}
   for(const [e,ow] of done){e.srv={o:ow,b:e.book,i:e.id};if(!e.by)e.by=myId()}
   for(const [key,o] of items)if(SV.out[key]&&SV.out[key].v===o.v)delete SV.out[key];
   if(done.length)saveLocal();
@@ -136,10 +141,12 @@ async function pullMembers(){
   return S.members}
 function people(){const m=new Map();for(const r of S.members||[]){m.set(r.member_id,r.member_name||r.member_email);m.set(r.book_owner,r.owner_name||r.owner_email)}if(SV.user)m.set(myId(),'You');return m}
 function myAccess(b){if(!b||mine(b)||!SV.user)return null;return (S.members||[]).find(m=>m.book_owner===b.owner&&m.book_id===b.id&&m.member_id===myId())||null}
+function partyList(m){if(!m)return [];const a=Array.isArray(m.parties)&&m.parties.length?m.parties:[m.party];const out=[];for(const x of a){const v=String(x||'').trim();if(v&&!out.some(y=>pk(y)===pk(v)))out.push(v)}return out}
+function partyOK(m,party){return partyList(m).some(p=>pk(p)===pk(party))}
 function partyOnly(b){const m=myAccess(b);return m&&m.scope==='party'?m:null}
 const samePartyName=(a,b)=>String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase();
-function canWrite(e){const b=S.books.get(e.book),m=partyOnly(b);return !m||(m.can_add&&samePartyName(e.party,m.party))}
-function capText(m,short){if(m.scope==='party')return short?m.party+' only':'Only entries for '+m.party+(m.can_add?' · can add':' · view only');return short?'whole book':'Whole book · can add and edit'}
+function canWrite(e){const b=S.books.get(e.book),m=partyOnly(b);return !m||(m.can_add&&partyOK(m,e.party))}
+function capText(m,short){if(m.scope==='party'){const L=partyList(m),t=L.length>2&&short?L.slice(0,2).join(', ')+' and '+(L.length-2)+' more':L.join(', ');return short?t+' only':'Only entries for '+t+(m.can_add?' · can add':' · view only')}return short?'whole book':'Whole book · can add and edit'}
 function whoName(m){return m.member_name||m.member_email||'Someone'}
 function bookMembers(b){const o=ownerOf(b);return (S.members||[]).filter(m=>m.book_owner===o&&m.book_id===b.id)}
 async function pull(){
@@ -157,11 +164,18 @@ async function pull(){
   }
   if(mem){
     const me=myId(),keys=new Set(mem.filter(m=>m.member_id===me).map(m=>m.book_owner+'|'+m.book_id));
-    for(const key of keys){const [o,bid]=key.split('|');const l=S.books.get(bid);if(l&&ownerOf(l)===o)continue;
+    let osig={};try{osig=JSON.parse(localStorage.getItem(uk('msig'))||'{}')||{}}catch(e){}const nsig={};
+    for(const m of mem)if(m.member_id===me)nsig[m.book_owner+'|'+m.book_id]=m.scope+'|'+partyList(m).map(pk).sort().join('|')+'|'+(m.can_add?1:0);
+    for(const key of keys){const [o,bid]=key.split('|');const l=S.books.get(bid);if(l&&ownerOf(l)===o&&!(osig[key]!==undefined&&osig[key]!==nsig[key]))continue;
       const {data:bk,error:e1}=await SV.sb.from('cb_books').select('*').eq('user_id',o).eq('id',bid).maybeSingle();if(e1)throw e1;
       if(!bk||bk.deleted)continue;S.books.set(bid,fromB(bk,S.books.get(bid)));ch=true;
       for(let i=0;;i+=1000){const {data,error}=await SV.sb.from('cb_entries').select('*').eq('user_id',o).eq('book',bid).order('id').range(i,i+999);if(error)throw error;
         for(const r of data)applyRow('e',r);if(data.length<1000)break}}
+    for(const b of S.books.values()){if(mine(b))continue;const pm=partyOnly(b);if(!pm)continue;for(const [id,e] of [...S.entries])if(e.book===b.id&&!partyOK(pm,e.party)){S.entries.delete(id);delete SV.out['e:'+id];ch=true}}
+    try{localStorage.setItem(uk('msig'),JSON.stringify(nsig))}catch(e){}
+    SV.chk=SV.chk||{};for(const key of keys){const [o,bid]=key.split('|');const l=S.books.get(bid);if(!l||ownerOf(l)!==o||Date.now()-(SV.chk[key]||0)<120000)continue;
+      const ids=new Set();let okAll=true;for(let i=0;;i+=1000){const {data,error}=await SV.sb.from('cb_entries').select('id,deleted').eq('user_id',o).eq('book',bid).order('id').range(i,i+999);if(error){okAll=false;break}for(const r of data)if(!r.deleted)ids.add(r.id);if(data.length<1000)break}
+      if(!okAll)continue;SV.chk[key]=Date.now();for(const [id,e] of [...S.entries])if(e.book===bid&&!ids.has(id)&&!SV.out['e:'+id]){S.entries.delete(id);ch=true}}
     for(const b of [...S.books.values()])if(!mine(b)&&!keys.has(b.owner+'|'+b.id)){const gone=b.name;dropBookLocal(b.id);ch=true;if(SV.cursor)toast('You no longer have access to '+gone+'. The owner stopped sharing it.')}
   }
   {const {data,error}=await SV.sb.from('cb_book_targets').select('*');
@@ -179,8 +193,13 @@ async function pull(){
         if(b&&mine(b)&&!p.sv){Q('p',k);continue}
         if(!b&&!p.sv)continue;
         S.ptg.delete(k);ch=true}}}
-  if(!SV.out['s:s']){const {data,error}=await SV.sb.from('cb_settings').select('cats,modes,parties').eq('user_id',myId()).maybeSingle();if(error)throw error;
-    if(data){const a=(v,d)=>Array.isArray(v)?v.filter(x=>typeof x==='string'):d;S.settings={cats:a(data.cats,[...DEF.cats]),modes:a(data.modes,[...DEF.modes]),parties:a(data.parties,[])};ch=true}}
+  if(!SV.out['s:s']){let {data,error}=await SV.sb.from('cb_settings').select(SV.noBiz?'cats,modes,parties':'cats,modes,parties,businesses').eq('user_id',myId()).maybeSingle();
+    if(error&&/businesses/.test(error.message||'')&&!SV.noBiz){SV.noBiz=true;({data,error}=await SV.sb.from('cb_settings').select('cats,modes,parties').eq('user_id',myId()).maybeSingle())}
+    if(error)throw error;
+    if(data){const a=(v,d)=>Array.isArray(v)?v.filter(x=>typeof x==='string'):d;const loc=bizAll();
+      S.settings={cats:a(data.cats,[...DEF.cats]),modes:a(data.modes,[...DEF.modes]),parties:a(data.parties,[]),biz:SV.noBiz||!Array.isArray(data.businesses)?loc:mergeBiz(loc,data.businesses)};
+      if(!SV.noBiz&&loc.some(z=>!(data.businesses||[]).some(y=>y&&y.id===z.id&&(+y.upd||0)>=(+z.upd||0))))Q('s','s');ch=true}}
+  try{if(await pullMoves()&&$('#mld').open)drawMoves()}catch(e){}
   if(max)SV.cursor=max;
   if(ch){saveLocal();render()}else render();
   saveOut()}
@@ -188,7 +207,7 @@ function live(){try{if(SV.ch)SV.sb.removeChannel(SV.ch);SV.ch=null;if(!SV.user||
   const kick=()=>soon(700);
   SV.ch=SV.sb.channel('cb-live-'+myId()).on('postgres_changes',{event:'*',schema:'public',table:'cb_entries'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_books'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_book_members'},kick).on('postgres_changes',{event:'*',schema:'public',table:'cb_party_targets'},kick).subscribe()}catch(e){}}
 /* ---------- sharing a book ---------- */
-function openShare(bid){S.shareBook=bid;S.shareAcc='all';for(const x of $('#shAcc').querySelectorAll('button'))x.className=x.dataset.acc==='all'?'on in':'';$('#shPty').hidden=true;$('#shP').value='';$('#shAdd').checked=false;$('#shM').textContent='';$('#shM').className='err';drawShare();if(!$('#shd').open)$('#shd').showModal();if(SV.user&&!SV.busy)sync()}
+function openShare(bid){S.shareBook=bid;S.shareAcc='all';for(const x of $('#shAcc').querySelectorAll('button'))x.className=x.dataset.acc==='all'?'on in':'';$('#shPty').hidden=true;$('#shP').value='';$('#shAdd').checked=false;S.sharePty=[];S.shareEdit=null;$('#shE').readOnly=false;$('#shE').value='';$('#shGo').textContent='Add person';drawPChips();$('#shM').textContent='';$('#shM').className='err';drawShare();if(!$('#shd').open)$('#shd').showModal();if(SV.user&&!SV.busy)sync()}
 function drawShare(){
   const b=S.books.get(S.shareBook),el=$('#shBody');if(!b){$('#shd').close();return}
   $('#shT').textContent=(mine(b)?'Share ':'')+b.name;
@@ -196,23 +215,37 @@ function drawShare(){
   if(SV.noShare){el.innerHTML='<div class="sec"><h3>One more server step</h3><p>Your server needs the shared books update before books can be shared. Run it once in your Supabase SQL Editor.</p></div>';$('#shF').hidden=true;return}
   const P=people(),o=ownerOf(b),ms=bookMembers(b),own=mine(b);
   const row=(name,sub,btn)=>'<div class="li"><span class="nm">'+esc(name)+'<small>'+esc(sub)+'</small></span>'+(btn||'')+'</div>';
-  const po=partyOnly(b);let h='<div class="sec"><p>'+(own?'Add people by the email of their Cash Book account. Choose whether they see the whole book or only one party’s entries.':po?'You can see only the entries for '+po.party+(po.can_add?', and add new ones for them.':'.'):'This book is shared with you. Everyone here sees the same entries.')+'</p><div class="list">';
+  const po=partyOnly(b);let h='<div class="sec"><p>'+(own?'Add people by the email of their Cash Book account. Choose whether they see the whole book or only the entries of parties you pick.':po?'You can see only the entries for '+partyList(po).join(', ')+(po.can_add?', and add new ones for them.':'.'):'This book is shared with you. Everyone here sees the same entries.')+'</p><div class="list">';
   h+='<div class="li"><span class="nm">'+esc(own?'You':(P.get(o)||'Owner'))+'<small><span class="cap own">Owner</span></small></span></div>';
   const sorted=[...ms].sort((a,c)=>(a.scope===c.scope?0:a.scope==='party'?1:-1)||whoName(a).localeCompare(whoName(c)));
-  for(const m of sorted){const me=m.member_id===myId();h+='<div class="li"><span class="nm">'+esc(me?'You':whoName(m))+'<small>'+(own&&m.member_name&&m.member_email?esc(m.member_email):'')+'<span class="cap '+(m.scope==='party'?'pty':'all')+'">'+esc(capText(m))+'</span></small></span>'+(own?'<button type="button" class="btn sm dan" data-unshare="'+esc(m.member_id)+'">Disconnect</button>':me?'<button type="button" class="btn sm dan" data-leave="'+esc(b.id)+'">Leave</button>':'')+'</div>'}
+  for(const m of sorted){const me=m.member_id===myId();h+='<div class="li"><span class="nm">'+esc(me?'You':whoName(m))+'<small>'+(own&&m.member_name&&m.member_email?esc(m.member_email):'')+'<span class="cap '+(m.scope==='party'?'pty':'all')+'">'+esc(capText(m))+'</span></small></span>'+(own?'<button type="button" class="btn sm" data-edit="'+esc(m.member_id)+'">Change</button><button type="button" class="btn sm dan" data-unshare="'+esc(m.member_id)+'">Disconnect</button>':me?'<button type="button" class="btn sm dan" data-leave="'+esc(b.id)+'">Leave</button>':'')+'</div>'}
   if(!ms.length)h+='<p style="margin:6px 2px 0">Not shared with anyone yet.</p>';
   el.innerHTML=h+'</div></div>';$('#shF').hidden=!own}
+function bookParties(bid){const m=new Map();for(const e of S.entries.values())if(e.book===bid&&String(e.party||'').trim()){const v=e.party.trim();if(!m.has(pk(v)))m.set(pk(v),v)}for(const x of S.sharePty||[])if(!m.has(pk(x)))m.set(pk(x),x);return [...m.values()].sort((a,b)=>a.localeCompare(b))}
+function drawPChips(){const el=$('#shPl');if(!el)return;const sel=S.sharePty||[],all=bookParties(S.shareBook);
+  el.innerHTML=all.length?all.map(p=>{const on=sel.some(x=>pk(x)===pk(p));return '<button type="button" class="pchip'+(on?' on':'')+'" data-pty="'+esc(p)+'" aria-pressed="'+on+'">'+(on?'✓ ':'')+esc(p)+'</button>'}).join(''):'<small>This book has no parties yet. Type one below.</small>'}
+function togglePty(p,force){const sel=S.sharePty||(S.sharePty=[]);const i=sel.findIndex(x=>pk(x)===pk(p));if(i>=0&&force!==true)sel.splice(i,1);else if(i<0)sel.push(p.trim());drawPChips()}
+function editShare(mid){const b=S.books.get(S.shareBook);const m=(S.members||[]).find(x=>x.book_owner===ownerOf(b)&&x.book_id===b.id&&x.member_id===mid);if(!m)return;
+  S.shareEdit=m;$('#shE').value=m.member_email||'';$('#shE').readOnly=true;S.shareAcc=m.scope==='party'?'party':'all';for(const x of $('#shAcc').querySelectorAll('button'))x.className=x.dataset.acc===S.shareAcc?'on in':'';
+  $('#shPty').hidden=S.shareAcc!=='party';S.sharePty=m.scope==='party'?partyList(m):[];$('#shAdd').checked=!!(m.scope==='party'&&m.can_add);$('#shGo').textContent='Save access for '+(m.member_name||m.member_email);drawPChips();
+  $('#shM').className='ok';$('#shM').textContent='Change what '+(m.member_name||m.member_email)+' can see, then save.';try{$('#shF').scrollIntoView({block:'start',behavior:'smooth'})}catch(e){}}
 async function shareAdd(email){
   const m=$('#shM'),go=$('#shGo');m.className='err';m.textContent='';
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){m.textContent='Type the email address that person signed up with.';return}
   go.disabled=true;
   try{await sync();if(pending()&&SV.out['b:'+S.shareBook])throw new Error('This book has not reached the server yet. Check your connection and try again.');
-    const acc=S.shareAcc||'all',pty=$('#shP').value.trim();
-    if(acc==='party'&&!pty){m.textContent='Choose the party this person can see.';return}
-    let {data,error}=await SV.sb.rpc('cb_share_book',{p_book:S.shareBook,p_email:email,p_scope:acc,p_party:acc==='party'?pty:'',p_can_add:acc==='party'?$('#shAdd').checked:false});
-    if(error&&/function|schema cache|PGRST202/i.test((error.message||'')+(error.code||''))){if(acc==='party')throw new Error('Your server needs the party sharing update before you can share one party only.');({data,error}=await SV.sb.rpc('cb_share_book',{p_book:S.shareBook,p_email:email}))}
+    const acc=S.shareAcc||'all';{const typed=$('#shP').value.trim();if(typed){togglePty(typed,true);$('#shP').value=''}}
+    const pl=acc==='party'?[...(S.sharePty||[])]:[];
+    if(acc==='party'&&!pl.length){m.textContent='Choose the party or parties this person can see.';return}
+    const nf=er=>er&&/function|schema cache|PGRST202/i.test((er.message||'')+(er.code||''));
+    const args={p_book:S.shareBook,p_email:email,p_scope:acc,p_party:pl[0]||'',p_can_add:acc==='party'?$('#shAdd').checked:false};
+    let {data,error}=await SV.sb.rpc('cb_share_book',{...args,p_parties:pl});
+    if(nf(error)){if(pl.length>1)throw new Error('Your server needs the 1.19 update before you can share several parties with one person.');({data,error}=await SV.sb.rpc('cb_share_book',args))}
+    if(nf(error)){if(acc==='party')throw new Error('Your server needs the party sharing update before you can share one party only.');({data,error}=await SV.sb.rpc('cb_share_book',{p_book:S.shareBook,p_email:email}))}
     if(error)throw error;
-    $('#shE').value='';m.className='ok';m.textContent='Added '+((data&&(data.name||data.email))||email)+'. The book shows up on their phone within a minute.';
+    const was=S.shareEdit;S.shareEdit=null;$('#shE').readOnly=false;$('#shGo').textContent='Add person';
+    $('#shE').value='';m.className='ok';m.textContent=was?'Saved. '+((data&&(data.name||data.email))||email)+' now sees '+(acc==='party'?'only '+pl.join(', '):'the whole book')+'. Their phone updates at its next sync.':'Added '+((data&&(data.name||data.email))||email)+'. The book shows up on their phone within a minute.';
+    S.sharePty=[];drawPChips();
     await pullMembers();drawShare();render()}
   catch(e){const s=String(e&&e.message||e);m.className='err';m.textContent=/fetch|network/i.test(s)?'Could not reach the server. Check your connection.':s}
   finally{go.disabled=false}}
@@ -262,6 +295,7 @@ async function useUser(u){
   try{SV.out=JSON.parse(localStorage.getItem(uk('out'))||'{}')||{}}catch(e){SV.out={}}
   SV.cursor=WEB?S.lsCur:localStorage.getItem(uk('cur'))||'';SV.last=+localStorage.getItem(uk('last'))||0;
   try{S.members=JSON.parse(localStorage.getItem(uk('mem'))||'[]')||[]}catch(e){S.members=[]}
+  try{S.mlog=JSON.parse(localStorage.getItem(uk('mlog'))||'[]')||[]}catch(e){S.mlog=[]}
   if(WEB)try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
   live();
   render();drawSync();
@@ -325,7 +359,7 @@ async function signOut(){
   if(n){const r=await ask({title:'Some changes are not on the server yet',text:plural(n,'change')+' on this '+DEV+' have not reached the server. If you sign out now they will be lost from this '+DEV+'. Download a backup first, or sign out anyway?',ok:'Sign out anyway',danger:true});if(!r)return false}
   SV.manualOut=true;
   try{if(SV.ch)SV.sb.removeChannel(SV.ch);SV.ch=null}catch(e){}
-  try{localStorage.removeItem(uk('mem'))}catch(e){}S.members=[];
+  try{localStorage.removeItem(uk('mem'))}catch(e){}S.members=[];S.mlog=[];
   try{await SV.sb.auth.signOut({scope:'local'})}catch(e){}
   try{for(const p of ['out','cur','last'])localStorage.removeItem(uk(p));localStorage.removeItem(LK);localStorage.removeItem('cb.lastUser')}catch(e){}
   S.cur=null;savePrefs();deviceMode();toast('Signed out');return true}
@@ -429,6 +463,71 @@ function calc(s){s=String(s).replace(/,/g,'').replace(/[×x]/gi,'*').replace(/÷
   function expr(){let v=term();for(;;){ws();const c=s[i];if(c==='+'||c==='-'){i++;const r=term();v=c==='+'?v+r:v-r}else return v}}
   try{const v=expr();ws();return i<s.length||!isFinite(v)?NaN:v}catch(e){return NaN}}
 function bookList(){return [...S.books.values()].sort((a,b)=>(a.created||0)-(b.created||0))}
+/* ---------- businesses: a level above books. Kept with your settings; each of your books names its business. ---------- */
+function bizAll(){return Array.isArray(S.settings.biz)?S.settings.biz:[]}
+function bizList(){return bizAll().filter(z=>z&&z.id&&!z.del).sort((a,b)=>(a.created||0)-(b.created||0))}
+function bizGet(id){return id?bizList().find(z=>z.id===id)||null:null}
+function bizOf(b){return b&&mine(b)?bizGet(b.biz):null}
+function bizBooks(id){return bookList().filter(b=>mine(b)&&b.biz===id&&bizGet(id))}
+function mergeBiz(a,b){const m=new Map();for(const z of [...(a||[]),...(b||[])]){if(!z||!z.id)continue;const o=m.get(z.id);if(!o||(+z.upd||0)>(+o.upd||0))m.set(z.id,z)}return [...m.values()].map(z=>({id:String(z.id).slice(0,40),name:String(z.name||'Business').slice(0,60),created:+z.created||0,upd:+z.upd||0,...(z.del?{del:true}:{})}))}
+async function putBiz(z){S.settings.biz=mergeBiz(bizAll(),[{...z,upd:Date.now()}]);await store.putSettings()}
+/* totals for a business: its books added up. A loan between two books of the same business only moves money inside it,
+   so both of its sides are left out; a loan with a book outside the business counts as money in or out. */
+function bizTotals(id){const bs=bizBooks(id),ids=new Set(bs.map(b=>b.id));let i=0,o=0,w=0,lin=0,lout=0,moved=0,bal=0,n=0,ti=0,to=0,rec=0,sp=0;const rows=[];
+  const links=new Map();for(const e of S.entries.values())if(isLoan(e.type)&&e.link){const a=links.get(e.link)||[];a.push(e);links.set(e.link,a)}
+  for(const b of bs){const L=ledger(b.id),T=sumIOW(L.arr);let bi=0,bo=0;
+    for(const e of L.arr){if(!isLoan(e.type))continue;const pair=(links.get(e.link)||[]).filter(x=>x.book!==e.book);const inside=pair.length>0&&pair.every(x=>ids.has(x.book));
+      if(inside){if(isIn(e.type))moved+=+e.amt}else if(isIn(e.type))bi+=+e.amt;else bo+=+e.amt}
+    i+=T.i;o+=T.o;w+=T.w;lin+=bi;lout+=bo;bal+=L.end;n+=L.arr.length;
+    if(+b.tin>0){ti+=+b.tin;rec+=T.i}if(+b.tout>0){to+=+b.tout;sp+=T.o}
+    rows.push({b,T,end:L.end,n:L.arr.length})}
+  return {books:rows,i:r2(i),o:r2(o),w:r2(w),lin:r2(lin),lout:r2(lout),moved:r2(moved),bal:r2(bal),n,ti:r2(ti),to:r2(to),rec:r2(rec),sp:r2(sp)}}
+function goHome(){S.page='home';S.bizId=null;closeDlgs();render()}
+function openBiz(id){if(!bizGet(id)){goHome();return}S.page='biz';S.bizId=id;closeDlgs();render()}
+function openBookPage(id){if(!S.books.has(id))return;S.cur=id;S.page='book';S.sel.clear();S.selecting=false;S.limit=300;savePrefs();closeDlgs();render()}
+function closeDlgs(){for(const d of document.querySelectorAll('dialog[open]'))if(d.id==='bd')d.close();try{window.scrollTo(0,0)}catch(e){}}
+function bizMoney(v){return money(v)}
+function drawHome(){
+  const bz=bizList(),P=SV.user?people():new Map();
+  $('#bizCards').innerHTML=bz.length?bz.map(z=>{const t=bizTotals(z.id);
+    return '<button type="button" class="bcard" data-biz="'+esc(z.id)+'"><span class="bn">'+esc(z.name)+'</span><b class="'+(t.bal<0?'neg':'')+'">'+money(t.bal)+'</b><small>'+esc(plural(t.books.length,'book'))+' · In '+money(t.i)+' · Out '+money(t.o)+(t.w?' · Profit share '+money(t.w):'')+'</small></button>'}).join('')
+    :'<div class="sec bempty"><h3>Group your books by business</h3><p>Create a business for each of your companies, then open it to add books or move your books into it. Each business shows the totals of all its books.</p></div>';
+  const loose=bookList().filter(b=>mine(b)&&!bizGet(b.biz)),shared=bookList().filter(b=>!mine(b));
+  const brow=(b,btns,sub)=>{const L=ledger(b.id);return '<div class="li"><span class="nm">'+esc(b.name)+'<small>'+esc(sub||(plural(L.arr.length,'entry').replace('entrys','entries')+' · Balance '+money(L.end)))+'</small></span>'+btns+'</div>'};
+  $('#looseSec').innerHTML=loose.length?'<div class="ph ph2"><h2>'+(bz.length?'Books not in a business':'Your books')+'</h2></div><div class="list">'+loose.map(b=>brow(b,'<button type="button" class="btn sm pri" data-openb="'+esc(b.id)+'">Open</button>'+(bz.length?'<button type="button" class="btn sm" data-moveb="'+esc(b.id)+'">Move to business</button>':''))).join('')+'</div>':'';
+  $('#sharedSec').innerHTML=shared.length?'<div class="ph ph2"><h2>Shared with you</h2></div><div class="list">'+shared.map(b=>{const m=myAccess(b);return brow(b,'<button type="button" class="btn sm pri" data-openb="'+esc(b.id)+'">Open</button>',plural(ledger(b.id).arr.length,'entry').replace('entrys','entries')+' · Shared by '+(P.get(b.owner)||'someone')+(m?' · you see '+capText(m,true):''))}).join('')+'</div>':'';
+  if(!bz.length&&!loose.length&&!shared.length)$('#looseSec').innerHTML='<div class="ph ph2"><h2>Your books</h2></div><p class="sec">No books yet. Create a business first, then add books inside it.</p>'}
+function drawBiz(){const z=bizGet(S.bizId);if(!z){S.page='home';return drawHome()}
+  const t=bizTotals(z.id);$('#bizName').textContent=z.name;
+  $('#bzNet').textContent=money(t.bal);$('#bzNet').className=t.bal<0?'neg':'';
+  $('#bzSub').textContent=plural(t.books.length,'book')+' · '+plural(t.n,'entry').replace('entrys','entries');
+  let h='<div class="in"><span>Cash in</span><b>'+money(t.i)+'</b></div><div class="out"><span>Cash out</span><b>'+money(t.o)+'</b></div>';
+  if(t.w)h+='<div class="wd"><span>Profit share withdrawn</span><b>'+money(t.w)+'</b></div>';
+  if(t.lin||t.lout)h+='<div class="ln"><span>Loans with other businesses</span><b>'+[t.lin?'Received '+money(t.lin):'',t.lout?'Given '+money(t.lout):''].filter(Boolean).join(' · ')+'</b></div>';
+  $('#bzTot').innerHTML=h;
+  const cells=[];const bar=(d,tt)=>'<span class="pb"><i style="width:'+Math.min(100,tt>0?d/tt*100:0)+'%"></i></span>';
+  if(t.ti){const left=r2(t.ti-t.rec);cells.push('<div class="tc i"><span>'+(left>=0?'Left to receive':'Received extra')+'</span><b>'+money(Math.abs(left))+'</b>'+bar(t.rec,t.ti)+'<small>'+money(t.rec)+' of '+money(t.ti)+'</small></div>')}
+  if(t.to){const left=r2(t.to-t.sp);cells.push('<div class="tc o"><span>'+(left>=0?'Budget left':'Over budget')+'</span><b class="'+(left<0?'neg':'')+'">'+money(Math.abs(left))+'</b>'+bar(t.sp,t.to)+'<small>'+money(t.sp)+' of '+money(t.to)+' spent</small></div>')}
+  if(t.ti&&t.to)cells.push('<div class="tc p"><span>Expected profit</span><b class="'+(t.ti-t.to<0?'neg':'')+'">'+money(r2(t.ti-t.to))+'</b><small>From the books with targets</small></div>');
+  {const ac=r2(t.i-t.o);cells.push('<div class="tc p"><span>Profit so far</span><b class="'+(ac<0?'neg':'')+'">'+money(ac)+'</b><small>Cash in minus cash out'+(t.w?' · after profit share '+money(r2(ac-t.w)):'')+'</small></div>')}
+  $('#bzTgt').innerHTML='<div class="tgrid">'+cells.join('')+'</div>'+(t.moved?'<p class="bznote">'+money(t.moved)+' moved between books of this business is left out of these totals, because it stays inside the business.</p>':'');
+  $('#bizBooks').innerHTML=t.books.length?t.books.map(r=>{const ms=SV.user?bookMembers(r.b):[];
+    return '<div class="bbook"><button type="button" class="bbo" data-openb="'+esc(r.b.id)+'"><span class="bn">'+esc(r.b.name)+'</span><b class="'+(r.end<0?'neg':'')+'">'+money(r.end)+'</b><small>In '+money(r.T.i)+' · Out '+money(r.T.o)+(r.T.w?' · Profit share '+money(r.T.w):'')+(r.T.lg||r.T.lr?' · Loans '+money(r2(r.T.lr-r.T.lg)):'')+(ms.length?' · Shared with '+plural(ms.length,'person').replace('persons','people'):'')+'</small></button><button type="button" class="btn sm" data-moveb="'+esc(r.b.id)+'">Move</button></div>'}).join('')
+    :'<p class="sec">No books in this business yet. Add a new book, or move one of your books here.</p>'}
+async function moveBook(id){const b=S.books.get(id);if(!b||!mine(b))return;const bz=bizList();
+  if(!bz.length){const r=await ask({title:'Move '+b.name+' to a business',text:'You have no businesses yet. Name the first one, for example one of your companies. You can add more from the main page.',input:'',ok:'Create and move'});if(!r||!r.v)return;
+    const z={id:newId(),name:r.v.slice(0,60),created:Date.now()};await putBiz(z);b.biz=z.id;try{await store.putBook(b)}catch(e){}toast('Moved to '+z.name);render();return}
+  const r=await ask({title:'Move '+b.name,text:'Its entries, loans and sharing stay as they are. Only the business it belongs to changes.',select:[...bz.map(z=>({v:z.id,t:z.name})),{v:'',t:'Not in a business'}],ok:'Move'});
+  if(!r)return;const to=r.s||'';if((b.biz||'')===to)return;b.biz=to;try{await store.putBook(b)}catch(e){}toast(to?'Moved to '+bizGet(to).name:'Moved out of the business');render()}
+async function newBiz(){const r=await ask({title:'New business',text:'For example the name of one of your companies.',input:'',ok:'Create'});if(!r||!r.v)return;const name=r.v.slice(0,60);
+  if(sameCi(bizList().map(z=>z.name),name)){toast('You already have a business called '+name);return}
+  const z={id:newId(),name,created:Date.now()};await putBiz(z);openBiz(z.id)}
+async function renBiz(){const z=bizGet(S.bizId);if(!z)return;const r=await ask({title:'Rename business',input:z.name,ok:'Save'});if(!r||!r.v)return;await putBiz({...z,name:r.v.slice(0,60)});render()}
+async function delBiz(){const z=bizGet(S.bizId);if(!z)return;if(bizBooks(z.id).length){toast('Move its books to another business first, or delete them.');return}
+  const r=await ask({title:'Delete '+z.name+'?',text:'The business has no books, so nothing else changes.',ok:'Delete',danger:true});if(!r)return;await putBiz({...z,del:true});goHome()}
+async function moveHere(){const z=bizGet(S.bizId);if(!z)return;const cand=bookList().filter(b=>mine(b)&&b.biz!==z.id);if(!cand.length){toast('All your books are already in this business');return}
+  const r=await ask({title:'Move a book to '+z.name,select:cand.map(b=>({v:b.id,t:b.name+' · '+(bizGet(b.biz)?bizGet(b.biz).name:'Not in a business')})),ok:'Move here'});if(!r||!r.s)return;
+  const b=S.books.get(r.s);if(!b)return;b.biz=z.id;try{await store.putBook(b)}catch(e){}toast('Moved '+b.name);render()}
 const isIn=t=>t==='in'||t==='lr'||t==='rr',isLoan=t=>t==='lg'||t==='lr'||t==='rp'||t==='rr',isLoanOut=t=>t==='lg'||t==='rp';
 function ledger(bookId){
   const arr=[...S.entries.values()].filter(e=>e.book===bookId).sort((a,b)=>((a.date||'')+(a.time||'')).localeCompare((b.date||'')+(b.time||''))||(a.created||0)-(b.created||0));
@@ -470,17 +569,19 @@ const REPN={daily:'Daily summary',monthly:'Monthly summary',cat:'Category summar
 const NAV={list:[],i:-1};let dlgN=0;
 {const sm=HTMLDialogElement.prototype.showModal;HTMLDialogElement.prototype.showModal=function(){this.dataset.ot=String(++dlgN);const r=sm.apply(this,arguments);navButtons();return r};
   document.addEventListener('close',()=>setTimeout(navButtons,0),true)}
-function navState(){const {q,...f}=S.f;return {tab:S.tab,cur:S.cur,f}}
+function navState(){const {q,...f}=S.f;return S.page==='book'?{page:'book',tab:S.tab,cur:S.cur,f}:{page:S.page,biz:S.page==='biz'?S.bizId:null}}
 const navKey=st=>JSON.stringify(st);
-function navRecord(){if(!S.cur&&!NAV.list.length){navButtons();return}const st=navState(),k=navKey(st),top=NAV.list[NAV.i];
+function navRecord(){if(S.page==='book'&&!S.cur&&!NAV.list.length){navButtons();return}const st=navState(),k=navKey(st),top=NAV.list[NAV.i];
   if(!top||navKey(top)!==k){NAV.list=NAV.list.slice(0,NAV.i+1);NAV.list.push(st);if(NAV.list.length>60)NAV.list.shift();NAV.i=NAV.list.length-1}navButtons()}
 function topDialog(){let t=null;for(const d of document.querySelectorAll('dialog[open]'))if(!t||(+d.dataset.ot||0)>(+t.dataset.ot||0))t=d;return t}
-function navGo(st){S.tab=st.tab;if(st.cur&&S.books.has(st.cur))S.cur=st.cur;Object.assign(S.f,st.f);S.sel.clear();S.selecting=false;S.limit=300;savePrefs();render()}
+function navGo(st){if(st.page&&st.page!=='book'){S.page=st.page==='biz'&&bizGet(st.biz)?'biz':'home';S.bizId=S.page==='biz'?st.biz:null;S.sel.clear();S.selecting=false;render();return}S.page='book';S.tab=st.tab;if(st.cur&&S.books.has(st.cur))S.cur=st.cur;Object.assign(S.f,st.f||{});S.sel.clear();S.selecting=false;S.limit=300;savePrefs();render()}
 function navBack(){
   const xm=$('#xMenu');if(xm&&!xm.hidden){xm.hidden=true;navButtons();return true}
   const d=topDialog();if(d){d.close();navButtons();return true}
   if(S.selecting){S.selecting=false;S.sel.clear();render();return true}
   if(NAV.i>0){NAV.i--;navGo(NAV.list[NAV.i]);return true}
+  if(S.page==='book'){const z=bizOf(S.books.get(S.cur));if(z)openBiz(z.id);else goHome();return true}
+  if(S.page==='biz'){goHome();return true}
   return false}
 function navFwd(){if(topDialog())return false;if(NAV.i<NAV.list.length-1){NAV.i++;navGo(NAV.list[NAV.i]);return true}return false}
 function navButtons(){const b=$('#navBack'),f=$('#navFwd');if(!b)return;b.disabled=!(NAV.i>0||document.querySelector('dialog[open]')||S.selecting);f.disabled=!!document.querySelector('dialog[open]')||NAV.i>=NAV.list.length-1}
@@ -491,9 +592,14 @@ function draw(){
   const books=bookList();
   if(!S.books.has(S.cur))S.cur=books[0]?.id||null;
   const book=S.books.get(S.cur);
+  if(S.page==='book'&&!book&&S.mode!=='wait')S.page='home';
+  if(S.page==='biz'&&!bizGet(S.bizId))S.page='home';
+  document.body.dataset.page=S.page;{const z=bizOf(book);$('#crumb').textContent='‹ '+(z?z.name:'All businesses')}{const mb=$('#mvBtn');if(mb)mb.hidden=!book||!mine(book);const ml=$('#mlBtn');if(ml)ml.hidden=!book||!mine(book);const mh=$('#mlHome');if(mh)mh.hidden=!movesAll().length}$('#homeV').hidden=S.page!=='home';$('#bizV').hidden=S.page!=='biz';
+  if(S.page==='home')drawHome();else if(S.page==='biz')drawBiz();
   $('#bookName').textContent=book?book.name:(S.mode==='wait'?'Loading…':'No book yet');
   const shMs=book&&SV.user?bookMembers(book):[],shared=!!book&&(!mine(book)||shMs.length>0),PP=shared?people():null;
-  const PO=partyOnly(book);$('#bookSub').textContent=!book?'Switch book':PO?'Shared by '+(PP.get(book.owner)||'someone')+' · only '+PO.party:!mine(book)?'Shared by '+(PP.get(book.owner)||'someone'):shMs.length?'Shared with '+(shMs.length===1?'1 person':shMs.length+' people'):'Switch book';
+  const PO=partyOnly(book);$('#bookSub').textContent=!book?'Switch book':PO?'Shared by '+(PP.get(book.owner)||'someone')+' · only '+partyList(PO).join(', '):!mine(book)?'Shared by '+(PP.get(book.owner)||'someone'):shMs.length?'Shared with '+(shMs.length===1?'1 person':shMs.length+' people'):'Switch book';
+  {const z=bizOf(book),sub=$('#bookSub');if(S.page==='home'){$('#bookName').textContent='Cash Book';sub.textContent='All businesses'}else if(S.page==='biz'){const zz=bizGet(S.bizId);$('#bookName').textContent=zz?zz.name:'Business';sub.textContent='Business'}else if(z&&!PO&&mine(book))sub.textContent=z.name+(shMs.length?' · shared with '+shMs.length:'')}
   const loading=S.mode==='wait'||(!S.got.b&&!books.length);
   const {L,F,tin,tout,twd,tlg,tlr}=view();const G=!!(S.f.all&&S.f.q.trim());
   {const qa=$('#qAll');qa.setAttribute('aria-pressed',!!S.f.all);$('#q').placeholder=S.f.all?'Search all books':'Search remark, party, amount'}
@@ -526,7 +632,7 @@ function draw(){
       const ms=[...shMs].sort((a,b)=>(a.member_id===me?-1:b.member_id===me?1:0)||(a.scope===b.scope?0:a.scope==='party'?1:-1)||whoName(a).localeCompare(whoName(b)));
       for(const m of ms){const isMe=m.member_id===me;
         rows.push(row(isMe?'You':whoName(m),(own&&m.member_name&&m.member_email?esc(m.member_email):'')+'<span class="cap '+(m.scope==='party'?'pty':'all')+'">'+esc(capText(m))+'</span>',
-          '',own?'<button type="button" class="btn sm dan" data-disc="'+esc(m.member_id)+'">Disconnect</button>':''))}
+          '',own?(APP?'<button type="button" class="btn sm" data-chg="'+esc(m.member_id)+'">Change</button>':'')+'<button type="button" class="btn sm dan" data-disc="'+esc(m.member_id)+'">Disconnect</button>':''))}
       const n=shMs.length,hd=own?'Shared with '+(n===1?'1 person':n+' people'):PO?'Shared with you for one party':'Shared with you';
       h='<div class="pph"><b>'+esc(hd)+'</b>'+(own&&APP?'<button type="button" class="tglink" data-share="'+esc(book.id)+'">+ Add person</button>':'')+'</div>'+rows.join('');
       if(PO)h+='<p class="pnote">The owner chose to show you only these entries, so other people in this book are not listed.</p>'}
@@ -664,7 +770,7 @@ function loanStatement(bookId){const es=[...S.entries.values()].filter(e=>e.book
 let TR={};
 function openTransfer(e,repayOf){const cur=S.books.get(e?e.book:S.cur);if(!cur){toast('Create a book first');return}
   const others=bookList().filter(b=>b.id!==cur.id&&bookWritable(b));
-  if(!e&&!repayOf){if(!bookWritable(cur)){toast('This book is shared with you for viewing only.');return}if(!others.length){toast('Add a second book first. A loan moves money from this book to another of your books.');return}}
+  if(!e&&!repayOf){if(!bookWritable(cur)){toast('This book is shared with you for viewing only.');return}if(!others.length){toast('Add a second book first. A loan moves money from this book to another of your books, in this business or another one.');return}}
   let giver=null,taker=null,fromB=cur,toB=null,title='Loan to another book',lead='';
   if(e){const p=loanPair(e);giver=isIn(e.type)?p:e;taker=isIn(e.type)?e:p;fromB=giver?S.books.get(giver.book):null;toB=taker?S.books.get(taker.book):null;title=tyName(e.type)}
   else if(repayOf){const lg=repayOf.given?repayOf.loan:loanPair(repayOf.loan),lr=repayOf.given?loanPair(repayOf.loan):repayOf.loan;
@@ -675,7 +781,11 @@ function openTransfer(e,repayOf){const cur=S.books.get(e?e.book:S.cur);if(!cur){
   TR={e,giver,taker,from:fromB,to:toB,repay:repayOf||null};
   $('#trT').textContent=title;
   $('#trP').innerHTML=lead||(e?(fromB?'From <b>'+esc(fromB.name)+'</b>':'From a book you can no longer see')+' to '+(toB?'<b>'+esc(toB.name)+'</b>':'a book you can no longer see'):'From <b>'+esc(cur.name)+'</b>. Its balance goes down and the other book’s goes up.');
-  const pick=!e&&!repayOf,sel=$('#trTo');sel.innerHTML=(pick?others:[toB].filter(Boolean)).map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('');sel.disabled=!pick;sel.closest('label').hidden=!pick;
+  const pick=!e&&!repayOf,sel=$('#trTo');
+  {const opt=b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>';const list=pick?others:[toB].filter(Boolean);const cz=bizOf(cur),groups=new Map();
+    for(const b of list){const z=bizOf(b),k=!mine(b)?'Shared with you':z?(cz&&z.id===cz.id?'Same business · '+z.name:z.name):'Not in a business';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(b)}
+    const ks=[...groups.keys()].sort((a,b)=>(b.startsWith('Same business')?1:0)-(a.startsWith('Same business')?1:0));
+    sel.innerHTML=groups.size>1||bizList().length?ks.map(k=>'<optgroup label="'+esc(k)+'">'+groups.get(k).map(opt).join('')+'</optgroup>').join(''):list.map(opt).join('')}sel.disabled=!pick;sel.closest('label').hidden=!pick;
   const src=e||{};const now=new Date();$('#trAmt').value=e?String(e.amt):repayOf?String(Math.max(0,repayOf.due)||''):'';$('#trDate').value=src.date||ymd(now);$('#trTime').value=e?(src.time||''):hm(now);$('#trNote').value=src.note||'';$('#trErr').textContent='';
   const can=!e||[giver,taker].filter(Boolean).every(x=>bookWritable(S.books.get(x.book)));
   for(const id of ['#trAmt','#trDate','#trTime','#trNote'])$(id).disabled=!can;$('#trGo').hidden=!can;$('#trDel').hidden=!e||!can;
@@ -736,13 +846,36 @@ function openEntry(e,type,draft){
   $('#eAmt').value=draft?draft.amt:(e?String(e.amt):'');$('#eDate').value=src.date||ymd(now);$('#eTime').value=src.time??(e?'':hm(now));
   $('#eParty').value=src.party||'';$('#eNote').value=src.note||'';$('#eCat').value=src.cat||'';$('#eFile').value='';$('#eErr').textContent='';
   $('#eDel').hidden=!ED.id;$('#eNew').hidden=!!ED.id;
-  if(po){if(!e||!$('#eParty').value)$('#eParty').value=po.party}$('#eParty').readOnly=!!po;
+  {const bk=e?S.books.get(e.book):null,canMove=!!(e&&bk&&mine(bk)&&!isLoan(e.type)),own=bookList().filter(b=>mine(b));$('#eBookL').hidden=!canMove||own.length<2;
+    if(canMove){const gl=new Map();for(const b of own){const z=bizGet(b.biz),k=z?z.name:'Not in a business';if(!gl.has(k))gl.set(k,[]);gl.get(k).push(b)}
+      $('#eBook').innerHTML=[...gl].map(([k,l])=>'<optgroup label="'+esc(k)+'">'+l.map(b=>'<option value="'+esc(b.id)+'"'+(b.id===e.book?' selected':'')+'>'+esc(b.name)+'</option>').join('')+'</optgroup>').join('');
+      $('#eBookH').textContent='To move this entry, pick another book. Its details and bill stay the same.'}
+    else $('#eBook').innerHTML=''}
+  if(po){const L=partyList(po);if(!e||!$('#eParty').value)$('#eParty').value=L[0]||''}$('#eParty').readOnly=!!po&&partyList(po).length<2;
   const ro=!!(po&&e&&!canWrite(e));for(const id of ['#eNew','#eDel'])if(ro)$(id).hidden=true;$('#ef button[type=submit]').hidden=ro;
   setType(ED.type);modeChips();attView();showCalc();
   $('#ed').showModal();if(!e)$('#eAmt').focus();
 }
 function readForm(){return {id:ED.id||null,type:ED.type,mode:ED.mode,att:ED.att,attType:ED.attType,amt:$('#eAmt').value,date:$('#eDate').value,time:$('#eTime').value,party:$('#eParty').value,note:$('#eNote').value,cat:$('#eCat').value}}
 function showCalc(){const v=$('#eAmt').value;const x=calc(v);$('#calc').textContent=/[+\-*/×x÷]/i.test(v.replace(/^-/,''))&&isFinite(x)?'= '+money(r2(x)):''}
+function logMove(old,e){const fb=S.books.get(old.book),tb=S.books.get(e.book),zf=fb&&bizGet(fb.biz),zt=tb&&bizGet(tb.biz);
+  S.mloc=S.mloc||[];S.mloc.push({id:'l'+newId(),entry_id:e.id,entry_kind:e.type,amt:e.amt,entry_date:e.date,party:e.party||'',from_book:old.book,from_name:fb?fb.name:'',from_biz:zf?zf.name:'',to_book:e.book,to_name:tb?tb.name:'',to_biz:zt?zt.name:'',moved_at:new Date().toISOString(),local:true});
+  if(S.mloc.length>2000)S.mloc=S.mloc.slice(-2000);saveLocal()}
+function movesAll(){const srv=SV.user?(S.mlog||[]):[];const loc=(S.mloc||[]).filter(l=>!(SV.user&&!SV.noMoves&&srv.some(r=>r.entry_id===l.entry_id&&r.to_book===l.to_book&&Date.parse(r.moved_at)>=Date.parse(l.moved_at)-600000)));
+  return [...srv,...loc.map(l=>({...l,pending:!!(SV.user&&!SV.noMoves)}))].sort((a,b)=>Date.parse(b.moved_at)-Date.parse(a.moved_at))}
+function drawMoves(){const L=movesAll();let h='',day='';
+  for(const r of L){const d=new Date(r.moved_at),dk=d.toDateString();if(dk!==day){day=dk;h+='<div class="bgh"><b>'+esc(d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}))+'</b></div>'}
+    const bn=(n,z)=>esc(n||'a deleted book')+(z?' <small>('+esc(z)+')</small>':'');
+    h+='<div class="li mlr"><span class="nm">'+money(+r.amt||0)+' · '+esc(tyName(r.entry_kind||'out'))+(r.party?' · '+esc(r.party):'')+'<small>Entry of '+esc(r.entry_date?shortDay(String(r.entry_date).slice(0,10)):'')+'</small><span class="mlw">From '+bn(r.from_name,r.from_biz)+' to '+bn(r.to_name,r.to_biz)+'</span><small>Moved at '+esc(d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}))+(r.pending?' · waiting to sync':'')+'</small></span></div>'}
+  $('#mlB').innerHTML=h||'<p class="sec">No entries have been moved yet. To move one, open it and pick another book.</p>'}
+function openMoves(){drawMoves();if(!$('#mld').open)$('#mld').showModal();if(SV.user&&!SV.busy)sync()}
+async function pullMoves(){if(SV.noMoves)return false;let ch=false;const max=()=>(S.mlog||[]).reduce((m,r)=>Math.max(m,+r.id||0),0);
+  for(let g=0;g<50;g++){const {data,error}=await SV.sb.from('cb_entry_moves').select('*').eq('user_id',myId()).gt('id',max()).order('id').limit(500);
+    if(error){if(/cb_entry_moves|schema cache|does not exist|42P01|PGRST20/i.test((error.message||'')+(error.code||''))){SV.noMoves=true;return ch}throw error}
+    if(!data.length)break;S.mlog=[...(S.mlog||[]),...data];ch=true;if(data.length<500)break}
+  if(ch){try{localStorage.setItem(uk('mlog'),JSON.stringify(S.mlog.slice(-3000)))}catch(e){}
+    S.mloc=(S.mloc||[]).filter(l=>!S.mlog.some(r=>r.entry_id===l.entry_id&&r.to_book===l.to_book&&Date.parse(r.moved_at)>=Date.parse(l.moved_at)-600000));saveLocal()}
+  return ch}
 async function saveEntry(again){
   const amt=r2(calc($('#eAmt').value));
   if(!(amt>0)){$('#eErr').textContent='Enter an amount above zero.';$('#eAmt').focus();return}
@@ -751,10 +884,16 @@ async function saveEntry(again){
   let cat=$('#eCat').value.trim(),party=$('#eParty').value.trim();
   const ch=[];const ec=cat&&sameCi(allCats(),cat);if(ec)cat=ec;else if(cat){S.settings.cats.push(cat);ch.push(1)}
   const ep=party&&sameCi(allParties(),party);if(ep)party=ep;else if(party){S.settings.parties.push(party);ch.push(1)}
-  const old=ED.id&&S.entries.get(ED.id);const e={...(old?{by:old.by,srv:old.srv}:{}),id:ED.id||newId(),book:ED.book||S.cur,type:ED.type,amt,date,time:$('#eTime').value||'',party,note:$('#eNote').value.trim().slice(0,200),cat,mode:ED.mode||'',att:ED.att||'',attType:ED.attType||'',created:ED.created||Date.now(),updated:Date.now()};
+  const old=ED.id&&S.entries.get(ED.id);
+  let mv=null;if(old&&!$('#eBookL').hidden){const tb=$('#eBook').value,to=S.books.get(tb),from=S.books.get(old.book);
+    if(tb&&tb!==old.book&&to&&mine(to)&&from&&mine(from)&&!isLoan(old.type)){mv=to;
+      const sf=SV.user?bookMembers(from).length:0,st=SV.user?bookMembers(to).length:0,zf=bizGet(from.biz),zt=bizGet(to.biz);
+      const r=await ask({title:'Move this entry to '+to.name+'?',text:'From '+from.name+(zf?' ('+zf.name+')':'')+' to '+to.name+(zt?' ('+zt.name+')':'')+'. Its date, amount, party, category, remark and bill stay the same.'+(sf?' People '+from.name+' is shared with will no longer see it.':'')+(st?' People '+to.name+' is shared with will see it.':''),ok:'Move entry'});
+      if(!r){if(!$('#ed').open)$('#ed').showModal();return}}}
+  const e={...(old?{by:old.by,srv:old.srv}:{}),id:ED.id||newId(),book:mv?mv.id:(ED.book||S.cur),type:ED.type,amt,date,time:$('#eTime').value||'',party,note:$('#eNote').value.trim().slice(0,200),cat,mode:ED.mode||'',att:ED.att||'',attType:ED.attType||'',created:ED.created||Date.now(),updated:Date.now()};
   const was=!!ED.id,keepType=ED.type;
   if(again){openEntry(null,keepType);$('#eDate').value=date}else $('#ed').close();
-  try{if(ch.length&&(S.setReady||S.mode!=='cloud'))store.putSettings().catch(()=>{});await store.putEntry(e);toast(was?'Entry updated':'Entry saved · '+money(amt))}catch(err){}
+  try{if(ch.length&&(S.setReady||S.mode!=='cloud'))store.putSettings().catch(()=>{});if(mv)logMove(old,e);await store.putEntry(e);toast(mv?'Moved to '+mv.name:was?'Entry updated':'Entry saved · '+money(amt))}catch(err){}
 }
 async function compress(file){
   if(!file.type.startsWith('image/')||file.type==='image/gif'||file.type==='image/svg+xml')return file;
@@ -787,18 +926,23 @@ async function deleteForever(b){
     toast(/fetch|network|Failed/i.test(m)?'Could not reach the server. Nothing was deleted.':'Could not delete: '+(error.message||'').slice(0,120));return}
   await wipeLocalBook(b.id);toast(b.name+' deleted forever'+(data&&data.entries!=null?' ('+plural(+data.entries,'entry').replace('entrys','entries')+' removed)':''))}
 function drawBooks(){
-  const bs=bookList(),P=people();
-  $('#bl').innerHTML=bs.length?bs.map(b=>{const L=ledger(b.id),own=mine(b),ms=SV.user?bookMembers(b):[];
+  const bs=bookList(),P=people();const cz=S.page==='biz'?bizGet(S.bizId):bizOf(S.books.get(S.cur));
+  const groups=[];const add=(key,title,list)=>{if(list.length)groups.push({key,title,list})};
+  if(cz)add(cz.id,cz.name,bs.filter(b=>mine(b)&&b.biz===cz.id));
+  for(const z of bizList())if(!cz||z.id!==cz.id)add(z.id,z.name,bs.filter(b=>mine(b)&&b.biz===z.id));
+  add('',bizList().length?'Not in a business':'',bs.filter(b=>mine(b)&&!bizGet(b.biz)));add('~','Shared with you',bs.filter(b=>!mine(b)));
+  const one=b=>{const L=ledger(b.id),own=mine(b),ms=SV.user?bookMembers(b):[];
     const mya=!own?myAccess(b):null,nm=ms.map(m=>(m.member_id===myId()?'you':whoName(m))+' ('+capText(m,true)+')');
-    const tag=!own?' · Shared by '+(P.get(b.owner)||'someone')+(mya?' · you see '+capText(mya,true):''):ms.length?' · Shared with '+(nm.length>3?nm.slice(0,3).join(', ')+' and '+(nm.length-3)+' more':nm.join(', ')):'';
+    const tag=(!own?' · Shared by '+(P.get(b.owner)||'someone')+(mya?' · you see '+capText(mya,true):''):ms.length?' · Shared with '+(nm.length>3?nm.slice(0,3).join(', ')+' and '+(nm.length-3)+' more':nm.join(', ')):'');
     return '<div class="li'+(b.id===S.cur?' cur':'')+'"><span class="nm">'+esc(b.name)+'<small>'+esc(plural(L.arr.length,'entry').replace('entrys','entries'))+' · Balance '+money(L.end)+esc(tag)+'</small></span>'+
-    (b.id===S.cur?'':'<button class="btn sm pri" data-open="'+esc(b.id)+'">Open</button>')+
+    (b.id===S.cur&&S.page==='book'?'':'<button class="btn sm pri" data-open="'+esc(b.id)+'">Open</button>')+
     (SV.user&&APP?'<button class="btn sm" data-share="'+esc(b.id)+'">'+(own?'Share':'People')+'</button>':'')+
-    (own?'<button class="btn sm" data-ren="'+esc(b.id)+'">Rename</button>':'')+'<button class="btn sm" data-dup="'+esc(b.id)+'">Duplicate</button>'+
-    (own?'<button class="btn sm dan" data-delb="'+esc(b.id)+'">Delete forever</button>':'<button class="btn sm dan" data-leave="'+esc(b.id)+'">Leave</button>')+'</div>'}).join(''):'<p class="sec">No books yet. Add one below.</p>'}
-async function createBook(name){name=String(name||'').trim();if(!name)return;
+    (own&&bizList().length?'<button class="btn sm" data-moveb="'+esc(b.id)+'">Move</button>':'')+(own?'<button class="btn sm" data-ren="'+esc(b.id)+'">Rename</button>':'')+'<button class="btn sm" data-dup="'+esc(b.id)+'">Duplicate</button>'+
+    (own?'<button class="btn sm dan" data-delb="'+esc(b.id)+'">Delete forever</button>':'<button class="btn sm dan" data-leave="'+esc(b.id)+'">Leave</button>')+'</div>'};
+  $('#bl').innerHTML=bs.length?groups.map(g=>(g.title?'<div class="bgh">'+(g.key&&g.key!=='~'?'<button type="button" class="tglink" data-bizgo="'+esc(g.key)+'">'+esc(g.title)+' ›</button>':'<b>'+esc(g.title)+'</b>')+'</div>':'')+g.list.map(one).join('')).join(''):'<p class="sec">No books yet. Add one below.</p>'}
+async function createBook(name,bizId){name=String(name||'').trim();if(!name)return;if(bizId===undefined)bizId=S.page==='biz'?S.bizId:(bizOf(S.books.get(S.cur))||{}).id||'';
   if(sameCi(bookList().map(b=>b.name),name)){const r=await ask({title:'A book with this name exists',text:'You already have a book called '+name+'. Create another one anyway?',ok:'Create anyway'});if(!r)return}
-  const b={id:newId(),name:name.slice(0,60),created:Date.now()};S.cur=b.id;savePrefs();try{await store.putBook(b);toast('Book created')}catch(e){}}
+  const b={id:newId(),name:name.slice(0,60),created:Date.now(),biz:bizGet(bizId)?bizId:''};S.cur=b.id;S.page='book';savePrefs();try{await store.putBook(b);toast('Book created')}catch(e){}}
 
 /* ---------- settings ---------- */
 function drawSettings(){
@@ -819,7 +963,7 @@ function drawSettings(){
   }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Cash Book is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
       '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Cash Book from its new icon and sign in once more.</li></ol>')+
-      '<p>Cash Book website, version 1.18</p></div>'}
+      '<p>Cash Book website, version 1.19</p></div>'}
   else if(DESK){el.innerHTML='<div class="sec"><h3>Cash Book for Windows</h3><p>You are using the Windows app, version 1.8. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
   else if(AND){el.innerHTML='<div class="sec"><h3>Cash Book for Android</h3><p>You are using the installed Android app, version 1.8. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
   else{
@@ -1084,6 +1228,10 @@ async function restore(file){
 
 /* ---------- events ---------- */
 $('#bookBtn').onclick=()=>{drawBooks();$('#bd').showModal()};
+$('#crumb').onclick=()=>{const z=bizOf(S.books.get(S.cur));if(z)openBiz(z.id);else goHome()};
+$('#newBiz').onclick=newBiz;$('#bizRen').onclick=renBiz;$('#bizDel').onclick=delBiz;$('#bizMove').onclick=moveHere;
+$('#bizNewBook').onclick=async()=>{const r=await ask({title:'New book in '+((bizGet(S.bizId)||{}).name||'this business'),input:'',ok:'Create'});if(r&&r.v)await createBook(r.v,S.bizId)};
+for(const id of ['#homeV','#bizV'])$(id).addEventListener('click',ev=>{const t=ev.target.closest('[data-biz],[data-openb],[data-moveb],[data-home]');if(!t)return;if(t.dataset.biz)openBiz(t.dataset.biz);else if(t.dataset.openb)openBookPage(t.dataset.openb);else if(t.dataset.moveb)moveBook(t.dataset.moveb);else if(t.dataset.home!==undefined)goHome()});
 $('#setBtn').onclick=()=>{drawSettings();$('#sd').showModal()};
 document.addEventListener('click',ev=>{const c=ev.target.closest('[data-close]');if(c)c.closest('dialog').close()});
 $('#addIn').onclick=()=>openEntry(null,'in');$('#addOut').onclick=()=>openEntry(null,'out');
@@ -1102,9 +1250,12 @@ $('#tgf').onsubmit=async ev=>{ev.preventDefault();const b=S.books.get(S.cur);if(
   if(Number.isNaN(tin)||Number.isNaN(tout)){$('#tgErr').textContent='Enter amounts of zero or more, or leave a box empty.';return}
   $('#tgd').close();try{await store.putBook({...b,tin:tin||null,tout:tout||null});toast('Targets saved')}catch(e){}};
 $('#shF').onsubmit=ev=>{ev.preventDefault();shareAdd($('#shE').value.trim())};
-$('#shAcc').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.shareAcc=b.dataset.acc;for(const x of $('#shAcc').querySelectorAll('button'))x.className=x.dataset.acc===S.shareAcc?'on in':'';$('#shPty').hidden=S.shareAcc!=='party'};
-$('#ppl').addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t)return;if(t.dataset.disc)shareRemove(t.dataset.disc,false,S.cur);else if(t.dataset.share)openShare(t.dataset.share)});
-$('#shBody').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.unshare)shareRemove(b.dataset.unshare,false);else if(b.dataset.leave)shareRemove(myId(),true)});
+$('#shPl').addEventListener('click',ev=>{const t=ev.target.closest('[data-pty]');if(t)togglePty(t.dataset.pty)});
+$('#shPAdd').onclick=()=>{const v=$('#shP').value.trim();if(v){togglePty(v,true);$('#shP').value=''}};
+$('#shP').addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();$('#shPAdd').click()}});
+$('#shAcc').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.shareAcc=b.dataset.acc;for(const x of $('#shAcc').querySelectorAll('button'))x.className=x.dataset.acc===S.shareAcc?'on in':'';$('#shPty').hidden=S.shareAcc!=='party';drawPChips()};
+$('#ppl').addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t)return;if(t.dataset.chg){openShare(S.cur);editShare(t.dataset.chg);return}if(t.dataset.disc)shareRemove(t.dataset.disc,false,S.cur);else if(t.dataset.share)openShare(t.dataset.share)});
+$('#shBody').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.edit)editShare(b.dataset.edit);else if(b.dataset.unshare)shareRemove(b.dataset.unshare,false);else if(b.dataset.leave)shareRemove(myId(),true)});
 $('#bl').addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t)return;
   if(t.dataset.share){$('#bd').close();openShare(t.dataset.share)}
   else if(t.dataset.leave){S.shareBook=t.dataset.leave;shareRemove(myId(),true).then(()=>{if(!$('#bd').open)$('#bd').showModal();drawBooks()})}});
@@ -1113,7 +1264,7 @@ $('#lnlist').addEventListener('click',ev=>{const b=ev.target.closest('button');i
   if(b.dataset.id){const e=S.entries.get(b.dataset.id);if(e)openTransfer(e);return}
   if(b.dataset.lopen){const e=S.entries.get(b.dataset.lopen);if(e)openTransfer(e);return}
   if(b.dataset.repay){const x=loanStatement(S.cur).loans.find(y=>y.loan.id===b.dataset.repay);if(x)openTransfer(null,x)}});
-$('#tlnBox').onclick=()=>{if(!$('#loanTab').hidden){S.tab='loans';render()}};$('#trDel').onclick=deleteTransfer;$('#trBtn').onclick=()=>openTransfer(null);$('#toTr').onclick=()=>openTransfer(null);
+$('#tlnBox').onclick=()=>{if(!$('#loanTab').hidden){S.tab='loans';render()}};$('#trDel').onclick=deleteTransfer;$('#trBtn').onclick=()=>openTransfer(null);$('#mlBtn').onclick=()=>{$('#xMenu').hidden=true;navButtons();openMoves()};$('#mlHome').onclick=openMoves;$('#mvBtn').onclick=()=>{$('#xMenu').hidden=true;navButtons();moveBook(S.cur)};$('#toTr').onclick=()=>openTransfer(null);
 $('#tIn').onclick=()=>setType('in');$('#tOut').onclick=()=>setType('out');$('#tWd').onclick=()=>setType('wd');
 $('#eAmt').oninput=showCalc;
 $('#eModes').onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;
@@ -1136,14 +1287,16 @@ $('#list').onclick=ev=>{
   if(ev.target.closest('[data-more]')){S.limit+=300;render();return}
   if(ev.target.closest('[data-clear]')){clearFilters();return}
   const b=ev.target.closest('.ent');if(!b)return;const id=b.dataset.id;
-  if(b.dataset.gbook){const e=S.entries.get(id);if(!e)return;if(S.cur!==e.book&&S.books.has(e.book)){S.cur=e.book;savePrefs();render()}openEntry(e);return}
+  if(b.dataset.gbook){const e=S.entries.get(id);if(!e)return;if((S.cur!==e.book||S.page!=='book')&&S.books.has(e.book)){S.cur=e.book;S.page='book';savePrefs();render()}openEntry(e);return}
   if(S.selecting){S.sel.has(id)?S.sel.delete(id):S.sel.add(id);render();return}
   const e=S.entries.get(id);if(e)openEntry(e)};
 $('#qAll').onclick=()=>{S.f.all=!S.f.all;S.limit=300;if(S.f.all){S.selecting=false;S.sel.clear()}render();$('#q').focus()};
 $('#list').addEventListener('submit',ev=>{if(ev.target.id!=='firstBook')return;ev.preventDefault();createBook($('#fbName').value)});
 $('#bf').onsubmit=async ev=>{ev.preventDefault();const n=$('#bName').value;$('#bName').value='';await createBook(n);drawBooks()};
 $('#bl').onclick=async ev=>{const t=ev.target.closest('button');if(!t)return;
-  if(t.dataset.open){S.cur=t.dataset.open;S.sel.clear();S.limit=300;savePrefs();render();$('#bd').close();return}
+  if(t.dataset.open){openBookPage(t.dataset.open);$('#bd').close();return}
+  if(t.dataset.bizgo){$('#bd').close();openBiz(t.dataset.bizgo);return}
+  if(t.dataset.moveb){$('#bd').close();moveBook(t.dataset.moveb);return}
   const id=t.dataset.ren||t.dataset.dup||t.dataset.delb;const b=S.books.get(id);if(!b)return;const bd=$('#bd');
   if(t.dataset.ren){const r=await ask({title:'Rename book',input:b.name,ok:'Rename'});if(r&&r.v){try{await store.putBook({...b,name:r.v.slice(0,60)})}catch(e){}}}
   else if(t.dataset.dup){const r=await ask({title:'Duplicate book',text:'Make a copy of '+b.name+'?',input:b.name+' copy',ok:'Copy with entries',alt:'Copy as empty book'});
@@ -1243,7 +1396,7 @@ async function boot(hot){
   }
   if(S.mode!=='cloud'){S.mode='local';loadLocal();S.got.b=S.got.e=true;S.setReady=true;const n=$('#note');if(APP){$('#acctTab').hidden=false;$('#acctBtn').hidden=false;setNote();svStart().then(ok=>{if(!ok){SV.ready=true;drawSync()}})}else{n.textContent='Saving in this browser only, because your Claude account could not be reached. Download a backup from Settings to keep your entries safe.';n.hidden=false}}
   render();
-  if(hot&&hot.d){const d=hot.d;setTimeout(()=>{if(S.cur&&!$('#ed').open)openEntry(d.id?S.entries.get(d.id)||null:null,d.type,d)},800)}
+  if(hot&&hot.d){const d=hot.d;if(S.cur)S.page='book';setTimeout(()=>{if(S.cur&&!$('#ed').open)openEntry(d.id?S.entries.get(d.id)||null:null,d.type,d)},800)}
 }
 const H=window.claude&&window.claude.hot;
 if(H&&H.snapshot)H.snapshot(()=>({d:$('#ed').open?readForm():null}));
