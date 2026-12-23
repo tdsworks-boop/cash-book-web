@@ -519,6 +519,18 @@ function calc(s){s=String(s).replace(/,/g,'').replace(/[×x]/gi,'*').replace(/÷
   function expr(){let v=term();for(;;){ws();const c=s[i];if(c==='+'||c==='-'){i++;const r=term();v=c==='+'?v+r:v-r}else return v}}
   try{const v=expr();ws();return i<s.length||!isFinite(v)?NaN:v}catch(e){return NaN}}
 /* 1.25: books in alphabetical order (upper and lower case alike), a business's mother book above its other books */
+/* 1.27: when a name needs two lines in the top box, its small second line steps aside so nothing is cut */
+/* 1.27: light or dark for the whole app, kept on this device. '' follows the device. */
+function themePref(){try{const v=localStorage.getItem('cb.theme');return v==='light'||v==='dark'?v:''}catch(e){return ''}}
+const darkMq=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):{matches:false,addEventListener(){}};
+function themeNow(){return themePref()||(darkMq.matches?'dark':'light')}
+function applyTheme(mode,save){const r=document.documentElement;if(mode)r.dataset.theme=mode;else delete r.dataset.theme;
+  if(save){try{if(mode)localStorage.setItem('cb.theme',mode);else localStorage.removeItem('cb.theme')}catch(e){}
+    try{if(window.CashBookAndroid&&CashBookAndroid.setTheme)CashBookAndroid.setTheme(mode)}catch(e){}}
+  const dk=themeNow()==='dark';for(const m of document.querySelectorAll('meta[name=theme-color]')){m.removeAttribute('media');m.content=dk?'#0e1116':'#ffffff'}
+  const b=document.getElementById('thmBtn');if(b){b.classList.toggle('isdark',dk);b.setAttribute('aria-label',dk?'Switch to light mode':'Switch to dark mode')}
+  if(document.getElementById('sd')&&document.getElementById('sd').open&&S.sTab==='look')drawSettings()}
+function fitPick(){const n=$('#bookName'),b=$('#bookBtn');if(!n||!b)return;b.classList.remove('two');const lh=parseFloat(getComputedStyle(n).lineHeight)||18;if(n.scrollHeight>lh*1.5)b.classList.add('two')}
 function bookList(){return [...S.books.values()].sort((a,b)=>(/^mb-/.test(b.id)?1:0)-(/^mb-/.test(a.id)?1:0)||byName(a,b))}
 /* ---------- businesses: a level above books. Kept with your settings; each of your books names its business. ---------- */
 function bizAll(){return Array.isArray(S.settings.biz)?S.settings.biz:[]}
@@ -615,7 +627,7 @@ function bsHtml(M,edit){const src={e:'from entries',t:'typed'};let h='<div class
   h+='</tbody></table></div>';
   h+=Math.abs(M.diff)<0.005?'<p class="bsok">Balanced: both sides are '+bsAmt(M.as)+'.</p>'
     :'<p class="bsbad"><b>Not balanced by '+bsAmt(Math.abs(M.diff))+'.</b> Assets are '+(M.diff>0?'more':'less')+' than equity and liabilities. Check the figures typed in; no balancing figure is added.</p>';
-  if(M.open.length)h+='<p class="pnote">'+esc(plural(M.open.length,'line'))+' not entered: '+esc(M.open.join('; '))+'. A line not entered is left out of the totals. Enter 0 where there is none.</p>';
+  if(M.open.length)h+='<div class="bsopen"><p class="pnote"><b>'+esc(plural(M.open.length,'line'))+' not entered.</b> They are left out of the totals. Enter 0 where there is none.</p><ul>'+M.open.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>';
   for(const w of M.warn)h+='<p class="pnote bsw">'+esc(w)+'</p>';
   if(M.changed)h+='<p class="pnote bsw">Entries dated on or before '+esc(M.asOnText)+' have changed since this was saved. This saved copy stays as it was; make a new one to include them.</p>';
   h+='<p class="pnote">Loans between books of this business cancel out and are not shown. Profit share withdrawn reduces '+esc(M.f.funds.toLowerCase())+'. '+esc(M.f.basis)+'</p><p class="pnote"><b>'+esc(M.note)+'</b></p>';
@@ -702,7 +714,7 @@ function isMother(b){return !!b&&!!b.biz&&b.id===motherId(b.biz)&&(mine(b)?!!biz
 function carried(b){if(!isMother(b))return [];return bizBooks(bizKey(b)).filter(x=>x.id!==b.id).map(x=>{const L=ledger(x.id);return {b:x,bal:L.end,n:L.arr.length}})}
 function ensureMothers(){if(S.mode==='wait'||(SV.user&&!SV.last)||(S.mode==='cloud'&&!S.got.b))return;
   for(const z of bizList()){const id=motherId(z.id),ex=S.books.get(id);
-    if(!ex)store.putBook({id,name:(z.name+' Mother Book').slice(0,60),created:Math.min(...bizBooks(z.id).map(b=>+b.created||Date.now()),Date.now())-1,biz:z.id}).catch(()=>{});
+    if(!ex)store.putBook({id,name:(z.name.length>48?z.name.slice(0,47).trim()+'…':z.name)+' Mother Book',created:Math.min(...bizBooks(z.id).map(b=>+b.created||Date.now()),Date.now())-1,biz:z.id}).catch(()=>{});
     else if(mine(ex)&&ex.biz!==z.id){ex.biz=z.id;store.putBook(ex).catch(()=>{})}}}
 function goHome(){S.page='home';S.bizId=null;closeDlgs();render()}
 function openBiz(id){if(!bizGet(id)){goHome();return}S.page='biz';S.bizId=id;closeDlgs();render()}
@@ -893,6 +905,7 @@ function draw(){
   const shMs=book&&SV.user?bookMembers(book):[],shPs=book&&SV.user?bookPartners(book):[],shared=!!book&&(!mine(book)||shMs.length>0||shPs.length>0),PP=shared?people():null;
   const PO=partyOnly(book);$('#bookSub').textContent=!book?'Switch book':PO?'Shared by '+(PP.get(book.owner)||'someone')+' · only '+partyList(PO).join(', '):!mine(book)?'Shared by '+(PP.get(book.owner)||(myPartnerRows().find(m=>m.biz_owner===book.owner)||{}).owner_name||'someone')+(partnerBook(book)?' · partner':''):shMs.length?'Shared with '+(shMs.length===1?'1 person':shMs.length+' people'):'Switch book';
   {const z=bizOf(book),sub=$('#bookSub');if(S.page==='home'){$('#bookName').textContent='Cash Book';sub.textContent='All businesses'}else if(S.page==='biz'){const zz=bizGet(S.bizId);$('#bookName').textContent=zz?zz.name:'Business';sub.textContent='Business'}else if(z&&!PO&&mine(book))sub.textContent=(isMother(book)?'Mother book · ':'')+z.name+(shMs.length?' · shared with '+shMs.length:'')}
+  fitPick();
   const loading=S.mode==='wait'||(!S.got.b&&!books.length);
   const {L,F,tin,tout,twd,tlg,tlr}=view();const G=!!(S.f.all&&S.f.q.trim());
   {const qa=$('#qAll');qa.setAttribute('aria-pressed',!!S.f.all);$('#q').placeholder=S.f.all?'Search all books':'Search remark, party, amount'}
@@ -903,7 +916,7 @@ function draw(){
   $('#rangeLbl').textContent=MO&&!on?ML.carried+' '+money(crT)+' · '+ML.own+' '+money(L.end):rangeText()+' · '+plural(F.length,'entry').replace('entrys','entries')+(on&&book?' · Book balance '+money(L.end):'');
   {const el=$('#carry');let h='';
     if(MO){h='<div class="pph"><b>Carried forward from books</b></div>'+(CR.length?CR.map(c=>'<button type="button" class="cfr" data-openb="'+esc(c.b.id)+'"><span class="nm">'+esc(c.b.name)+'<small>Balance carried forward · '+esc(plural(c.n,'entry').replace('entrys','entries'))+' · tap to open</small></span><b class="'+(c.bal<0?'neg':'')+'">'+money(c.bal)+'</b></button>').join('')
-        +'<div class="cft"><span>'+esc(ML.carried)+'</span><b class="'+(crT<0?'neg':'')+'">'+money(crT)+'</b></div><div class="cft"><span>'+esc(ML.own)+'</span><b class="'+(L.end<0?'neg':'')+'">'+money(L.end)+'</b></div><div class="cft big"><span>'+esc(ML.grand)+'</span><b class="'+(L.end+crT<0?'neg':'')+'">'+money(r2(L.end+crT))+'</b></div>'
+        +'<div class="cft sum"><span>'+esc(ML.carried)+'</span><b class="'+(crT<0?'neg':'')+'">'+money(crT)+'</b></div><div class="cft"><span>'+esc(ML.own)+'</span><b class="'+(L.end<0?'neg':'')+'">'+money(L.end)+'</b></div><div class="cft gtot"><span>'+esc(ML.grand)+'</span><b class="'+(L.end+crT<0?'neg':'')+'">'+money(r2(L.end+crT))+'</b></div>'
         +'<p class="pnote">'+esc(ML.grand)+' is the balance carried forward from the books above plus this book\'s own entries. It is the same as the business balance. To change a carried balance, open its book.'+(on?' Carried balances are not filtered.':'')+'</p>'
         :'<p class="pnote">When this business has other books, their balances are carried here automatically.</p>')}
     el.hidden=!h;if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}
@@ -1293,6 +1306,8 @@ function drawSettings(){
     el.innerHTML='<div class="sec"><p>'+(t==='modes'?'Payment modes are labels for your records. Nothing here makes a payment.':t==='parties'?'People and businesses you deal with. Renaming one updates all its entries.':'Renaming a category updates all its entries.')+'</p>'+
       '<form class="addrow" id="sAdd"><input class="inp" id="sNew" maxlength="80" placeholder="New '+nm+'" aria-label="New '+nm+'"><button class="btn pri">Add</button></form>'+
       '<div class="list" style="margin-top:12px">'+(vals.length?vals.map(v=>'<div class="li"><span class="nm">'+esc(v)+'<small>'+esc(plural(counts.get(v)||0,'entry').replace('entrys','entries'))+'</small></span><button class="btn sm" data-sren="'+esc(v)+'">Rename</button><button class="btn sm dan" data-sdel="'+esc(v)+'">Remove</button></div>').join(''):'<p>None yet.</p>')+'</div></div>';
+  }else if(t==='look'){const m=themePref();
+    el.innerHTML='<div class="sec"><h3>Light or dark</h3><p>Choose how every screen looks on this '+DEV+'. Printed and saved reports stay on white.</p><div class="seg seg3" id="thmSeg" role="radiogroup" aria-label="Light or dark">'+[['light','Light'],['dark','Dark'],['','Same as device']].map(([v,l])=>'<button type="button" role="radio" data-thm="'+v+'" aria-checked="'+(m===v)+'" class="'+(m===v?'on':'')+'">'+l+'</button>').join('')+'</div></div>';
   }else if(t==='acct'){drawAcct(el)
   }else if(t==='backup'){
     el.innerHTML='<div class="sec"><h3>Back up</h3><p>Save every book, entry and setting to one file you can keep on your phone, PC or Google Drive. Bill photos stay in the app and are not inside the file.</p><button class="btn pri" id="bkSave">Download backup</button>'+
@@ -1301,7 +1316,7 @@ function drawSettings(){
   }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Cash Book is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
       '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Cash Book from its new icon and sign in once more.</li></ol>')+
-      '<p>Cash Book website, version 1.26</p></div>'}
+      '<p>Cash Book website, version 1.27</p></div>'}
   else if(DESK){el.innerHTML='<div class="sec"><h3>Cash Book for Windows</h3><p>You are using the Windows app, version 1.8. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
   else if(AND){el.innerHTML='<div class="sec"><h3>Cash Book for Android</h3><p>You are using the installed Android app, version 1.8. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
   else{
@@ -1644,6 +1659,13 @@ function suggestFor(inp,src){const host=inp.closest('label')||inp,box=document.c
   box.addEventListener('pointerdown',ev=>ev.preventDefault());
   box.addEventListener('click',ev=>{const b=ev.target.closest('[data-v]');if(!b)return;inp.value=b.dataset.v;box.hidden=true;inp.dispatchEvent(new Event('change',{bubbles:true}))});
   return box}
+function keepTogether(n){const fx=t=>{if(/ · | (?=[-−+]?₹)/.test(t.data))t.data=t.data.replace(/ · /g,'\u00a0· ').replace(/ (?=[-−+]?₹)/g,'\u00a0')};
+  if(n.nodeType===3)fx(n);else if(n.nodeType===1&&!/^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT|OPTION)$/.test(n.tagName)){const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let t;while((t=w.nextNode()))fx(t)}}
+keepTogether(document.body);new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData')keepTogether(m.target);else for(const a of m.addedNodes)keepTogether(a)}}).observe(document.body,{childList:true,subtree:true,characterData:true});
+addEventListener('resize',()=>fitPick());
+applyTheme(themePref(),false);darkMq.addEventListener('change',()=>{if(!themePref())applyTheme('',false)});
+$('#thmBtn').onclick=()=>applyTheme(themeNow()==='dark'?'light':'dark',true);
+$('#sBody').addEventListener('click',ev=>{const b=ev.target.closest('[data-thm]');if(b)applyTheme(b.dataset.thm,true)});
 suggestFor($('#eParty'),allParties);suggestFor($('#eCat'),allCats);
 $('#shPl').addEventListener('change',ev=>{const t=ev.target.closest('[data-pty]');if(t)togglePty(t.dataset.pty)});
 $('#shPs').addEventListener('input',()=>drawPChips());
