@@ -43,6 +43,8 @@ html{scroll-padding-top:80px;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--fb);overflow-x:clip;padding-bottom:96px;-webkit-tap-highlight-color:transparent}
 h1,h2,h3{font-family:var(--fd);line-height:1.15;margin:0;letter-spacing:-.01em}
 button,input,select,textarea{font:inherit;color:inherit}
+/* 1.26: the open list of a select box always solid and readable, light or dark */
+select option,select optgroup{background-color:var(--surface);color:var(--ink)}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 [hidden]{display:none!important}
@@ -113,7 +115,8 @@ header .wrap{display:flex;align-items:center;gap:10px;min-height:64px}
 /* toolbar */
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .tabs{display:flex;gap:4px;background:var(--surface2);border-radius:14px;padding:4px}
-@media(max-width:719px){.tabs{flex:1 1 100%}.tabs button{flex:1}}
+@media(max-width:719px){.tabs{flex:1 1 100%;max-width:100%;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:1 1 auto;min-width:0;padding:0 10px;white-space:nowrap}}
+@media(max-width:420px){.tabs{gap:2px;padding:3px}.tabs button{padding:0 6px;font-size:14px}}
 .tabs button{border:0;background:transparent;border-radius:11px;padding:0 18px;min-height:40px;font-weight:700;color:var(--mute)}
 .tabs button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:var(--sh1)}
 .srch{flex:1 1 220px;position:relative;display:flex}
@@ -123,7 +126,7 @@ header .wrap{display:flex;align-items:center;gap:10px;min-height:64px}
 .tools{display:flex;gap:8px;flex-wrap:wrap}
 .badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--brand);color:var(--brandInk);font-size:12px;font-weight:800}
 .mwrap{position:relative}
-.menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh2);padding:6px;display:grid;min-width:190px}
+.menu{position:absolute;left:0;top:calc(100% + 6px);z-index:30;width:max-content;max-width:calc(100vw - 24px);scroll-margin:12px 12px 104px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh2);padding:6px;display:grid;min-width:190px}
 .menu button{display:flex;align-items:center;gap:10px;border:0;background:transparent;border-radius:10px;min-height:44px;padding:0 12px;font-weight:600;text-align:left}
 .menu button:hover{background:var(--surface2)}
 .menu button.mdan{color:var(--out);border-top:1px solid var(--line);border-radius:0 0 10px 10px}.menu button.mdan i{color:var(--out)}
@@ -438,6 +441,12 @@ body[data-page=home] .layout,body[data-page=biz] .layout,body[data-page=home] .d
 #aP{white-space:pre-line}
 .bhero .tot{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
 .pchips{display:flex;flex-wrap:wrap;gap:8px}.pchips small{color:var(--mute)}
+.ptick{display:grid;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.ptk{display:flex;gap:12px;align-items:center;min-height:48px;padding:8px 14px;border-bottom:1px solid var(--line);font-size:15px;color:var(--ink);cursor:pointer}.ptk:last-child{border-bottom:0}
+.ptk input{width:22px;height:22px;flex:0 0 22px;margin:0}.ptk span{min-width:0;overflow-wrap:anywhere}.ptk small{display:block;color:var(--mute);font-size:12px}.ptk.on{background:var(--surface2)}
+.ptn{color:var(--mute);font-weight:500}.ptnone{margin:0;padding:12px 14px;color:var(--mute);font-size:14px}
+.sugl{scroll-margin:12px 0 110px;display:grid;max-height:232px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface);margin-top:-4px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.sugl button{text-align:left;min-height:44px;padding:8px 14px;border:0;border-bottom:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:15px;overflow-wrap:anywhere}.sugl button:last-child{border-bottom:0}.sugl button:active{background:var(--surface2)}
 .pchip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-weight:700}
 .pchip.on{background:var(--lnSoft);color:var(--ln);border-color:var(--ln)}
 .crumb{display:none;margin:0 0 6px;padding:4px 2px;min-height:40px;text-align:left}
@@ -583,16 +592,16 @@ dialog{overscroll-behavior:contain}
     <div id="calc" class="hint"></div>
     <div class="row2"><label class="fl">Date<input id="eDate" type="date"></label><label class="fl">Time<input id="eTime" type="time"></label></div>
     <label class="fl" id="eBookL" hidden>Book<select id="eBook" class="inp"></select><small id="eBookH" style="margin:2px 0 0;color:var(--mute);font-size:13px"></small></label>
-    <label class="fl">Party name<input id="eParty" list="pl" autocomplete="off" maxlength="80" placeholder="Who paid you, or whom you paid"></label>
+    <label class="fl">Party name<input id="eParty" autocomplete="off" maxlength="80" placeholder="Who paid you, or whom you paid"></label>
     <label class="fl">Remark<textarea id="eNote" maxlength="200" rows="2" placeholder="Item, bill number or other details"></textarea></label>
-    <label class="fl">Category<input id="eCat" list="cl" autocomplete="off" maxlength="60" placeholder="Pick one or type a new one"></label>
+    <label class="fl">Category<input id="eCat" autocomplete="off" maxlength="60" placeholder="Pick one or type a new one"></label>
     <div class="fl"><span>Payment mode</span><div class="modes" id="eModes"></div></div>
     <div class="fl"><span>Bill or photo</span><div class="att"><input id="eFile" type="file" accept="image/*,application/pdf" aria-label="Attach a bill"><div id="attPrev" class="att"></div></div></div>
     <div id="eErr" class="err" role="alert"></div>
   </div>
   <div class="df"><button type="button" id="eDel" class="btn dan left">Delete</button><button type="button" id="eNew" class="btn">Save and add new</button><button type="submit" class="btn pri">Save</button></div>
 </form></dialog>
-<datalist id="pl"></datalist><datalist id="cl"></datalist>
+
 
 <dialog id="npd"><form id="npf" novalidate>
   <div class="dh"><h2>Choose a new password</h2><button type="button" class="ib" data-close>Close</button></div>
@@ -687,7 +696,7 @@ dialog{overscroll-behavior:contain}
   <div class="dbody"><div id="shBody"></div>
     <form id="shF" hidden style="display:grid;gap:12px">
       <div class="fl"><span>What they can see</span><div class="seg" id="shAcc"><button type="button" data-acc="all" class="on in">Whole book</button><button type="button" data-acc="party">Chosen parties</button></div></div>
-      <div id="shPty" hidden style="display:grid;gap:10px"><div class="fl"><span>Parties they can see</span><div id="shPl" class="pchips"></div><div class="addrow"><input id="shP" class="inp" list="pl" autocomplete="off" placeholder="Another party, e.g. Steel supplier" aria-label="Add a party"><button type="button" class="btn" id="shPAdd">Add</button></div></div>
+      <div id="shPty" hidden style="display:grid;gap:10px"><div class="fl"><span>Parties they can see <small id="shPn" class="ptn"></small></span><input id="shPs" class="inp" type="search" autocomplete="off" placeholder="Search parties" aria-label="Search parties" hidden><div id="shPl" class="ptick" role="group" aria-label="Parties they can see"></div></div>
         <label style="display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px"><input type="checkbox" id="shAdd" style="width:22px;height:22px"> Let them add entries for these parties</label>
         <p style="margin:0;color:var(--mute);font-size:14px">They see only entries with these parties, and their totals. Not the rest of the book, its targets or other people.</p></div>
       <div class="addrow"><input id="shE" class="inp" type="email" autocomplete="off" placeholder="Their Cash Book account email" aria-label="Email of the person to add"><button class="btn pri" id="shGo">Add person</button></div>
