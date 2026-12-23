@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 
 const src = process.argv[2];
 if (!src) { console.error('Usage: node tools/port-from-app.mjs path/to/app/index.html'); process.exit(1); }
-const VERSION = process.env.CB_VERSION || '1.23';
+const VERSION = process.env.CB_VERSION || '1.24';
 const pub = fileURLToPath(new URL('../public/', import.meta.url));
 let h = readFileSync(src, 'utf8');
 let bad = 0;

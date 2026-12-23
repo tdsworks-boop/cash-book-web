@@ -337,6 +337,7 @@ button.pwr{cursor:pointer}button.pwr:hover{background:var(--surface2)}
 .gsum{margin:12px 0 4px;color:var(--mute);font-size:14px}.gsum b{color:var(--ink)}
 .chip.bk{background:var(--accSoft);color:var(--ink)}
 .raact{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.raact .btn{white-space:normal;line-height:1.2;text-align:center;padding:8px 12px;min-width:0;overflow-wrap:anywhere}.raact #bsSave{grid-column:1/-1}
 dialog.pvd{width:min(1100px,96vw);max-width:96vw;height:92dvh;max-height:92dvh}
 dialog.pvd .dbody{height:calc(100% - 64px);overflow:auto}
 .pvf{width:100%;height:100%;min-height:70dvh;border:0;border-radius:12px;background:#fff}
@@ -452,8 +453,8 @@ body[data-page=book] .crumb{display:block}
 .bsno{color:var(--mute);font-style:italic}.bsU td{font-weight:700}.bsT td{font-weight:800;background:var(--accSoft)}
 .bsi{min-height:38px;width:150px;text-align:right;padding:6px 10px}.bsi::placeholder{font-style:normal;color:var(--mute)}
 .bsug{font-size:13px;margin-top:4px;min-height:0;padding:2px 0}.bst .neg{color:var(--out)}
-.bsok{margin:0;padding:10px 14px;border-radius:12px;background:rgba(22,163,74,.12);color:var(--in);font-weight:700}
-.bsbad{margin:0;padding:10px 14px;border-radius:12px;background:rgba(220,38,38,.12);color:var(--out)}.bsw{color:var(--out)}
+.bsok{margin:12px 0;padding:10px 14px;border-radius:12px;background:rgba(22,163,74,.12);color:var(--in);font-weight:700}
+.bsbad{margin:12px 0;padding:10px 14px;border-radius:12px;background:rgba(220,38,38,.12);color:var(--out)}.bsw{color:var(--out)}
 @media(max-width:599px){.bst table,.bst tbody{display:block}.bst table{font-size:13.5px}.bst tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}.bst tr.bsG td,.bst tr.bsL td:first-child{grid-column:1/-1}.bst tr.bsL td:first-child{padding-left:14px;padding-bottom:2px}.bst tr.bsL td:not(:first-child){border-top:0;padding-top:2px}.bst tr.bsL .bss{padding-left:14px}.bsi{width:150px}}
 .cft{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 4px 0;font-weight:700}.cft span{min-width:0;overflow-wrap:anywhere}.cft b{white-space:nowrap}.carry .cft.big{font-size:18px;font-weight:800}
 .carry .cfr:focus-visible{outline:3px solid var(--brand)}
