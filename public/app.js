@@ -927,6 +927,10 @@ function applyFilters(arr,withBook){const [a,b]=range(),f=S.f,ws=f.q.trim().toLo
   return arr.filter(e=>(!a||e.date>=a)&&(!b||e.date<=b)&&(!f.type||e.type===f.type||(f.type==='loan'&&isLoan(e.type)))&&(!f.cat||e.cat===f.cat)&&(!f.mode||e.mode===f.mode)&&(!f.party||e.party===f.party)&&
     (!ws.length||(h=>ws.every(w=>h.includes(w)))([e.party,e.cat,e.mode,e.note,String(e.amt),num(e.amt),e.date,shortDay(e.date),e.type==='wd'?'profit share withdrawal':isLoan(e.type)?tyName(e.type).toLowerCase()+' loan':'',withBook?(S.books.get(e.book)||{}).name:''].join(' ').toLowerCase())))}
 const sumIOW=arr=>{let i=0,o=0,w=0,lg=0,lr=0;for(const e of arr){const a=+e.amt;e.type==='in'?i+=a:e.type==='wd'?w+=a:isLoanOut(e.type)?lg+=a:isLoan(e.type)?lr+=a:o+=a}return {i:r2(i),o:r2(o),w:r2(w),lg:r2(lg),lr:r2(lr)}};
+/* 1.40 (user, Dec 24): a loan entry says which way it went and with which book: "Loan received from <book>", "Loan given to
+   <book>", and for paybacks "Loan repaid to <book>" and "Repayment received from <book>". */
+const lnPhrase=t=>t==='lg'?'Loan given to':t==='lr'?'Loan received from':t==='rp'?'Loan repaid to':t==='rr'?'Repayment received from':'';
+const lnLabel=e=>isLoan(e.type)?(e.party?lnPhrase(e.type)+' '+e.party:tyName(e.type)):(e.party||'');
 const tyName=t=>t==='in'?'Cash in':t==='wd'?'Profit share':t==='lg'?'Loan given':t==='lr'?'Loan received':t==='rp'?'Loan repaid':t==='rr'?'Repayment received':t==='loan'?'Loans':'Cash out',tyCls=t=>t==='in'?'in':t==='wd'?'wd':isLoan(t)?'ln':'out',tySign=t=>isIn(t)?'+':'−';
 function view(){const L=ledger(S.cur);const F=applyFilters(L.arr);const t=sumIOW(F);return {L,F,tin:t.i,tout:t.o,twd:t.w,tlg:t.lg,tlr:t.lr}}
 function usedVals(k){const s=new Set();for(const e of S.entries.values())if(e[k])s.add(e[k]);return s}
@@ -1049,9 +1053,9 @@ function draw(){
   for(const e of shown){
     if(e.date!==cur){if(cur!==null)h+='</div>';cur=e.date;const o=dt.get(cur);h+='<div class="day"><div class="dayh"><span>'+esc(dayLbl(cur))+'</span><span><span class="cin">+'+num(o.i)+'</span> · <span class="cout">−'+num(o.o)+'</span>'+(o.w?' · <span class="cwd">−'+num(o.w)+'</span>':'')+(o.l?' · <span class="cln">'+(o.l>0?'+':'−')+num(Math.abs(o.l))+'</span>':'')+'</span></div>'}
     const sel=S.sel.has(e.id);
-    const title=e.party||e.cat||tyName(e.type);
-    h+='<button class="ent '+tyCls(e.type)+(sel?' sel':'')+'" data-id="'+esc(e.id)+'"><span class="dot">'+(S.selecting?(sel?'✓':''):tySign(e.type))+'</span><span><span class="t1">'+esc(title)+'</span><span class="chips">'+
-      (e.type==='wd'?'<span class="chip wd">Profit share</span>':'')+(isLoan(e.type)?'<span class="chip ln">'+tyName(e.type)+'</span>':'')+(e.mode?'<span class="chip m">'+esc(e.mode)+'</span>':'')+(e.cat&&e.party?'<span class="chip">'+esc(e.cat)+'</span>':'')+(e.att?'<span class="chip">Bill attached</span>':'')+(shared&&e.by?'<span class="chip">by '+esc(PP.get(e.by)||'someone')+'</span>':'')+'</span>'+
+    const title=isLoan(e.type)?lnLabel(e):e.party||e.cat||tyName(e.type);
+    h+='<button class="ent '+tyCls(e.type)+(sel?' sel':'')+'" data-id="'+esc(e.id)+'"><span class="dot">'+(S.selecting?(sel?'✓':''):tySign(e.type))+'</span><span><span class="t1'+(isLoan(e.type)?' t1w':'')+'">'+esc(title)+'</span><span class="chips">'+
+      (e.type==='wd'?'<span class="chip wd">Profit share</span>':'')+(isLoan(e.type)?'<span class="chip ln">'+(e.type==='rp'||e.type==='rr'?'Repayment':'Loan')+'</span>':'')+(e.mode?'<span class="chip m">'+esc(e.mode)+'</span>':'')+(e.cat&&e.party&&!(isLoan(e.type)&&e.cat==='Loan')?'<span class="chip">'+esc(e.cat)+'</span>':'')+(e.att?'<span class="chip">Bill attached</span>':'')+(shared&&e.by?'<span class="chip">by '+esc(PP.get(e.by)||'someone')+'</span>':'')+'</span>'+
       (e.note?'<span class="rm">'+esc(e.note)+'</span>':'')+'</span><span class="amt"><b>'+tySign(e.type)+money(e.amt)+'</b><small class="rbal">Balance '+money(L.bal.get(e.id))+'</small>'+(e.time?'<small>'+esc(t12(e.time))+'</small>':'')+'</span></button>';
   }
   h+='</div>';
@@ -1115,8 +1119,8 @@ function drawGlobal(list){
   const T=sumIOW(all),i=T.i,o=T.o,w=T.w;const bs=new Set(all.map(e=>e.book));
   const shown=all.slice(0,S.limit);
   let h='<p class="gsum"><b>'+ents(all.length)+'</b> in '+plural(bs.size,'book')+' · In <span class="cin">'+money(r2(i))+'</span> · Out <span class="cout">'+money(r2(o))+'</span>'+(w?' · Profit share <span class="cwd">'+money(w)+'</span>':'')+(T.lg||T.lr?' · Loans <span class="cln">+'+money(T.lr)+' / −'+money(T.lg)+'</span>':'')+'</p><div class="day">';
-  for(const e of shown){const bk=S.books.get(e.book),title=e.party||e.cat||tyName(e.type);
-    h+='<button class="ent '+tyCls(e.type)+'" data-id="'+esc(e.id)+'" data-gbook="'+esc(e.book)+'"><span class="dot">'+tySign(e.type)+'</span><span><span class="t1">'+esc(title)+'</span><span class="chips"><span class="chip bk">'+esc(bk?bk.name:'')+'</span>'+(e.mode?'<span class="chip m">'+esc(e.mode)+'</span>':'')+(e.cat&&e.party?'<span class="chip">'+esc(e.cat)+'</span>':'')+'</span>'+(e.note?'<span class="rm">'+esc(e.note)+'</span>':'')+'</span><span class="amt"><b>'+tySign(e.type)+money(e.amt)+'</b><small>'+esc(shortDay(e.date))+'</small></span></button>'}
+  for(const e of shown){const bk=S.books.get(e.book),title=isLoan(e.type)?lnLabel(e):e.party||e.cat||tyName(e.type);
+    h+='<button class="ent '+tyCls(e.type)+'" data-id="'+esc(e.id)+'" data-gbook="'+esc(e.book)+'"><span class="dot">'+tySign(e.type)+'</span><span><span class="t1'+(isLoan(e.type)?' t1w':'')+'">'+esc(title)+'</span><span class="chips"><span class="chip bk">'+esc(bk?bk.name:'')+'</span>'+(e.mode?'<span class="chip m">'+esc(e.mode)+'</span>':'')+(e.cat&&e.party?'<span class="chip">'+esc(e.cat)+'</span>':'')+'</span>'+(e.note?'<span class="rm">'+esc(e.note)+'</span>':'')+'</span><span class="amt"><b>'+tySign(e.type)+money(e.amt)+'</b><small>'+esc(shortDay(e.date))+'</small></span></button>'}
   h+='</div>';if(all.length>S.limit)h+='<button class="btn more" data-more>Show more ('+(all.length-S.limit)+')</button>';
   list.innerHTML=h}
 function drawReport(F){
@@ -1423,7 +1427,7 @@ function drawSettings(){
   }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Cash Book is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
       '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Cash Book from its new icon and sign in once more.</li></ol>')+
-      '<p>Cash Book website, version 1.39</p></div>'}
+      '<p>Cash Book website, version 1.40</p></div>'}
   else if(DESK){el.innerHTML='<div class="sec"><h3>Cash Book for Windows</h3><p>You are using the Windows app, version 1.8. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
   else if(AND){el.innerHTML='<div class="sec"><h3>Cash Book for Android</h3><p>You are using the installed Android app, version 1.8. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
   else{
@@ -1461,7 +1465,7 @@ function lib(src){if(APP)src='lib/'+src.split('/').pop();return loaded[src]||(lo
 const XLSX_SRC='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',PDF_SRC='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',AT_SRC='https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js';
 function fileBase(){const b=S.books.get(S.cur);const n=((b?b.name:'cashbook')+' '+rangeText()).replace(/[^\p{L}\p{M}\p{N}\- ]+/gu,'').trim().replace(/\s+/g,'-').toLowerCase().slice(0,80);return n||'cashbook'}
 const HEAD=['Date','Time','Party','Category','Payment mode','Remark','Cash in','Cash out','Profit share','Loan (+ received, − given)','Balance'];
-function exportRows(){const {L,F,tin,tout}=view();return {F,tin,tout,rows:F.map(e=>[e.date,t12(e.time),e.party||'',e.cat||'',e.mode||'',e.note||'',e.type==='in'?+e.amt:'',e.type==='out'?+e.amt:'',e.type==='wd'?+e.amt:'',isLoan(e.type)?(isIn(e.type)?+e.amt:-e.amt):'',L.bal.get(e.id)])}}
+function exportRows(){const {L,F,tin,tout}=view();return {F,tin,tout,rows:F.map(e=>[e.date,t12(e.time),lnLabel(e)||'',e.cat||'',e.mode||'',e.note||'',e.type==='in'?+e.amt:'',e.type==='out'?+e.amt:'',e.type==='wd'?+e.amt:'',isLoan(e.type)?(isIn(e.type)?+e.amt:-e.amt):'',L.bal.get(e.id)])}}
 async function toB64(data){const buf=typeof data==='string'?new TextEncoder().encode(data):data instanceof ArrayBuffer?new Uint8Array(data):new Uint8Array(await (data.arrayBuffer?data.arrayBuffer():new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=j;f.readAsArrayBuffer(data)})));let s='';for(let i=0;i<buf.length;i+=32768)s+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));return btoa(s)}
 const mimeOf=n=>/\.pdf$/i.test(n)?'application/pdf':/\.xlsx$/i.test(n)?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':/\.csv$/i.test(n)?'text/csv':/\.json$/i.test(n)?'application/json':'application/octet-stream';
 const canShareFiles=()=>{if(AND)return !!AND.shareFile;if(!(DESK||WEB)||!navigator.canShare)return false;try{return navigator.canShare({files:[new File(['x'],'t.pdf',{type:'application/pdf'})]})}catch(e){return false}};
@@ -1491,7 +1495,7 @@ function filtersText(){const f=S.f,p=[];if(f.type)p.push(tyName(f.type)+' only')
 function reportModel(){
   const {L,F,tin,tout,twd,tlg,tlr}=view(),b=S.books.get(S.cur)||{name:'Cash book'};
   const now=new Date(),gen=now.toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
-  const rows=F.map(e=>({date:e.date,time:e.time||'',party:e.party||'',cat:e.cat||'',mode:e.mode||'',note:e.note||'',type:e.type,amt:r2(+e.amt),ln:isLoan(e.type)?(isIn(e.type)?1:-1)*r2(+e.amt):null,bal:L.bal.get(e.id)}));
+  const rows=F.map(e=>({date:e.date,time:e.time||'',party:lnLabel(e),cat:e.cat||'',mode:e.mode||'',note:e.note||'',type:e.type,amt:r2(+e.amt),ln:isLoan(e.type)?(isIn(e.type)?1:-1)*r2(+e.amt):null,bal:L.bal.get(e.id)}));
   const tg=[];if(+b.tin>0||+b.tout>0){const T=sumIOW(L.arr),rec=T.i,sp=T.o,wdr=T.w;
     if(+b.tin>0)tg.push(['Amount to receive',+b.tin],['Received so far',rec],['Left to receive',r2(+b.tin-rec)]);
     if(+b.tout>0)tg.push(['Expense budget',+b.tout],['Spent so far',sp],['Budget left',r2(+b.tout-sp)]);
@@ -1509,7 +1513,7 @@ const dmy=s=>pd(s).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:
 async function buildXlsx(M){
   await lib(EXCEL_SRC);const XL=window.ExcelJS,wb=new XL.Workbook();wb.creator='Cash Book';wb.created=new Date();
   const WD='FF15120F',LN='FF15120F',NAVY='FF15120F',LINE='FFC3DFC9',ZEB='FFF3FAF5',SOFT='FFE1F2E5',IN='FF15120F',OUT='FF15120F';
-  const KIN='FF4CD62B',KOUT='FFDD7A2B',KWD='FF35B85A',KLN='FF3D8BFF',KX={'Cash in':KIN,'Cash out':KOUT,'Profit share':KWD,'Loans':KLN,'Loan':KLN};
+  const KIN='FF4CD62B',KOUT='FFDD7A2B',KWD='FF1F7A3A',KLN='FF3D8BFF',KX={'Cash in':KIN,'Cash out':KOUT,'Profit share':KWD,'Loans':KLN,'Loan':KLN};
   const MONEY='[>=10000000]"₹"##\\,##\\,##\\,##0.00;[>=100000]"₹"##\\,##\\,##0.00;"₹"##,##0.00';
   const MONEYN='[<=-10000000]-"₹"##\\,##\\,##\\,##0.00;[<=-100000]-"₹"##\\,##\\,##0.00;-"₹"##,##0.00',mf=v=>+v<0?MONEYN:MONEY;
   const thin={style:'thin',color:{argb:LINE}},box={top:thin,left:thin,bottom:thin,right:thin};
@@ -1517,14 +1521,14 @@ async function buildXlsx(M){
     ws.headerFooter={oddFooter:'&L&8'+M.book.replace(/&/g,'&&')+' · '+M.period+'&R&8Page &P of &N'};ws.properties.defaultRowHeight=18};
   const title=(ws,t,cols)=>{ws.mergeCells(1,1,1,cols);const c=ws.getCell(1,1);c.value=t;c.font={bold:true,size:16,color:{argb:NAVY}};ws.getRow(1).height=26;
     ws.mergeCells(2,1,2,cols);const m=ws.getCell(2,1);m.value=M.book+'  ·  '+M.period+(M.filters?'  ·  '+M.filters:'')+'  ·  Generated '+M.gen;m.font={size:9,color:{argb:'FF4A5A4E'}}};
-  const header=(ws,r,vals)=>{const row=ws.getRow(r);vals.forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;const kx=KX[v];c.font={bold:true,color:{argb:kx?'FF0B0F0C':'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:kx||NAVY}};c.alignment={vertical:'middle',horizontal:(kx||i>=vals.length-3)&&vals.length>2?'right':'left'};c.border=box});row.height=22};
+  const header=(ws,r,vals)=>{const row=ws.getRow(r);vals.forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;const kx=KX[v];c.font={bold:true,color:{argb:kx&&kx!==KWD?'FF0B0F0C':'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:kx||NAVY}};c.alignment={vertical:'middle',horizontal:(kx||i>=vals.length-3)&&vals.length>2?'right':'left'};c.border=box});row.height=22};
   // Summary
   {const ws=wb.addWorksheet('Summary',{views:[{showGridLines:false}]});ws.columns=[{width:28},{width:22}];setup(ws,false);title(ws,'Cash Book Report',2);
     const kv=[['Book',M.book],['Period',M.period],['Filters',M.filters||'None'],['Generated on',M.gen]].concat(M.who?[['Prepared by',M.who]]:[]);
     let r=4;for(const [k,v] of kv){ws.getCell(r,1).value=k;ws.getCell(r,1).font={color:{argb:'FF4A5A4E'}};ws.getCell(r,2).value=v;r++}
     r++;header(ws,r,['Totals for this report','Amount']);r++;
     const tot=[['Entries',M.count,null],['Cash in',M.tin,KIN],['Cash out (expenses)',M.tout,KOUT],['Profit share withdrawn',M.twd,KWD],['Loans received from other books',M.tlr,KLN],['Loans given to other books',M.tlg,KLN],['Net for this report',M.net,null],['Book balance (all entries)',M.closing,null]];
-    tot.forEach(([k,v,col],i)=>{const a=ws.getCell(r,1),b=ws.getCell(r,2);a.value=k;b.value=v;a.border=b.border=box;if(i)b.numFmt=mf(v);b.alignment={horizontal:'right'};if(i===6){a.font={bold:true};b.font={bold:true}}if(i%2){a.fill=b.fill={type:'pattern',pattern:'solid',fgColor:{argb:ZEB}}}if(col){b.font={color:{argb:'FF0B0F0C'},bold:true};b.fill={type:'pattern',pattern:'solid',fgColor:{argb:col}}}r++});
+    tot.forEach(([k,v,col],i)=>{const a=ws.getCell(r,1),b=ws.getCell(r,2);a.value=k;b.value=v;a.border=b.border=box;if(i)b.numFmt=mf(v);b.alignment={horizontal:'right'};if(i===6){a.font={bold:true};b.font={bold:true}}if(i%2){a.fill=b.fill={type:'pattern',pattern:'solid',fgColor:{argb:ZEB}}}if(col){b.font={color:{argb:col===KWD?'FFFFFFFF':'FF0B0F0C'},bold:true};b.fill={type:'pattern',pattern:'solid',fgColor:{argb:col}}}r++});
     if(M.tg.length){r++;header(ws,r,['Book targets','Amount']);r++;M.tg.forEach(([k,v],i)=>{const a=ws.getCell(r,1),b=ws.getCell(r,2);a.value=k;b.value=v;b.numFmt=mf(v);b.alignment={horizontal:'right'};a.border=b.border=box;if(i%2){a.fill=b.fill={type:'pattern',pattern:'solid',fgColor:{argb:ZEB}}}r++})}}
   // Entries
   {const ws=wb.addWorksheet('Entries');const H=['Date','Time','Party','Category','Payment mode','Remark','Cash in','Cash out','Profit share','Loans','Balance'];
@@ -1537,7 +1541,7 @@ async function buildXlsx(M){
       for(let c=1;c<=H.length;c++){const x=row.getCell(c);x.border=box;if(i%2)x.fill={type:'pattern',pattern:'solid',fgColor:{argb:ZEB}}}});
     const last=hr+M.rows.length,tr=ws.getRow(last+1);tr.getCell(1).value='Total';
     tr.getCell(7).value={formula:'SUM(G'+(hr+1)+':G'+last+')',result:M.tin};tr.getCell(8).value={formula:'SUM(H'+(hr+1)+':H'+last+')',result:M.tout};tr.getCell(9).value={formula:'SUM(I'+(hr+1)+':I'+last+')',result:M.twd};tr.getCell(10).value={formula:'SUM(J'+(hr+1)+':J'+last+')',result:M.tln};tr.getCell(11).value=M.closing;
-    for(let c=1;c<=H.length;c++){const x=tr.getCell(c);x.font={bold:true,color:{argb:NAVY}};x.fill={type:'pattern',pattern:'solid',fgColor:{argb:c===7?KIN:c===8?KOUT:c===9?KWD:c===10?KLN:SOFT}};x.border={top:{style:'double',color:{argb:NAVY}},bottom:thin,left:thin,right:thin};if(c>=7){x.numFmt=c===11?mf(M.closing):c===10?mf(M.tln):MONEY;x.alignment={horizontal:'right'}}}
+    for(let c=1;c<=H.length;c++){const x=tr.getCell(c);x.font={bold:true,color:{argb:c===9?'FFFFFFFF':NAVY}};x.fill={type:'pattern',pattern:'solid',fgColor:{argb:c===7?KIN:c===8?KOUT:c===9?KWD:c===10?KLN:SOFT}};x.border={top:{style:'double',color:{argb:NAVY}},bottom:thin,left:thin,right:thin};if(c>=7){x.numFmt=c===11?mf(M.closing):c===10?mf(M.tln):MONEY;x.alignment={horizontal:'right'}}}
     tr.getCell(6).value='Net '+inrNum(M.net);tr.getCell(6).alignment={horizontal:'right'}}
   // Carried forward (mother book)
   if(M.carried.length){const ws=wb.addWorksheet('Carried forward');ws.columns=[{width:40},{width:12},{width:24}];setup(ws,false);title(ws,'Carried forward from books',3);
@@ -1563,7 +1567,7 @@ async function buildXlsx(M){
       row.getCell(2).alignment={horizontal:'right'};row.getCell(3).font={color:{argb:IN}};row.getCell(4).font={color:{argb:OUT}};row.getCell(5).font={color:{argb:WD}};row.getCell(6).font={color:{argb:LN}};row.getCell(7).font={bold:true,color:{argb:r.i-r.o-(r.w||0)+(r.l||0)<0?OUT:NAVY}}});
     const n=g.rows.length,tr=ws.getRow(hr+n+1),f=c=>({formula:'SUM('+c+(hr+1)+':'+c+(hr+n)+')'});
     tr.values=['Total',{...f('B'),result:M.count},{...f('C'),result:M.tin},{...f('D'),result:M.tout},{...f('E'),result:M.twd},{...f('F'),result:M.tln},{...f('G'),result:M.net}];
-    for(let c=1;c<=7;c++){const x=tr.getCell(c);x.font={bold:true,color:{argb:'FF0B0F0C'}};x.fill={type:'pattern',pattern:'solid',fgColor:{argb:c===3?KIN:c===4?KOUT:c===5?KWD:c===6?KLN:SOFT}};x.border={top:{style:'double',color:{argb:NAVY}},bottom:thin,left:thin,right:thin};if(c>=2)x.alignment={horizontal:'right'};if(c>=3)x.numFmt=c===7?mf(M.net):c===6?mf(M.tln):MONEY}}
+    for(let c=1;c<=7;c++){const x=tr.getCell(c);x.font={bold:true,color:{argb:c===5?'FFFFFFFF':'FF0B0F0C'}};x.fill={type:'pattern',pattern:'solid',fgColor:{argb:c===3?KIN:c===4?KOUT:c===5?KWD:c===6?KLN:SOFT}};x.border={top:{style:'double',color:{argb:NAVY}},bottom:thin,left:thin,right:thin};if(c>=2)x.alignment={horizontal:'right'};if(c>=3)x.numFmt=c===7?mf(M.net):c===6?mf(M.tln):MONEY}}
   return new Blob([await wb.xlsx.writeBuffer()],{type:mimeOf('x.xlsx')})}
 /* Hindi (Devanagari) text: drawn by the device's own text engine, which joins letters and matras correctly, then placed in the PDF as a sharp image */
 const DEVA=/[\u0900-\u097F\uA8E0-\uA8FF\u1CD0-\u1CFF]/,hasDeva=t=>DEVA.test(String(t||''));
@@ -1586,8 +1590,8 @@ async function buildPdf(M){
   const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4',orientation:'landscape'});
   if(window.CB_FONT){try{doc.addFileToVFS('cb-r.ttf',CB_FONT.r);doc.addFont('cb-r.ttf','cb','normal');doc.addFileToVFS('cb-b.ttf',CB_FONT.b);doc.addFont('cb-b.ttf','cb','bold');font='cb';R='₹'}catch(e){font='helvetica';R='Rs '}}
   const W=doc.internal.pageSize.getWidth(),Hh=doc.internal.pageSize.getHeight(),mx=34,NAVY=[21,18,15],MUTE=[74,90,78],INC=[21,18,15],OUTC=[21,18,15],ZEB=[243,250,245],LN=[195,223,201];
-  const KIN=[76,214,43],KOUT=[221,122,43],KWD=[53,184,90],KLN=[61,139,255],KINK=[11,15,12],KH={'Cash in':KIN,'Cash out':KOUT,'Profit share':KWD,'Loans':KLN,'Loan':KLN};
-  const kindAt=(names,d)=>{if(d.section!=='body'){const kk=KH[names[d.column.index]];if(kk){d.cell.styles.fillColor=kk;d.cell.styles.textColor=KINK}}};
+  const KIN=[76,214,43],KOUT=[221,122,43],KWD=[31,122,58],KLN=[61,139,255],KINK=[11,15,12],KH={'Cash in':KIN,'Cash out':KOUT,'Profit share':KWD,'Loans':KLN,'Loan':KLN};
+  const kindAt=(names,d)=>{if(d.section!=='body'){const kk=KH[names[d.column.index]];if(kk){d.cell.styles.fillColor=kk;d.cell.styles.textColor=kk===KWD?[255,255,255]:KINK}}};
   const money=v=>v===''||v==null?'':(+v<0?'-':'')+R+inrNum(Math.abs(+v));
   // first page heading
   const dtext=(t,x,y,o)=>{if(hasDeva(t)){const im=textImg(t,{pt:o.pt,bold:o.bold,color:o.color||[74,90,78],maxW:o.maxW||W-2*mx,lh:1.35});doc.addImage(im.data,'PNG',x,y-o.pt*1.0,im.w,im.h);return true}return false};
@@ -2012,7 +2016,7 @@ $('#xCsv').onclick=exportCsv;$('#xXls').onclick=()=>reportMenu('xlsx');$('#xPdf'
 const viaMenu=(mode,fn)=>()=>{S.shareNext=mode;fn().finally(()=>{S.shareNext=false})};
 document.addEventListener('keydown',ev=>{if(ev.ctrlKey||ev.metaKey||ev.altKey||document.querySelector('dialog[open]'))return;const t=ev.target;if(t.closest&&t.closest('input,textarea,select'))return;
   const k=ev.key.toLowerCase();if(k==='i'){ev.preventDefault();openEntry(null,'in')}else if(k==='o'){ev.preventDefault();openEntry(null,'out')}else if(k==='/'){ev.preventDefault();$('#q').focus()}});
-addEventListener('claude:export',e=>{try{const {L,F}=view();e.detail.setRows('#list',F.slice().reverse().map(x=>({Date:x.date,Time:t12(x.time),Type:tyName(x.type),Amount:num(x.amt),Party:x.party||'',Category:x.cat||'',Mode:x.mode||'',Remark:x.note||'',Balance:num(L.bal.get(x.id))})))}catch(err){}});
+addEventListener('claude:export',e=>{try{const {L,F}=view();e.detail.setRows('#list',F.slice().reverse().map(x=>({Date:x.date,Time:t12(x.time),Type:tyName(x.type),Amount:num(x.amt),Party:lnLabel(x)||'',Category:x.cat||'',Mode:x.mode||'',Remark:x.note||'',Balance:num(L.bal.get(x.id))})))}catch(err){}});
 
 /* ---------- website: tip, back swipe, keyboard, offline copy ---------- */
 if(WEB){
