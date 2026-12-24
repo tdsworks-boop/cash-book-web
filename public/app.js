@@ -968,7 +968,7 @@ function draw(){
   $('#bookName').textContent=book?book.name:(S.mode==='wait'?'Loading…':'No book yet');
   const shMs=book&&SV.user?bookMembers(book):[],shPs=book&&SV.user?bookPartners(book):[],shared=!!book&&(!mine(book)||shMs.length>0||shPs.length>0),PP=shared?people():null;
   const PO=partyOnly(book);$('#bookSub').textContent=!book?'Switch book':PO?'Shared by '+(PP.get(book.owner)||'someone')+' · only '+partyList(PO).join(', '):!mine(book)?'Shared by '+(PP.get(book.owner)||(myPartnerRows().find(m=>m.biz_owner===book.owner)||{}).owner_name||'someone')+(partnerBook(book)?' · partner':''):shMs.length?'Shared with '+(shMs.length===1?'1 person':shMs.length+' people'):'Switch book';
-  {const z=bizOf(book),sub=$('#bookSub');if(S.page==='home'){$('#bookName').textContent='Cash Book';sub.textContent='All businesses'}else if(S.page==='biz'){const zz=bizGet(S.bizId);$('#bookName').textContent=zz?zz.name:'Business';sub.textContent='Business'}else if(z&&!PO&&mine(book))sub.textContent=(isMother(book)?'Mother book · ':'')+z.name+(shMs.length?' · shared with '+shMs.length:'')}
+  {const z=bizOf(book),sub=$('#bookSub');if(S.page==='home'){const n=bizList().length+sharedBizList().length;$('#bookName').textContent='Businesses';sub.textContent=n?plural(n,'business').replace('businesss','businesses'):'None yet'}else if(S.page==='biz'){const zz=bizGet(S.bizId);$('#bookName').textContent='Books';sub.textContent=zz?zz.name:'Business'}else if(book){const old=z&&!PO&&mine(book)?(isMother(book)?'':z.name)+(shMs.length?(isMother(book)?'':' · ')+'shared with '+shMs.length:''):sub.textContent;$('#bookName').textContent='Books';sub.textContent=book.name+(old&&old!=='Switch book'?' · '+old:'')}}
   fitPick();setTimeout(fitBig,0);
   const loading=S.mode==='wait'||(!S.got.b&&!books.length);
   const {L,F,tin,tout,twd,tlg,tlr}=view();const G=!!(S.f.all&&S.f.q.trim());
@@ -1341,21 +1341,29 @@ async function deleteForever(b){
     if(/cb_purge_book|PGRST202|schema cache|does not exist|42883/i.test(m)){await ask({title:'One more server step',text:'Your server needs the delete-forever update before a book can be removed from it. Run it once in your Supabase SQL Editor, then try again. Nothing was deleted.',ok:'OK'});return}
     toast(/fetch|network|Failed/i.test(m)?'Could not reach the server. Nothing was deleted.':'Could not delete: '+(error.message||'').slice(0,120));return}
   await wipeLocalBook(b.id);toast(b.name+' deleted forever'+(data&&data.entries!=null?' ('+plural(+data.entries,'entry').replace('entrys','entries')+' removed)':''))}
+/* 1.37: the menu at the top lists businesses on the main page, and only the open business's books inside it (or the
+   books outside any business, from one of those). A tap anywhere on a row opens it. */
+function drawMenu(){const home=S.page==='home'||(S.page!=='biz'&&!S.books.get(S.cur));$('#bdT').textContent=home?'Businesses':'Books';$('#bfHint').hidden=home;$('#bfHint').innerHTML=S.page==='biz'?'To add a book, tap <b>+ New book</b> on this business\u2019s page.':'To add a book, open its business and tap <b>+ New book</b>.';
+  if(!home)return drawBooks();
+  const sh=sortPref('biz'),row=(z,sub)=>{const t=bizTotals(z.id);return '<div class="li rowgo" data-go-biz="'+esc(z.id)+'"><span class="nm">'+esc(z.name)+'<small>Grand total '+money(t.bal)+' · '+esc(plural(t.books.length,'book'))+(sub?' · '+esc(sub):'')+'</small></span><button type="button" class="btn sm pri" data-bizgo="'+esc(z.id)+'">Open</button></div>'};
+  const own=sortRows(bizList().map(z=>({o:z,bal:bizTotals(z.id).bal})),sh).map(r=>r.o),shz=sortRows(sharedBizList().map(z=>({o:z,bal:bizTotals(z.id).bal})),sh).map(r=>r.o);
+  $('#bl').innerHTML=(own.map(z=>{const ps=bizPartnersOf(z);return row(z,ps.length?'Partners: '+ps.map(whoName).join(', '):'')}).join('')
+    +(shz.length?'<div class="bgh"><b>Shared with you</b></div>'+shz.map(z=>row(z,'created by '+z.ownerName)).join(''):''))
+    ||'<p class="sec">No businesses yet. Tap + New business on the main page.</p>'}
 function drawBooks(){
   const bs=bookList(),P=people();const cz=S.page==='biz'?bizGet(S.bizId):bizOf(S.books.get(S.cur));
   const groups=[];const add=(key,title,list)=>{if(list.length)groups.push({key,title,list})};
-  if(cz)add(cz.id,cz.name,bs.filter(b=>mine(b)&&b.biz===cz.id));
-  for(const z of bizList())if(!cz||z.id!==cz.id)add(z.id,z.name,bs.filter(b=>mine(b)&&b.biz===z.id));
-  add('',bizList().length?'Not in a business':'',bs.filter(b=>mine(b)&&!bizGet(b.biz)));for(const z of sharedBizList())add(z.id,z.name+' · shared by '+z.ownerName,bizBooks(z.id));add('~','Shared with you',bs.filter(b=>!mine(b)&&!partnerBook(b)));
+  if(cz){const so=sortPref('books');add('',cz.shared?'Shared by '+cz.ownerName:'',sortRows(bizBooks(cz.id).map(b=>({o:b,bal:ledger(b.id).end,top:isMother(b)})),so).map(r=>r.o))}
+  else{add('',bizList().length?'Not in a business':'',bs.filter(b=>mine(b)&&!bizGet(b.biz)));add('~','Shared with you',bs.filter(b=>!mine(b)&&!partnerBook(b)))}
   const one=b=>{const L=ledger(b.id),own=canRun(b),ms=SV.user?bookMembers(b):[];
     const mya=!mine(b)?myAccess(b):null,nm=ms.map(m=>(m.member_id===myId()?'you':whoName(m))+' ('+capText(m,true)+')');
     const tag=(partnerBook(b)?(bookMaker(b)===myId()?' · You created it':''):!own?' · Shared by '+(P.get(b.owner)||'someone')+(mya?' · you see '+capText(mya,true):''):ms.length?' · Shared with '+(nm.length>3?nm.slice(0,3).join(', ')+' and '+(nm.length-3)+' more':nm.join(', ')):'');
-    return '<div class="li'+(b.id===S.cur?' cur':'')+'"><span class="nm">'+esc(b.name)+'<small>'+esc(plural(L.arr.length,'entry').replace('entrys','entries'))+(isMother(b)?' · '+esc(mbLabels(bizOf(b)).grand)+' '+money(r2(L.end+carried(b).reduce((a,c)=>a+c.bal,0)))+' · '+esc(mbLabels(bizOf(b)).own)+' '+money(L.end):' · Balance '+money(L.end))+esc(tag)+'</small></span>'+
+    return '<div class="li rowgo'+(b.id===S.cur&&S.page==='book'?' cur':'')+'" data-go-book="'+esc(b.id)+'"><span class="nm">'+esc(b.name)+'<small>'+esc(plural(L.arr.length,'entry').replace('entrys','entries'))+(isMother(b)?' · '+esc(mbLabels(bizOf(b)).grand)+' '+money(r2(L.end+carried(b).reduce((a,c)=>a+c.bal,0)))+' · '+esc(mbLabels(bizOf(b)).own)+' '+money(L.end):' · Balance '+money(L.end))+esc(tag)+'</small></span>'+
     (b.id===S.cur&&S.page==='book'?'':'<button class="btn sm pri" data-open="'+esc(b.id)+'">Open</button>')+
     (SV.user&&APP?'<button class="btn sm" data-share="'+esc(b.id)+'">'+(own?'Share':'People')+'</button>':'')+
     (isLoose(b)?'<button class="btn sm" data-moveb="'+esc(b.id)+'">Put in a business</button>':'')+(own?'<button class="btn sm" data-ren="'+esc(b.id)+'">Rename</button>':'')+'<button class="btn sm" data-dup="'+esc(b.id)+'">Duplicate</button>'+
     (canDelBook(b)?'<button class="btn sm dan" data-delb="'+esc(b.id)+'">Delete forever</button>':own||(partnerBook(b)&&!myAccess(b))?'':'<button class="btn sm dan" data-leave="'+esc(b.id)+'">Leave</button>')+'</div>'};
-  $('#bl').innerHTML=bs.length?groups.map(g=>(g.title?'<div class="bgh">'+(g.key&&g.key!=='~'?'<button type="button" class="tglink" data-bizgo="'+esc(g.key)+'">'+esc(g.title)+' ›</button>':'<b>'+esc(g.title)+'</b>')+'</div>':'')+g.list.map(one).join('')).join(''):'<p class="sec">No books yet. Open a business and tap + New book.</p>'}
+  $('#bl').innerHTML=groups.length?groups.map(g=>(g.title?'<div class="bgh"><b>'+esc(g.title)+'</b></div>':'')+g.list.map(one).join('')).join(''):'<p class="sec">No books yet. Open a business and tap + New book.</p>'}
 /* 1.25: every new book belongs to a business. When no business is known, ask which one, or create the first. */
 async function pickBizFor(what){const bz=bizList();
   if(!bz.length){const r=await ask({title:'Create a business first',text:'Every book belongs to a business. Name the business'+(what?' that '+what+' is for':'')+', for example one of your companies.',input:'',ok:'Create business'});if(!r||!r.v)return '';
@@ -1388,7 +1396,7 @@ function drawSettings(){
   }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Cash Book is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
       '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Cash Book from its new icon and sign in once more.</li></ol>')+
-      '<p>Cash Book website, version 1.36</p></div>'}
+      '<p>Cash Book website, version 1.37</p></div>'}
   else if(DESK){el.innerHTML='<div class="sec"><h3>Cash Book for Windows</h3><p>You are using the Windows app, version 1.8. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
   else if(AND){el.innerHTML='<div class="sec"><h3>Cash Book for Android</h3><p>You are using the installed Android app, version 1.8. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
   else{
@@ -1679,7 +1687,7 @@ async function restore(file){
   }catch(e){toast('The restore stopped part way. Try again to load the rest.')}}
 
 /* ---------- events ---------- */
-$('#bookBtn').onclick=()=>{drawBooks();$('#bd').showModal()};
+$('#bookBtn').onclick=()=>{drawMenu();$('#bd').showModal()};
 $('#crumb').onclick=()=>{const z=bizOf(S.books.get(S.cur));if(z)openBiz(z.id);else goHome()};
 $('#newBiz').onclick=newBiz;$('#bizRen').onclick=renBiz;$('#bizDel').onclick=delBiz;$('#bizMove').onclick=moveHere;
 $('#bizBs').onclick=()=>openBs(S.bizId);$('#bzMore').onclick=()=>{S.bzMore=!S.bzMore;render()};
@@ -1894,7 +1902,8 @@ $('#list').addEventListener('submit',async ev=>{if(ev.target.id!=='firstBook')re
   const z=bizList().find(x=>sameCi([x.name],bn))||{id:newId(),name:bn,created:Date.now()};if(!bizGet(z.id))await putBiz(z);openBiz(z.id)});
 $('#list').addEventListener('click',ev=>{if(ev.target.closest('[data-gohome]'))goHome()});
 
-$('#bl').onclick=async ev=>{const t=ev.target.closest('button');if(!t)return;
+$('#bl').onclick=async ev=>{const t=ev.target.closest('button');
+  if(!t){const r=ev.target.closest('.rowgo');if(!r)return;if(r.dataset.goBiz){$('#bd').close();openBiz(r.dataset.goBiz)}else if(r.dataset.goBook){if(!(r.dataset.goBook===S.cur&&S.page==='book'))openBookPage(r.dataset.goBook);$('#bd').close()}return}
   if(t.dataset.open){openBookPage(t.dataset.open);$('#bd').close();return}
   if(t.dataset.bizgo){$('#bd').close();openBiz(t.dataset.bizgo);return}
   if(t.dataset.moveb){$('#bd').close();moveBook(t.dataset.moveb);return}
