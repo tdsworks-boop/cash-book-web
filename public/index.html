@@ -518,10 +518,12 @@ dialog::backdrop{background:rgba(10,20,13,.55)}
 .tot .out b::before,.ftot .o b::before,.gsum .cout::before{content:"\2212"}
 /* 1.33: Sign out is not a delete, so no bin */
 #acOut::before{display:none}
-/* 1.34: a color for each kind of entry */
-:root{--kIn:#39FF14;--kOut:#F57C00;--kLn:#3D8BFF;--kWd:#35B85A;--kInk:#0B0F0C;--kLnTx:#1A5FD0;--kInBg:#39FF14;--kOutBg:#F57C00;--kLnBg:#3D8BFF;--kWdBg:#35B85A;--kInFg:#0B0F0C;--kOutFg:#0B0F0C;--kLnFg:#0B0F0C;--kWdFg:#0B0F0C;--kPad:1px 7px}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--kInBg:transparent;--kOutBg:transparent;--kLnBg:transparent;--kWdBg:transparent;--kInFg:#39FF14;--kOutFg:#FF9233;--kLnFg:#6FA8FF;--kWdFg:#46C96B;--kLnTx:#6FA8FF;--kPad:0}}
-:root[data-theme=dark]{--kInBg:transparent;--kOutBg:transparent;--kLnBg:transparent;--kWdBg:transparent;--kInFg:#39FF14;--kOutFg:#FF9233;--kLnFg:#6FA8FF;--kWdFg:#46C96B;--kLnTx:#6FA8FF;--kPad:0}
+/* 1.39: the balance after each entry, in small figures under its amount */
+.amt small.rbal{font-size:12.5px;color:var(--mute);margin-top:2px;font-variant-numeric:tabular-nums}
+/* 1.34: a color for each kind of entry (1.39: calmer cash in and cash out, the user's Choice 1) */
+:root{--kIn:#4CD62B;--kOut:#DD7A2B;--kLn:#3D8BFF;--kWd:#35B85A;--kInk:#0B0F0C;--kLnTx:#1A5FD0;--kInBg:#4CD62B;--kOutBg:#DD7A2B;--kLnBg:#3D8BFF;--kWdBg:#35B85A;--kInFg:#0B0F0C;--kOutFg:#0B0F0C;--kLnFg:#0B0F0C;--kWdFg:#0B0F0C;--kPad:1px 7px}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--kInBg:transparent;--kOutBg:transparent;--kLnBg:transparent;--kWdBg:transparent;--kInFg:#5BDB3C;--kOutFg:#E8904F;--kLnFg:#6FA8FF;--kWdFg:#46C96B;--kLnTx:#6FA8FF;--kPad:0}}
+:root[data-theme=dark]{--kInBg:transparent;--kOutBg:transparent;--kLnBg:transparent;--kWdBg:transparent;--kInFg:#5BDB3C;--kOutFg:#E8904F;--kLnFg:#6FA8FF;--kWdFg:#46C96B;--kLnTx:#6FA8FF;--kPad:0}
 .in .amt b,.cin,.tot .in b,.ftot .i b,.tc.i b{background:var(--kInBg);color:var(--kInFg);padding:var(--kPad);border-radius:8px}
 .out .amt b,.cout,.tot .out b,.ftot .o b,.tc.o b{background:var(--kOutBg);color:var(--kOutFg);padding:var(--kPad);border-radius:8px}
 .ent.wd .amt b,.cwd,.tot .wd b,.ftot .w b,.tc.w b{background:var(--kWdBg);color:var(--kWdFg);padding:var(--kPad);border-radius:8px}
@@ -773,7 +775,7 @@ dialog{overscroll-behavior:contain}
   <div class="dh"><h2 id="trT" tabindex="-1" autofocus>Loan to another book</h2><button type="button" class="ib" data-close>Close</button></div>
   <div class="dbody">
     <p id="trP" style="margin:0;color:var(--mute);font-size:15px"></p>
-    <label class="fl" id="trBizL">To business<select id="trBiz" class="inp"></select></label>
+    <label class="fl" id="trFromL" hidden>From book<select id="trFrom" class="inp"></select></label><label class="fl" id="trBizL">To business<select id="trBiz" class="inp"></select></label>
     <label class="fl">To book<select id="trTo" class="inp"></select></label>
     <p id="trAv" style="margin:0;color:var(--mute);font-size:14px;line-height:1.4" hidden></p>
     <label class="fl">Amount<input id="trAmt" class="inp" inputmode="decimal" autocomplete="off" placeholder="0"></label><button type="button" class="tglink calcl" data-calc="trAmt"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 7h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><g fill="currentColor"><circle cx="8.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="15.5" cy="12" r="1.2"/><circle cx="8.5" cy="16.5" r="1.2"/><circle cx="12" cy="16.5" r="1.2"/><circle cx="15.5" cy="16.5" r="1.2"/></g></svg> Calculator</button>
