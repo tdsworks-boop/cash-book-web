@@ -158,6 +158,7 @@ header .wrap{display:flex;align-items:center;gap:10px;min-height:64px}
 .ent.out .dot{background:var(--outSoft);color:var(--out)}
 .ent.sel .dot{background:var(--sel);color:var(--selInk)}
 .t1{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.t1.t1w{white-space:normal;overflow-wrap:anywhere}
 .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
 .chip{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--surface2);color:var(--mute)}
 .chip.m{background:color-mix(in srgb,var(--brand) 12%,transparent);color:var(--brand)}
@@ -520,10 +521,12 @@ dialog::backdrop{background:rgba(10,20,13,.55)}
 #acOut::before{display:none}
 /* 1.39: the balance after each entry, in small figures under its amount */
 .amt small.rbal{font-size:12.5px;color:var(--mute);margin-top:2px;font-variant-numeric:tabular-nums}
+/* 1.40: profit share is a darker green, the user's Choice 2 (#1F7A3A with white text; #34A86E in dark mode), so it is
+   clearly apart from cash in and from the ordinary buttons. Settings shows the version. */
 /* 1.34: a color for each kind of entry (1.39: calmer cash in and cash out, the user's Choice 1) */
-:root{--kIn:#4CD62B;--kOut:#DD7A2B;--kLn:#3D8BFF;--kWd:#35B85A;--kInk:#0B0F0C;--kLnTx:#1A5FD0;--kInBg:#4CD62B;--kOutBg:#DD7A2B;--kLnBg:#3D8BFF;--kWdBg:#35B85A;--kInFg:#0B0F0C;--kOutFg:#0B0F0C;--kLnFg:#0B0F0C;--kWdFg:#0B0F0C;--kPad:1px 7px}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--kInBg:transparent;--kOutBg:transparent;--kLnBg:transparent;--kWdBg:transparent;--kInFg:#5BDB3C;--kOutFg:#E8904F;--kLnFg:#6FA8FF;--kWdFg:#46C96B;--kLnTx:#6FA8FF;--kPad:0}}
-:root[data-theme=dark]{--kInBg:transparent;--kOutBg:transparent;--kLnBg:transparent;--kWdBg:transparent;--kInFg:#5BDB3C;--kOutFg:#E8904F;--kLnFg:#6FA8FF;--kWdFg:#46C96B;--kLnTx:#6FA8FF;--kPad:0}
+:root{--kIn:#4CD62B;--kOut:#DD7A2B;--kLn:#3D8BFF;--kWd:#1F7A3A;--kWdInk:#FFFFFF;--kInk:#0B0F0C;--kLnTx:#1A5FD0;--kInBg:#4CD62B;--kOutBg:#DD7A2B;--kLnBg:#3D8BFF;--kWdBg:#1F7A3A;--kInFg:#0B0F0C;--kOutFg:#0B0F0C;--kLnFg:#0B0F0C;--kWdFg:#FFFFFF;--kPad:1px 7px}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--kInBg:transparent;--kOutBg:transparent;--kLnBg:transparent;--kWdBg:transparent;--kInFg:#5BDB3C;--kOutFg:#E8904F;--kLnFg:#6FA8FF;--kWd:#34A86E;--kWdInk:#0B0F0C;--kWdFg:#34A86E;--kLnTx:#6FA8FF;--kPad:0}}
+:root[data-theme=dark]{--kInBg:transparent;--kOutBg:transparent;--kLnBg:transparent;--kWdBg:transparent;--kInFg:#5BDB3C;--kOutFg:#E8904F;--kLnFg:#6FA8FF;--kWd:#34A86E;--kWdInk:#0B0F0C;--kWdFg:#34A86E;--kLnTx:#6FA8FF;--kPad:0}
 .in .amt b,.cin,.tot .in b,.ftot .i b,.tc.i b{background:var(--kInBg);color:var(--kInFg);padding:var(--kPad);border-radius:8px}
 .out .amt b,.cout,.tot .out b,.ftot .o b,.tc.o b{background:var(--kOutBg);color:var(--kOutFg);padding:var(--kPad);border-radius:8px}
 .ent.wd .amt b,.cwd,.tot .wd b,.ftot .w b,.tc.w b{background:var(--kWdBg);color:var(--kWdFg);padding:var(--kPad);border-radius:8px}
@@ -532,9 +535,9 @@ dialog::backdrop{background:rgba(10,20,13,.55)}
 .tot .in b,.tot .out b,.tc b{max-width:100%;box-sizing:border-box}
 .ent.in .dot{background:var(--kIn);color:var(--kInk)}
 .ent.out .dot{background:var(--kOut);color:var(--kInk)}
-.ent.wd .dot{background:var(--kWd);color:var(--kInk);border:1px dashed var(--kInk)}
+.ent.wd .dot{background:var(--kWd);color:var(--kWdInk);border:1px dashed var(--kWdInk)}
 .ent.ln .dot{background:var(--kLn);color:var(--kInk);border:1px solid var(--kInk)}
-.chip.wd{background:var(--kWd);color:var(--kInk);border:1px dashed var(--kInk)}
+.chip.wd{background:var(--kWd);color:var(--kWdInk);border:1px dashed var(--kWdInk)}
 .chip.ln{background:var(--kLn);color:var(--kInk);border:1px solid var(--kInk)}
 .tot span::before,.sparkl em::before,.si,.bars .bi,.tg .pb i,.tc .pb i,.prow.get .pb i,.pcard.get .pb i{background:var(--kIn)}
 .tot .out span::before,.sparkl em.o::before,.so,.bars .bo,.tg.o .pb i,.tc.o .pb i,.prow .pb i,.pcard .pb i{background:var(--kOut)}
@@ -545,7 +548,8 @@ dialog::backdrop{background:rgba(10,20,13,.55)}
 .si,.so{opacity:1}
 .big.in,.seg button.on.in{background:var(--kIn);color:var(--kInk);border-color:var(--kIn)}
 .big.out,.seg button.on.out{background:var(--kOut);color:var(--kInk);border-color:var(--kOut)}
-.seg button.on.wd{background:var(--kWd);color:var(--kInk)}
+.seg button.on.wd{background:var(--kWd);color:var(--kWdInk)}
+.sver{margin:14px 0 2px;font-size:13px;color:var(--mute);text-align:center}
 .big.in i,.big.out i,.big.in b,.big.out b{color:var(--kInk)}
 .lncard{border-left-color:var(--kLn)}
 .badge2{background:var(--kLn);color:var(--kInk)}
@@ -554,7 +558,7 @@ dialog::backdrop{background:rgba(10,20,13,.55)}
 .rn{white-space:normal;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px 6px;min-width:0}
 .rn b{flex-basis:100%;text-align:right}
 .dayh>span:last-child{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 4px;align-items:center}
-@media print{:root,:root[data-theme=dark]{--kIn:#000;--kOut:#000;--kLn:#000;--kWd:#000;--kInk:#fff;--kLnTx:#000;--kInBg:transparent;--kOutBg:transparent;--kLnBg:transparent;--kWdBg:transparent;--kInFg:#000;--kOutFg:#000;--kLnFg:#000;--kWdFg:#000;--kPad:0}}
+@media print{:root,:root[data-theme=dark]{--kIn:#000;--kOut:#000;--kLn:#000;--kWd:#000;--kWdInk:#fff;--kInk:#fff;--kLnTx:#000;--kInBg:transparent;--kOutBg:transparent;--kLnBg:transparent;--kWdBg:transparent;--kInFg:#000;--kOutFg:#000;--kLnFg:#000;--kWdFg:#000;--kPad:0}}
 
 @media print{
   :root,:root[data-theme=dark]{color-scheme:light;--bg:#fff;--surface:#fff;--surface2:#fff;--line:#bbb;--ink:#000;--mute:#444;--in:#000;--out:#000;--wd:#000;--ln:#000;--brand:#000}
@@ -844,6 +848,7 @@ dialog{overscroll-behavior:contain}
   <div class="dbody">
     <div class="stabs seg2" id="sTabs"><button data-s="acct" aria-pressed="false" id="acctTab" hidden>Account</button><button data-s="cats" aria-pressed="true">Categories</button><button data-s="modes" aria-pressed="false">Payment modes</button><button data-s="parties" aria-pressed="false">Parties</button><button data-s="backup" aria-pressed="false">Backup</button><button data-s="look" aria-pressed="false">Display</button><button data-s="install" aria-pressed="false">Install</button></div>
     <div id="sBody"></div>
+    <p class="sver" id="sVer">Cash Book version 1.40</p>
   </div>
 </dialog>
 
