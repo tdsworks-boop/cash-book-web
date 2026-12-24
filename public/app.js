@@ -945,7 +945,7 @@ function topDialog(){let t=null;for(const d of document.querySelectorAll('dialog
 function navGo(st){if(st.page&&st.page!=='book'){S.page=st.page==='biz'&&bizGet(st.biz)?'biz':'home';S.bizId=S.page==='biz'?st.biz:null;S.sel.clear();S.selecting=false;render();return}S.page='book';S.tab=st.tab;if(st.cur&&S.books.has(st.cur))S.cur=st.cur;Object.assign(S.f,st.f||{});S.sel.clear();S.selecting=false;S.limit=300;savePrefs();render()}
 function navBack(){
   const xm=$('#xMenu');if(xm&&!xm.hidden){xm.hidden=true;navButtons();return true}
-  const d=topDialog();if(d){d.close();navButtons();return true}
+  const d=topDialog();if(d&&d.id==='cald'&&!$('#cPick').hidden){calPickOff();calDraw('');return true}if(d){d.close();navButtons();return true}
   if(S.selecting){S.selecting=false;S.sel.clear();render();return true}
   if(NAV.i>0){NAV.i--;navGo(NAV.list[NAV.i]);return true}
   if(S.page==='book'){const z=bizOf(S.books.get(S.cur));if(z)openBiz(z.id);else goHome();return true}
@@ -1388,7 +1388,7 @@ function drawSettings(){
   }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Cash Book is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
       '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Cash Book from its new icon and sign in once more.</li></ol>')+
-      '<p>Cash Book website, version 1.35</p></div>'}
+      '<p>Cash Book website, version 1.36</p></div>'}
   else if(DESK){el.innerHTML='<div class="sec"><h3>Cash Book for Windows</h3><p>You are using the Windows app, version 1.8. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
   else if(AND){el.innerHTML='<div class="sec"><h3>Cash Book for Android</h3><p>You are using the installed Android app, version 1.8. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
   else{
@@ -1747,7 +1747,7 @@ function calShow(x){return String(x).replace(/\d+(\.\d*)?/g,m=>{const [a,b]=m.sp
 function calNum(v){const a=Math.abs(v),neg=v<0;let t=a>=1e15?a.toExponential(6):a.toFixed(10).replace(/\.?0+$/,'');const [i,d]=t.split('.');return (neg?'−':'')+(/e/.test(t)?t:(+i).toLocaleString('en-IN')+(d?'.'+d:''))}
 function calDraw(msg){$('#cExpr').textContent=CAL.x?calShow(CAL.x):'0';const r=CAL.x?calcX(CAL.x):null;
   $('#cRes').textContent=r&&!r.err&&/[-+*/^%(]/.test(CAL.x.replace(/^-/,''))?'= '+calNum(r.v):'';
-  $('#cMsg').textContent=msg!=null?msg:(r&&r.err==="You can't divide by zero"?r.err:'');$('#cUse').hidden=!CAL.target}
+  $('#cMsg').textContent=msg!=null?msg:(r&&r.err==="You can't divide by zero"?r.err:'')}
 function calKey(k){const x=CAL.x;
   if(k==='clear'){CAL.x='';return calDraw('')}
   if(k==='back'){CAL.x=x.slice(0,-1);return calDraw()}
@@ -1756,19 +1756,47 @@ function calKey(k){const x=CAL.x;
   if(k==='.'){const last=x.split(/[-+*/^()%]/).pop();if(last.includes('.'))return;CAL.x=x+(last===''?'0.':'.');return calDraw()}
   if(/^[0-9(]$/.test(k)&&/[%)]$/.test(x))k='*'+k;
   CAL.x=x+k;if(CAL.x.length>80)CAL.x=CAL.x.slice(0,80);calDraw()}
-function openCalc(targetId){CAL.target=targetId?document.getElementById(targetId):null;if((targetId||'')!==CAL.last){CAL.last=targetId||'';if(CAL.target)CAL.x=''}
+function openCalc(targetId){CAL.target=targetId?document.getElementById(targetId):null;if(CAL.target){const dl=CAL.target.closest('dialog');if(dl&&!dl.open)CAL.target=null}calPickOff();if((targetId||'')!==CAL.last){CAL.last=targetId||'';if(CAL.target)CAL.x=''}
   if(CAL.target){const v=CAL.target.value.trim().replace(/,/g,'').replace(/₹/g,'');if(v)CAL.x=v.replace(/[×x]/gi,'*').replace(/÷/g,'/')}
   const d=$('#cald');calDraw('');if(!d.open)d.showModal()}
 $('#cald').addEventListener('click',ev=>{const b=ev.target.closest('[data-ck]');if(b)calKey(b.dataset.ck)});
-$('#cald').addEventListener('keydown',ev=>{if(ev.ctrlKey||ev.metaKey||ev.altKey)return;const k=ev.key;let m=null;
+$('#cald').addEventListener('keydown',ev=>{if(ev.ctrlKey||ev.metaKey||ev.altKey||!$('#cPick').hidden)return;const k=ev.key;let m=null;
   if(/^[0-9]$/.test(k)||'()%.^'.includes(k)&&k.length===1)m=k;else if(k==='+'||k==='-')m=k;else if(k==='*'||k==='x'||k==='X')m='*';else if(k==='/')m='/';
   else if(k==='Enter'||k==='=')m='eq';else if(k==='Backspace')m='back';else if(k==='Delete'||k==='c'||k==='C')m='clear';
   if(m){ev.preventDefault();calKey(m)}});
-$('#cUse').onclick=()=>{const t=CAL.target;if(!t)return;const r=calcX(CAL.x);if(r.err){calDraw(r.err);return}
+$('#cUse').onclick=()=>{let t=CAL.target;if(t){const dl=t.closest('dialog');if(dl&&!dl.open)t=CAL.target=null}
+  if(!CAL.x){calDraw('Work out a sum first, then use its answer.');return}
+  const r=calcX(CAL.x);if(r.err){calDraw(r.err);return}
   if(r.v<0){calDraw("An amount can't be negative. Change the sum to give a positive answer.");return}
   if(r.v===0){calDraw('The answer is zero. Enter an amount above zero.');return}
+  if(!t){calPick(r.v);return}
   const a=r2(r.v);t.value=String(a);t.dispatchEvent(new Event('input',{bubbles:true}));$('#cald').close();
   toast(a!==r.v?'Rounded to two decimals: '+money(a):'Amount set to '+money(a));try{t.focus()}catch(e){}};
+/* 1.36: "Use this amount" with no form open: pick Cash in or Cash out (and the book when none is open), then a new entry opens
+   with the amount filled in. Nothing is saved until the entry's own Save. */
+const calCanAdd=b=>{if(!b)return false;const po=partyOnly(b);return !po||!!po.can_add};
+function calBooks(){if(S.page==='book'&&S.cur&&S.books.has(S.cur))return {open:S.books.get(S.cur),list:[S.books.get(S.cur)]};
+  let L=bookList();if(S.page==='biz'&&S.bizId){const z=bizGet(S.bizId);if(z)L=L.filter(b=>{const bz=bizOf(b);return bz&&bz.id===z.id})}
+  return {open:null,list:L.filter(calCanAdd)}}
+function calPickOff(){CAL.amt=null;$('#cPick').hidden=true;$('#cald').classList.remove('picking')}
+function calPick(v){const {open,list}=calBooks();
+  if(open&&!calCanAdd(open)){calDraw('This book is shared with you for viewing only, so the amount can\u2019t go into a new entry here.');return}
+  if(!list.length){calDraw(S.books.size?'There\u2019s no book here that you can add entries to.':'Create a book first, then use the amount there.');return}
+  const a=r2(v);CAL.amt=a;
+  $('#cPickT').textContent='Use '+money(a)+(a!==v?' (rounded to two decimals)':'')+(open?' in '+open.name+' as':' as');
+  $('#cBookL').hidden=!!open;
+  if(!open){const gl=new Map();for(const b of list){const z=bizOf(b),k=z?z.name:'Not in a business';if(!gl.has(k))gl.set(k,[]);gl.get(k).push(b)}
+    const one=gl.size<2;$('#cBook').innerHTML=[...gl].map(([k,l])=>(one?'':'<optgroup label="'+esc(k)+'">')+l.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('')+(one?'':'</optgroup>')).join('');
+    $('#cBook').value=list.some(b=>b.id===S.cur)?S.cur:list[0].id}
+  $('#cMsg').textContent='';$('#cPick').hidden=false;$('#cald').classList.add('picking')}
+function calGo(type){const a=CAL.amt;if(a==null)return;const {open}=calBooks();const bid=open?open.id:$('#cBook').value;const b=S.books.get(bid);if(!b||!calCanAdd(b))return;
+  calPickOff();$('#cald').close();
+  if(S.page!=='book'||S.cur!==bid){S.cur=bid;S.page='book';S.sel.clear();S.selecting=false;S.limit=300;savePrefs();closeDlgs();render()}
+  openEntry(null,type,{type,amt:String(a)})}
+$('#cIn').onclick=()=>calGo('in');$('#cOut').onclick=()=>calGo('out');
+$('#cBack').onclick=()=>{calPickOff();calDraw('')};
+$('#cald').addEventListener('cancel',ev=>{if(!$('#cPick').hidden){ev.preventDefault();calPickOff();calDraw('')}});
+$('#cald').addEventListener('close',()=>calPickOff());
 document.addEventListener('click',ev=>{const c=ev.target.closest('[data-calc]');if(c){ev.preventDefault();openCalc(c.dataset.calc||'')}
   const p=ev.target.closest('[data-print]');if(p){ev.preventDefault();printNow()}
   if(ev.target.closest('[data-bsprint]')){ev.preventDefault();printNow('bs')}});

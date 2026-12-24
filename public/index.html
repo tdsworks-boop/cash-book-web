@@ -484,6 +484,8 @@ dialog.cald{width:min(400px,100vw)}.cdisp{background:var(--surface2);border-radi
 .cexpr{font:600 20px/1.3 var(--fd);overflow-wrap:anywhere;color:var(--ink)}.cres{font:800 26px/1.2 var(--fd);color:var(--brand);min-height:31px;overflow-wrap:anywhere}.cmsg{color:var(--out);font-size:14px;min-height:0}
 .ckeys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}.ck{min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 20px var(--fd);cursor:pointer}
 .ck:active{background:var(--surface2)}.ck.cop{color:var(--brand)}.ck.cfn{color:var(--mute);font-size:17px}.ck.ceq{grid-column:span 3;background:var(--brand);border-color:var(--brand);color:var(--brandInk)}.cuse{width:100%;margin-top:12px}
+.cpick{display:grid;gap:12px;margin-top:12px}.cpt{margin:0;font:700 16px/1.35 var(--fd);color:var(--ink)}.cpb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.cback{justify-self:start;margin:0;min-height:40px}
+dialog.cald.picking .ckeys,dialog.cald.picking .cuse{display:none}
 #printArea{display:none}
 /* Shared by every color set: goes after the app's own styles, before @media print. Same layout and wording. */
 .hero{--bg:var(--hChip);--surface:var(--hBg);--surface2:var(--hChip);--line:var(--hLine);--ink:var(--hInk);--mute:var(--hMute);--in:var(--hIn);--out:var(--hOut);--wd:var(--hWd);--ln:var(--hLn);--brand:var(--hLink);--accSoft:var(--hAcc)}
@@ -851,7 +853,10 @@ dialog{overscroll-behavior:contain}
   <div class="dh"><h2 tabindex="-1" autofocus>Calculator</h2><button type="button" class="ib" data-close>Close</button></div>
   <div class="dbody"><div class="cdisp"><div id="cExpr" class="cexpr" aria-live="polite"></div><div id="cRes" class="cres"></div><div id="cMsg" class="cmsg" role="status"></div></div>
     <div class="ckeys"><button type="button" class="ck cfn" data-ck="clear" aria-label="Clear">C</button><button type="button" class="ck cfn" data-ck="(" aria-label="Open bracket">(</button><button type="button" class="ck cfn" data-ck=")" aria-label="Close bracket">)</button><button type="button" class="ck cfn" data-ck="back" aria-label="Delete the last character">⌫</button><button type="button" class="ck" data-ck="7">7</button><button type="button" class="ck" data-ck="8">8</button><button type="button" class="ck" data-ck="9">9</button><button type="button" class="ck cop" data-ck="/" aria-label="Divide">÷</button><button type="button" class="ck" data-ck="4">4</button><button type="button" class="ck" data-ck="5">5</button><button type="button" class="ck" data-ck="6">6</button><button type="button" class="ck cop" data-ck="*" aria-label="Multiply">×</button><button type="button" class="ck" data-ck="1">1</button><button type="button" class="ck" data-ck="2">2</button><button type="button" class="ck" data-ck="3">3</button><button type="button" class="ck cop" data-ck="-" aria-label="Minus">−</button><button type="button" class="ck" data-ck="0">0</button><button type="button" class="ck" data-ck="." aria-label="Decimal point">.</button><button type="button" class="ck cop" data-ck="%" aria-label="Percent">%</button><button type="button" class="ck cop" data-ck="+" aria-label="Plus">+</button><button type="button" class="ck cop" data-ck="^" aria-label="Power">xʸ</button><button type="button" class="ck ceq" data-ck="eq" aria-label="Equals">=</button></div>
-    <button type="button" class="btn pri cuse" id="cUse" hidden>Use this amount</button></div>
+    <button type="button" class="btn pri cuse" id="cUse">Use this amount</button>
+    <div id="cPick" class="cpick" hidden><p class="cpt" id="cPickT"></p><label class="fl" id="cBookL">Book<select id="cBook" class="inp"></select></label>
+      <div class="cpb"><button type="button" class="big in" id="cIn">+ Cash in</button><button type="button" class="big out" id="cOut">− Cash out</button></div>
+      <button type="button" class="tglink cback" id="cBack">‹ Back to the sum</button></div></div>
 </dialog>
 <div id="printArea" aria-hidden="true"></div>
 <input type="file" id="rFile" accept=".json,application/json" hidden>
