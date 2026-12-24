@@ -824,7 +824,7 @@ function drawBiz(){const z=bizGet(S.bizId);if(!z){S.page='home';return drawHome(
    It is never changed or removed: the owner is told and decides. */
 async function moveLoansOK(b,to){const now=b.biz||'',L=openLoans(b).filter(o=>o.other&&mine(o.other)&&((o.other.biz||'')===now)!==((o.other.biz||'')===to));if(!L.length)return true;
   const due=r2(L.reduce((a,o)=>a+o.x.due,0)),names=[...new Set(L.map(o=>o.other.name))];
-  const r=await ask({title:b.name+' has loans still due',text:plural(L.length,'loan')+' with '+names.join(', ')+' still '+(L.length===1?'has':'have')+' '+money(due)+' due. Once it is in the business, '+(L.length===1?'it is':'they are')+' between books of different businesses, which new loans cannot be. '+(L.length===1?'It stays':'They stay')+' exactly as '+(L.length===1?'it is':'they are')+' and can still be repaid. You can also repay '+(L.length===1?'it':'them')+' first and then add the book.',ok:'Add anyway'});
+  const r=await ask({title:b.name+' has loans still due',text:plural(L.length,'loan')+' with '+names.join(', ')+' still '+(L.length===1?'has':'have')+' '+money(due)+' due. Once it is in the business, '+(L.length===1?'it is':'they are')+' between a book in a business and one that is not, which new loans cannot be. '+(L.length===1?'It stays':'They stay')+' exactly as '+(L.length===1?'it is':'they are')+' and can still be repaid. You can also repay '+(L.length===1?'it':'them')+' first and then add the book.',ok:'Add anyway'});
   return !!r}
 /* 1.29: a book never moves from one business to another. A book that is not in any business yet can be put into one, once. */
 function isLoose(b){return !!b&&mine(b)&&!isMother(b)&&!bookBiz(b)}
@@ -1142,18 +1142,23 @@ function loanStatement(bookId){const es=[...S.entries.values()].filter(e=>e.book
     const paid=r2(reps.reduce((s,e)=>s+ +e.amt,0)),due=r2(+l.amt-paid);return {loan:l,given:l.type==='lg',other:l.party||'Another book',reps,paid,due}});
   const orphan=es.filter(e=>(e.type==='rp'||e.type==='rr')&&!loans.some(l=>l.link===loanOf(e.link)));
   return {loans:out,orphan}}
-/* who may lend to whom (from 1.21): any two books of the same business, the mother book included; between businesses only
-   business to business, which is recorded in the two mother books; books not in a business only with each other; both books of one owner.
+/* who may lend to whom (1.32, user's rule Dec 24): any two books of the same business, the mother book included; an ordinary
+   book to an ordinary book of any other business ('cross'); mother book to mother book between businesses ('b2b'); a mother
+   book and an ordinary book only inside one business; books not in a business only with each other; both books of one owner
+   (a partner can use the books of every business of the same creator they are a partner in).
    Loans made before, or by an older version, stay as they are and can still be repaid. */
 function bookBiz(b){return b&&b.biz&&(!mine(b)||bizGet(b.biz))?b.biz:''}
 function loanKind(a,b){if(!a||!b||a.id===b.id||ownerOf(a)!==ownerOf(b))return '';const za=bookBiz(a),zb=bookBiz(b);
-  if(za&&za===zb)return 'same';if(!za&&!zb)return 'loose';if(za&&zb&&a.id===motherId(za)&&b.id===motherId(zb))return 'b2b';return ''}
+  if(za&&za===zb)return 'same';if(!za&&!zb)return 'loose';if(!za||!zb)return '';const ma=a.id===motherId(za),mb=b.id===motherId(zb);
+  if(ma&&mb)return 'b2b';if(!ma&&!mb)return 'cross';return ''}
+/* the name a loan entry shows for the other book: the business is named when it is another business's book */
+function loanName(b,from){const z=bizOf(b);return z&&from&&bookBiz(from)!==bookBiz(b)&&!isMother(b)?b.name+' ('+z.name+')':b.name}
 function openLoans(b){const out=[];for(const x of loanStatement(b.id).loans)if(x.due>0.004){const p=loanPair(x.loan);if(p)out.push({x,other:S.books.get(p.book)})}return out}
-function pickHint(cur){const z=bizGet(bookBiz(cur));if(!z)return '';return cur.id===motherId(z.id)?' To lend to another business, choose it under Business to business.':' To lend to another business, use the mother book of '+esc(z.name)+'.'}
+function pickHint(cur){const z=bizGet(bookBiz(cur));if(!z)return '';return cur.id===motherId(z.id)?' To lend to another business, pick that business: the loan goes to its mother book.':' Pick the business first, then the book.'}
 let TR={};
 function openTransfer(e,repayOf,opt){opt=opt||{};const cur=S.books.get(e?e.book:opt.from||S.cur);if(!cur){toast('Create a book first');return}
   const others=bookList().filter(b=>b.id!==cur.id&&bookWritable(b)&&loanKind(cur,b)&&(!opt.only||loanKind(cur,b)===opt.only));
-  if(!e&&!repayOf){if(!bookWritable(cur)){toast('This book is shared with you for viewing only.');return}if(!others.length){const z=bizGet(bookBiz(cur));toast(z?(cur.id===motherId(z.id)?'Add a book to this business, or create another business, to lend to it.':'Add another book to this business first. To lend to another business, use this business\'s mother book.'):'A book not in a business can lend only to another book not in a business. Move it into a business to lend inside that business.');return}}
+  if(!e&&!repayOf){if(!bookWritable(cur)){toast('This book is shared with you for viewing only.');return}if(!others.length){const z=bizGet(bookBiz(cur));toast(z?(cur.id===motherId(z.id)?'Add a book to this business, or create another business, to lend to it.':'Add another book, here or in another business, to lend to it.'):'A book not in a business can lend only to another book not in a business. Put it into a business to lend to books of any business.');return}}
   let giver=null,taker=null,fromB=cur,toB=null,title='Loan to another book',lead='',one=null;
   if(e){const p=loanPair(e);giver=isIn(e.type)?p:e;taker=isIn(e.type)?e:p;fromB=giver?S.books.get(giver.book):null;toB=taker?S.books.get(taker.book):null;title=tyName(e.type)}
   else if(repayOf){const lg=repayOf.given?repayOf.loan:loanPair(repayOf.loan),lr=repayOf.given?loanPair(repayOf.loan):repayOf.loan;
@@ -1168,32 +1173,35 @@ function openTransfer(e,repayOf,opt){opt=opt||{};const cur=S.books.get(e?e.book:
   $('#trT').textContent=title;
   $('#trP').innerHTML=lead||(e?(fromB?'From <b>'+esc(fromB.name)+'</b>':'From a book you can no longer see')+' to '+(toB?'<b>'+esc(toB.name)+'</b>':'a book you can no longer see'):'From <b>'+esc(cur.name)+'</b>. Its balance goes down and the other book’s goes up.'+(pickHint(cur)));
   const pick=!e&&!repayOf,sel=$('#trTo');
-  {const opt=b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>';const list=pick?others:[toB].filter(Boolean);const cz=bizOf(cur),groups=new Map();
-    const lk=b=>pick?loanKind(cur,b):'',opt2=b=>lk(b)==='b2b'?'<option value="'+esc(b.id)+'">'+esc((bizGet(bookBiz(b))||{name:b.name}).name)+' (its mother book)</option>':opt(b);
-    for(const b of list){const z=bizOf(b),k=lk(b)==='b2b'?'Business to business':lk(b)==='same'?(mine(b)&&cz?'Inside '+cz.name:'Same business'):lk(b)==='loose'?'Books not in a business':!mine(b)?'Shared with you':z?(cz&&z.id===cz.id?'Same business · '+z.name:z.name):'Not in a business';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(b)}
-    const ks=[...groups.keys()].sort((a,b)=>(a==='Business to business'?1:0)-(b==='Business to business'?1:0));
-    sel.innerHTML=groups.size>1||bizList().length?ks.map(k=>'<optgroup label="'+esc(k)+'">'+groups.get(k).map(opt2).join('')+'</optgroup>').join(''):list.map(opt2).join('')}sel.disabled=!pick;sel.closest('label').hidden=!pick;{const lb=sel.closest('label'),tn=lb&&[...lb.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());if(tn)tn.textContent=opt.only==='b2b'?'To business':'To book'}
+  {const list=pick?others:[toB].filter(Boolean);const cz=bookBiz(cur),bsel=$('#trBiz'),keys=[];const zk=b=>bookBiz(b)||'_';
+    for(const b of list)if(!keys.includes(zk(b)))keys.push(zk(b));
+    const zn=k=>{if(k==='_')return 'Books not in a business';const bb=k===cz?cur:list.find(b=>zk(b)===k),z=bb&&bizOf(bb);return z?z.name:'Business'};
+    keys.sort((x,y)=>(y===cz)-(x===cz)||zn(x).localeCompare(zn(y)));
+    bsel.innerHTML=keys.map(k=>'<option value="'+esc(k)+'">'+esc(zn(k))+(k===cz?' (this business)':'')+'</option>').join('');
+    TR.list=list;bsel.value=keys.includes(cz||'_')&&opt.only!=='b2b'?(cz||'_'):(keys[0]||'');
+    const fill=()=>{const k=bsel.value,bs=list.filter(b=>zk(b)===k).sort((x,y)=>(isMother(y)-isMother(x))||x.name.localeCompare(y.name));
+      sel.innerHTML=bs.map(b=>'<option value="'+esc(b.id)+'">'+esc(isMother(b)&&k!==(cz||'_')?b.name+' (mother book)':b.name)+'</option>').join('');trAvail()};
+    TR.fill=fill;fill();bsel.closest('label').hidden=!pick||keys.length<2&&keys[0]===(cz||'_')}sel.disabled=!pick;sel.closest('label').hidden=!pick;
   const src=e||{};const now=new Date();$('#trAmt').value=e?String(e.amt):repayOf?String(Math.max(0,repayOf.due)||''):'';$('#trDate').value=src.date||ymd(now);$('#trTime').value=e?(src.time||''):hm(now);$('#trNote').value=src.note||'';$('#trErr').textContent='';
   const can=!e||[giver,taker].filter(Boolean).every(x=>bookWritable(S.books.get(x.book)));
   for(const id of ['#trAmt','#trDate','#trTime','#trNote'])$(id).disabled=!can;$('#trGo').hidden=!can;$('#trDel').hidden=!e||!can;
   $('#trDel').textContent=e&&(e.type==='lg'||e.type==='lr')?'Delete loan':'Delete both';
   if(e&&!can)$('#trErr').textContent='You can view this but not change it, because one of the two books is shared with you for viewing only.';
   if($('#ed').open)$('#ed').close();$('#trd').showModal();$('#trAmt').focus()}
-/* 1.25: between businesses, a loan can't be more than the lending business's grand total, and a repayment can't be more
-   than the grand total of the business paying it back. The grand total is the mother book's: every book of the business
-   added up, as it stands now. An edit leaves the entry's own old amount out. Loans inside one business have no limit.
-   Only the owner or a partner sees every book behind a grand total, so only they can record such a loan or repayment. */
-function b2bLimit(amt){const {e,giver,taker,repay}=TR;let payer=null,old=0;
+/* 1.32 (user's rule Dec 24): between businesses, a mother book can lend, or pay back, only up to its own total: the sum of
+   its own entries, loans in and out included, without the balances carried forward from the other books. An edit adds the
+   entry's own old amount back. Loans between ordinary books have no limit, as before. */
+function b2bPayer(){const {e,giver,taker,repay}=TR;let payer=null,old=0;
   if(e){const gb=giver&&S.books.get(giver.book),tb=taker&&S.books.get(taker.book);if(gb&&tb&&loanKind(gb,tb)==='b2b'){payer=gb;old=+giver.amt||0}
     else if(gb&&!tb&&isMother(gb)&&(giver.type==='rp')){payer=gb;old=+giver.amt||0}}
   else if(TR.one&&repay){if(!repay.given&&isMother(TR.one))payer=TR.one}
   else if(repay){if(TR.from&&TR.to&&loanKind(TR.from,TR.to)==='b2b')payer=TR.from}
   else{const from=TR.start||S.books.get(S.cur),to=S.books.get($('#trTo').value);if(from&&to&&loanKind(from,to)==='b2b')payer=from}
-  if(!payer)return '';const z=bizOf(payer),nm=z?z.name:payer.name,what=e?(isLoanOut(giver.type)&&giver.type==='lg'?'lend':'repay'):repay?'repay':'lend';
-  if(!mine(payer)&&!partnerBook(payer))return 'Only the owner or a partner of '+nm+' can record this, because the limit is '+nm+'\u2019s grand total, which adds up all its books.';
-  const avail=r2((z?bizTotals(z.id).bal:ledger(payer.id).end)+old);
-  if(avail<=0.004)return nm+'\u2019s grand total is '+money(r2(avail-old))+', so it can\u2019t '+what+' anything now.';
-  if(amt>avail+0.004)return nm+' can '+what+' at most '+money(avail)+' now. That is its grand total'+(old?' with this entry\u2019s earlier amount added back':'')+'.';
+  return payer?{payer,old,avail:r2(ledger(payer.id).end+old),what:e?(giver&&giver.type==='lg'?'lend':'pay back'):repay?'pay back':'lend'}:null}
+function trAvail(){const el=$('#trAv');if(!el)return;const P=b2bPayer();el.hidden=!P;if(P)el.textContent='Available from '+P.payer.name+': '+money(Math.max(0,P.avail))+'. That is the total of its own entries, without the balances carried forward from other books.'}
+function b2bLimit(amt){const P=b2bPayer();if(!P)return '';const {payer,old,avail,what}=P;
+  if(avail<=0.004)return payer.name+'\u2019s own total is '+money(r2(avail-old))+', so it can\u2019t '+what+' anything now. Only its own entries count, not the balances carried forward from other books.';
+  if(amt>avail+0.004)return payer.name+' can '+what+' at most '+money(avail)+' now. That is the total of its own entries'+(old?', with this entry\u2019s earlier amount added back':'')+', without the balances carried forward from other books.';
   return ''}
 async function saveTransfer(){const amt=r2(calc($('#trAmt').value));if(!(isFinite(amt)&&amt>0)){$('#trErr').textContent='Enter an amount more than zero.';return}
   const date=$('#trDate').value||ymd(new Date()),time=$('#trTime').value||'',note=$('#trNote').value.trim().slice(0,200),now=Date.now();
@@ -1202,11 +1210,11 @@ async function saveTransfer(){const amt=r2(calc($('#trAmt').value));if(!(isFinit
   if(!e&&TR.one&&repay){$('#trd').close();try{await store.putEntry({amt,date,time,note,cat:'Loan',mode:'',att:'',attType:'',created:now,updated:now,link:repay.loan.link+':'+newId(),id:newId(),book:TR.one.id,type:repay.given?'rr':'rp',party:repay.other});
     toast(amt>repay.due?'Repayment saved. It is '+money(r2(amt-repay.due))+' more than was due.':'Repayment saved')}catch(x){}return}
   if(!e){const from=repay?TR.from:(TR.start||S.books.get(S.cur)),to=repay?TR.to:S.books.get($('#trTo').value);if(!from||!to){$('#trErr').textContent='Choose the book that receives the money.';return}
-    if(!repay&&!loanKind(from,to)){$('#trErr').textContent='A loan can go between books of the same business, or from one business to another through their mother books.';return}
+    if(!repay&&!loanKind(from,to)){$('#trErr').textContent='A loan can go between any two books of one business, between ordinary books of different businesses, or between two businesses\u2019 mother books.';return}
     const link=repay?repay.loan.link+':'+newId():newId(),base={amt,date,time,note,cat:'Loan',mode:'',att:'',attType:'',created:now,updated:now,link};
-    $('#trd').close();try{await store.putEntry({...base,id:newId(),book:from.id,type:repay?'rp':'lg',party:to.name});await store.putEntry({...base,id:newId(),book:to.id,type:repay?'rr':'lr',party:from.name});
+    $('#trd').close();try{await store.putEntry({...base,id:newId(),book:from.id,type:repay?'rp':'lg',party:loanName(to,from)});await store.putEntry({...base,id:newId(),book:to.id,type:repay?'rr':'lr',party:loanName(from,to)});
       toast(repay?(amt>repay.due?'Repayment saved. It is '+money(r2(amt-repay.due))+' more than was due.':'Repayment saved in both books'):'Loan saved in both books')}catch(x){}return}
-  $('#trd').close();try{for(const x of [giver,taker].filter(Boolean)){const other=x===giver?taker:giver;await store.putEntry({...x,amt,date,time,note,updated:now,party:other?(S.books.get(other.book)||{}).name||x.party:x.party})}toast('Updated in both books')}catch(x){}}
+  $('#trd').close();try{for(const x of [giver,taker].filter(Boolean)){const other=x===giver?taker:giver;await store.putEntry({...x,amt,date,time,note,updated:now,party:other&&S.books.get(other.book)?loanName(S.books.get(other.book),S.books.get(x.book)):x.party})}toast('Updated in both books')}catch(x){}}
 async function deleteTransfer(){const {e,giver,taker}=TR;const both=[giver,taker].filter(Boolean);
   const isLoanMain=e&&(e.type==='lg'||e.type==='lr')&&e.link&&!e.link.includes(':');
   const reps=isLoanMain?[...S.entries.values()].filter(x=>(x.type==='rp'||x.type==='rr')&&loanOf(x.link)===e.link):[];
@@ -1379,7 +1387,7 @@ function drawSettings(){
   }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Cash Book is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
       '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Cash Book from its new icon and sign in once more.</li></ol>')+
-      '<p>Cash Book website, version 1.31</p></div>'}
+      '<p>Cash Book website, version 1.32</p></div>'}
   else if(DESK){el.innerHTML='<div class="sec"><h3>Cash Book for Windows</h3><p>You are using the Windows app, version 1.8. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
   else if(AND){el.innerHTML='<div class="sec"><h3>Cash Book for Android</h3><p>You are using the installed Android app, version 1.8. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
   else{
@@ -1815,6 +1823,7 @@ $('#bl').addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t
   if(t.dataset.share){$('#bd').close();openShare(t.dataset.share)}
   else if(t.dataset.leave){S.shareBook=t.dataset.leave;shareRemove(myId(),true).then(()=>{if(!$('#bd').open)$('#bd').showModal();drawBooks()})}});
 $('#trF').onsubmit=ev=>{ev.preventDefault();saveTransfer()};
+$('#trBiz').onchange=()=>{if(TR.fill)TR.fill();$('#trErr').textContent=''};$('#trTo').onchange=()=>{trAvail();$('#trErr').textContent=''};
 $('#lnlist').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
   if(b.dataset.id){const e=S.entries.get(b.dataset.id);if(e)openTransfer(e);return}
   if(b.dataset.lopen){const e=S.entries.get(b.dataset.lopen);if(e)openTransfer(e);return}

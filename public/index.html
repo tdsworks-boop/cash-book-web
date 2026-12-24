@@ -717,7 +717,9 @@ dialog{overscroll-behavior:contain}
   <div class="dh"><h2 id="trT" tabindex="-1" autofocus>Loan to another book</h2><button type="button" class="ib" data-close>Close</button></div>
   <div class="dbody">
     <p id="trP" style="margin:0;color:var(--mute);font-size:15px"></p>
+    <label class="fl" id="trBizL">To business<select id="trBiz" class="inp"></select></label>
     <label class="fl">To book<select id="trTo" class="inp"></select></label>
+    <p id="trAv" style="margin:0;color:var(--mute);font-size:14px;line-height:1.4" hidden></p>
     <label class="fl">Amount<input id="trAmt" class="inp" inputmode="decimal" autocomplete="off" placeholder="0"></label><button type="button" class="tglink calcl" data-calc="trAmt"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 7h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><g fill="currentColor"><circle cx="8.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="15.5" cy="12" r="1.2"/><circle cx="8.5" cy="16.5" r="1.2"/><circle cx="12" cy="16.5" r="1.2"/><circle cx="15.5" cy="16.5" r="1.2"/></g></svg> Calculator</button>
     <div class="row2"><label class="fl">Date<input id="trDate" type="date"></label><label class="fl">Time<input id="trTime" type="time"></label></div>
     <label class="fl">Remark<input id="trNote" class="inp" maxlength="200" autocomplete="off" placeholder="For example Short-term loan for site wages"></label>
