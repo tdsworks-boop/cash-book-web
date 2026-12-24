@@ -584,7 +584,7 @@ dialog{overscroll-behavior:contain}
   </div>
   <div class="bzopts"><button type="button" class="tglink" id="bzMore" aria-expanded="false">Show cash in, cash out and targets</button><button type="button" class="tglink" id="bizBs">Balance sheet</button></div></section>
   <div id="bizPpl" class="ppl bzppl" hidden></div>
-  <div class="ph ph2"><h2>Books</h2><label class="sortby">Sort<select id="sortBooks" aria-label="Sort books"><option value="az">A to Z</option><option value="za">Z to A</option><option value="new">Latest first</option><option value="hi">Highest net balance</option><option value="lo">Lowest net balance</option></select></label><div class="phb"><button type="button" class="btn sm" id="bizMove">Move a book here</button><button type="button" class="btn sm" id="bizNewBook2">+ New book</button></div></div>
+  <div class="ph ph2"><h2>Books</h2><label class="sortby">Sort<select id="sortBooks" aria-label="Sort books"><option value="az">A to Z</option><option value="za">Z to A</option><option value="new">Latest first</option><option value="hi">Highest net balance</option><option value="lo">Lowest net balance</option></select></label><div class="phb"><button type="button" class="btn sm" id="bizMove" hidden>Add existing book</button><button type="button" class="btn sm" id="bizNewBook2">+ New book</button></div></div>
   <div id="bizBooks" class="bbooks"></div>
   <div id="bizLoans"></div>
 </section>
@@ -613,7 +613,7 @@ dialog{overscroll-behavior:contain}
     <div class="tools">
       <button class="btn" id="fBtn" aria-expanded="false" aria-controls="filters">Filters <span class="badge" id="fCount" hidden>0</span></button>
       <div class="mwrap"><button class="btn" id="xBtn" aria-haspopup="true" aria-expanded="false" aria-label="More actions">More</button>
-        <div class="menu" id="xMenu" hidden><button id="selBtn"><i>✓</i>Select entries</button><button id="trBtn"><i>⇄</i>Loan to another book</button><button id="mvBtn"><i>▦</i>Move to a business</button><button id="mlBtn"><i>↪</i>Moved entries</button><button id="xPdf"><i>PDF</i>PDF report</button><button id="xXls"><i>XLSX</i>Excel report</button><button id="xCsv"><i>CSV</i>CSV file</button><button id="xDelBook" class="mdan"><i>✕</i>Delete this book</button></div></div>
+        <div class="menu" id="xMenu" hidden><button id="selBtn"><i>✓</i>Select entries</button><button id="trBtn"><i>⇄</i>Loan to another book</button><button id="mvBtn"><i>▦</i>Put in a business</button><button id="mlBtn"><i>↪</i>Moved entries</button><button id="xPdf"><i>PDF</i>PDF report</button><button id="xXls"><i>XLSX</i>Excel report</button><button id="xCsv"><i>CSV</i>CSV file</button><button id="xDelBook" class="mdan"><i>✕</i>Delete this book</button></div></div>
     </div>
   </div>
   <div class="filters" id="filters">
