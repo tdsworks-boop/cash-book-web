@@ -3,14 +3,20 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const inr=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:2,maximumFractionDigits:2});
 const money=n=>inr.format(n||0);
-const num=n=>(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+/* 1.41: the app is called Rezgari (user's pick, Dec 24). Only the name shown changed: the package, links (cashbook://),
+   storage keys, the backup marker 'cashbook' and the Android bridge keep their old names, so updates, sign-in, data and
+   old backups keep working. */
+/* 1.41: number and date formats are made once and reused, and a date's label is remembered; the text is the same as before. */
+const NUMF=new Intl.NumberFormat('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=n=>{const v=n||0;return typeof v==='number'?NUMF.format(v):v.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})};
+const memoFmt=o=>{const F=new Intl.DateTimeFormat('en-IN',o),M=new Map();return (s,d)=>{const k=String(s);let r=M.get(k);if(r===undefined){const t=d(k);r=isNaN(t)?t.toLocaleDateString('en-IN',o):F.format(t);if(M.size>20000)M.clear();M.set(k,r)}return r}};
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
 const pd=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
-const dayLbl=s=>pd(s).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
-const shortDay=s=>pd(s).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
-const monLbl=s=>pd(s+'-01').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+const dayLblF=memoFmt({weekday:'short',day:'numeric',month:'short',year:'numeric'}),dayLbl=s=>dayLblF(s,pd);
+const shortDayF=memoFmt({day:'numeric',month:'short',year:'numeric'}),shortDay=s=>shortDayF(s,pd);
+const monLblF=memoFmt({month:'long',year:'numeric'}),monLbl=s=>monLblF(s,k=>pd(k+'-01'));
 const t12=t=>{if(!t)return '';let [h,m]=t.split(':').map(Number);const ap=h<12?'am':'pm';h=h%12||12;return h+':'+pad(m)+' '+ap};
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const r2=n=>Math.round(n*100)/100;
@@ -18,7 +24,16 @@ const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const sameCi=(list,v)=>list.find(x=>x.toLowerCase()===String(v).toLowerCase());
 
 const DEF={cats:['Sales','Salary','Fees received','Profit share','Rent','Food','Travel','Fuel','Electricity','Phone and internet','Office','Materials','Shopping','Medical','Education','Household','Other'],modes:['Cash','Bank transfer','UPI','Card','Cheque'],parties:[]};
-const S={db:null,uid:null,mode:'wait',books:new Map(),entries:new Map(),ptg:new Map(),settings:JSON.parse(JSON.stringify(DEF)),setReady:false,got:{b:false,e:false},cur:null,
+/* 1.41: the entries map counts its changes (DV). Each book's sorted entries and running balance, the loan pairs and the lists of
+   used categories, modes and parties are kept until the entries change, instead of being worked out again on every draw.
+   Entries are never changed in place (they are always replaced with set), so the counter sees every change. */
+let DV=0;class EMap extends Map{set(k,v){DV++;return super.set(k,v)}delete(k){DV++;return super.delete(k)}clear(){DV++;return super.clear()}}
+const LC={m:null,v:-1,by:null,led:new Map(),links:null,used:{}};
+function lcOk(){if(LC.m!==S.entries||LC.v!==DV){LC.m=S.entries;LC.v=DV;LC.by=null;LC.led=new Map();LC.links=null;LC.used={}}}
+function byBook(){lcOk();if(!LC.by){const m=new Map();for(const e of S.entries.values()){let a=m.get(e.book);if(!a)m.set(e.book,a=[]);a.push(e)}LC.by=m}return LC.by}
+function linkIndex(){lcOk();if(!LC.links){const m=new Map();for(const e of S.entries.values())if(e.link){let a=m.get(e.link);if(!a)m.set(e.link,a=[]);a.push(e)}LC.links=m}return LC.links}
+const HAY=new WeakMap();
+const S={db:null,uid:null,mode:'wait',books:new Map(),entries:new EMap(),ptg:new Map(),settings:JSON.parse(JSON.stringify(DEF)),setReady:false,got:{b:false,e:false},cur:null,
   f:{q:'',dur:'all',type:'',cat:'',mode:'',party:'',from:'',to:''},tab:'entries',page:'home',bizId:null,rep:'daily',sel:new Set(),selecting:false,limit:300,dl:null,assets:null,desktop:null,noSave:false,sTab:'cats'};
 try{const p=JSON.parse(localStorage.getItem('cb.prefs')||'{}');if(p.cur)S.cur=p.cur;if(p.rep)S.rep=p.rep;if(p.f)for(const k of ['dur','type','cat','mode','party','from','to'])if(typeof p.f[k]==='string')S.f[k]=p.f[k]}catch(e){}
 function savePrefs(){try{const {q,...f}=S.f;localStorage.setItem('cb.prefs',JSON.stringify({cur:S.cur,rep:S.rep,f}))}catch(e){}}
@@ -32,7 +47,7 @@ function toast(msg,undo){let t=$('.toast');if(!t){t=document.createElement('div'
 /* ---------- storage ---------- */
 let LK='cb.local.v1';
 const pk=s=>String(s||'').trim().toLowerCase();
-function loadLocal(){S.lsCur='';try{const o=JSON.parse(localStorage.getItem(LK)||'null');if(o){S.books=new Map((o.books||[]).map(b=>[b.id,b]));S.entries=new Map((o.entries||[]).map(e=>[e.id,e]));S.ptg=new Map((o.ptg||[]).filter(p=>p&&p.book&&pk(p.party)).map(p=>[p.book+'|'+pk(p.party),p]));if(o.settings)S.settings=o.settings;S.mloc=Array.isArray(o.moves)?o.moves:[];S.lsCur=o.cur||''}}catch(e){}}
+function loadLocal(){S.lsCur='';try{const o=JSON.parse(localStorage.getItem(LK)||'null');if(o){S.books=new Map((o.books||[]).map(b=>[b.id,b]));S.entries=new EMap((o.entries||[]).map(e=>[e.id,e]));S.ptg=new Map((o.ptg||[]).filter(p=>p&&p.book&&pk(p.party)).map(p=>[p.book+'|'+pk(p.party),p]));if(o.settings)S.settings=o.settings;S.mloc=Array.isArray(o.moves)?o.moves:[];S.lsCur=o.cur||''}}catch(e){}}
 function saveLocal(){if(S.noSave)return;try{localStorage.setItem(LK,JSON.stringify({books:[...S.books.values()],entries:[...S.entries.values()],ptg:[...S.ptg.values()],settings:S.settings,moves:S.mloc||[],cur:SV.user?SV.cursor:''}))}catch(e){if(WEB&&SV.user){soon(50);if(!S.lsFull){S.lsFull=true;toast('This browser is out of space, so entries are kept on your server only.')}}else toast('Could not save on this device')}}
 const C={};
 function refs(){const base='data/users/'+S.uid;C.books=S.db.collection(base+'/lists/books');C.entries=S.db.collection(base+'/lists/entries');C.set=S.db.collection(base).doc('settings')}
@@ -58,7 +73,7 @@ function subscribe(){
   const done=()=>{if(S.got.b&&S.got.e){clearTimeout(timer);note.hidden=true}};
   const fail=()=>{clearTimeout(timer);note.textContent='Your saved books could not be reached right now. Reopen the app in a little while.';note.hidden=false};
   C.books.onSnapshot(s=>{S.books=new Map(s.docs.map(d=>[d.id,d.data()]));if(!s.metadata.fromCache)S.got.b=true;done();render()},fail);
-  C.entries.onSnapshot(s=>{S.entries=new Map(s.docs.map(d=>[d.id,d.data()]));if(!s.metadata.fromCache)S.got.e=true;done();render()},fail);
+  C.entries.onSnapshot(s=>{S.entries=new EMap(s.docs.map(d=>[d.id,d.data()]));if(!s.metadata.fromCache)S.got.e=true;done();render()},fail);
   C.set.onSnapshot(s=>{if(s.exists){const d=s.data();S.settings={cats:[...(d.cats||DEF.cats)],modes:[...(d.modes||DEF.modes)],parties:[...(d.parties||[])],biz:Array.isArray(d.biz)?d.biz:[],bs:Array.isArray(d.bs)?d.bs:bsAll()}}if(!s.metadata.fromCache)S.setReady=true;render()},()=>{});
 }
 
@@ -174,9 +189,9 @@ async function pullBizMembers(){
   SV.noBizShare=false;S.bizMem=data||[];if(S.bizMem.length)SV.v130='added_by' in S.bizMem[0];try{localStorage.setItem(uk('v130'),SV.v130?'1':'')}catch(e){}try{localStorage.setItem(uk('bmem'),JSON.stringify(S.bizMem))}catch(e){}
   return S.bizMem}
 async function addPartner(){const z=bizGet(S.bizId);if(!z||!canRunZ(z))return;
-  if(!SV.user){toast('Sign in first. Partners need a Cash Book account too.');return}
+  if(!SV.user){toast('Sign in first. Partners need a Rezgari account too.');return}
   if(SV.noBizShare){toast('Your server needs the 1.22 update before a business can be shared.');return}
-  const r=await ask({title:'Add a partner to '+z.name,text:'Type the email of their Cash Book account. They can do everything in '+z.name+' that its creator can: add books and entries, rename, set targets, see the balance sheet, record loans, move entries and share. Only the creator deletes the business, only whoever created a book deletes it, and only you can disconnect the people you add.',input:'',ok:'Add partner'});
+  const r=await ask({title:'Add a partner to '+z.name,text:'Type the email of their Rezgari account. They can do everything in '+z.name+' that its creator can: add books and entries, rename, set targets, see the balance sheet, record loans, move entries and share. Only the creator deletes the business, only whoever created a book deletes it, and only you can disconnect the people you add.',input:'',ok:'Add partner'});
   if(!r||!r.v)return;
   try{await sync()}catch(e){}
   try{const args={p_biz:zBid(z),p_email:r.v};if(z.shared)args.p_owner=z.owner;
@@ -286,11 +301,11 @@ function openShare(bid){S.shareBook=bid;S.shareAcc='all';for(const x of $('#shAc
 function drawShare(){
   const b=S.books.get(S.shareBook),el=$('#shBody');if(!b){$('#shd').close();return}
   $('#shT').textContent=(canRun(b)?'Share ':'')+b.name;
-  if(!SV.user){el.innerHTML='<div class="sec"><p>Sign in first. Shared books need everyone to have a Cash Book account.</p><button type="button" class="btn pri" data-goacct>Sign in</button></div>';$('#shF').hidden=true;return}
+  if(!SV.user){el.innerHTML='<div class="sec"><p>Sign in first. Shared books need everyone to have a Rezgari account.</p><button type="button" class="btn pri" data-goacct>Sign in</button></div>';$('#shF').hidden=true;return}
   if(SV.noShare){el.innerHTML='<div class="sec"><h3>One more server step</h3><p>Your server needs the shared books update before books can be shared. Run it once in your Supabase SQL Editor.</p></div>';$('#shF').hidden=true;return}
   const P=people(),o=ownerOf(b),ms=bookMembers(b),own=canRun(b);
   const row=(name,sub,btn)=>'<div class="li"><span class="nm">'+esc(name)+'<small>'+esc(sub)+'</small></span>'+(btn||'')+'</div>';
-  const po=partyOnly(b);let h='<div class="sec">'+(isMother(b)?'<p class="pnote" style="margin-bottom:8px">This is a mother book. People you share it with see only its own entries, never the balances or names of the other books carried into it.</p>':'')+'<p>'+(own?'Add people by the email of their Cash Book account. Choose whether they see the whole book or only the entries of parties you pick.':po?'You can see only the entries for '+esc(partyList(po).join(', '))+(po.can_add?', and add new ones for them.':'.'):'This book is shared with you. Everyone here sees the same entries.')+'</p><div class="list">';
+  const po=partyOnly(b);let h='<div class="sec">'+(isMother(b)?'<p class="pnote" style="margin-bottom:8px">This is a mother book. People you share it with see only its own entries, never the balances or names of the other books carried into it.</p>':'')+'<p>'+(own?'Add people by the email of their Rezgari account. Choose whether they see the whole book or only the entries of parties you pick.':po?'You can see only the entries for '+esc(partyList(po).join(', '))+(po.can_add?', and add new ones for them.':'.'):'This book is shared with you. Everyone here sees the same entries.')+'</p><div class="list">';
   h+='<div class="li"><span class="nm">'+esc(mine(b)?'You':(P.get(o)||nameOf(o)||'Owner'))+'<small><span class="cap own">'+(b.biz&&(mine(b)?bizGet(b.biz):partnerBook(b))?'Created the business':'Owner')+'</span></small></span></div>';
   const sorted=[...ms].sort((a,c)=>(a.scope===c.scope?0:a.scope==='party'?1:-1)||whoName(a).localeCompare(whoName(c)));
   for(const m of sorted){const me=m.member_id===myId(),mys=own&&sharedBy(m)===myId(),oth=own&&!mys&&sharedBy(m)!==ownerOf(b);h+='<div class="li"><span class="nm">'+esc(me?'You':whoName(m))+'<small>'+(own&&m.member_name&&m.member_email?esc(m.member_email):'')+'<span class="cap '+(m.scope==='party'?'pty':'all')+'">'+esc(capText(m))+'</span>'+(own&&!mys?'<span class="cap">Shared by '+esc(nameOf(sharedBy(m)))+'</span>':oth?'':'')+'</small></span>'+(mys?'<button type="button" class="btn sm" data-edit="'+esc(m.member_id)+'">Change</button><button type="button" class="btn sm dan" data-unshare="'+esc(m.member_id)+'">Disconnect</button>':me?'<button type="button" class="btn sm dan" data-leave="'+esc(b.id)+'">Leave</button>':'')+'</div>'}
@@ -328,7 +343,7 @@ async function shareAdd(email){
     $('#shE').value='';m.className='ok';m.textContent=was?'Saved. '+((data&&(data.name||data.email))||email)+' now sees '+(acc==='party'?'only '+pl.join(', '):'the whole book')+'. Their phone updates at its next sync.':'Added '+((data&&(data.name||data.email))||email)+'. The book shows up on their phone within a minute.';
     S.sharePty=[];drawPChips();
     await pullMembers();drawShare();render()}
-  catch(e){const s=String(e&&e.message||e);m.className='err';m.textContent=/fetch|network/i.test(s)?'Could not reach the server. Check your connection.':s}
+  catch(e){const s=String(e&&e.message||e).replace(/Cash Book/g,'Rezgari');m.className='err';m.textContent=/fetch|network/i.test(s)?'Could not reach the server. Check your connection.':s}
   finally{go.disabled=false}}
 async function shareRemove(mid,leave,bid){
   if(bid)S.shareBook=bid;const b=S.books.get(S.shareBook);if(!b)return;const wasOpen=$('#shd').open;
@@ -368,9 +383,9 @@ function setNote(){const n=$('#note');
   if(SV.err&&SV.err!=='offline'){n.textContent='Sync has a problem: '+SV.err.slice(0,140);n.hidden=false;return}
   if(SV.err==='offline'&&c){n.textContent='You are offline. '+plural(c,'change')+' will upload when you are back online.';n.hidden=false;return}
   let tip=WEB&&IOS&&!HOME;try{if(localStorage.getItem('cb.homeTip'))tip=false}catch(e){}
-  if(tip){n.innerHTML='<span>Open Cash Book from its own icon, like an app.</span><button class="btn sm" data-hometip="how">Show me how</button><button class="x" data-hometip="no" aria-label="Hide this">✕</button>';n.hidden=false;return}
+  if(tip){n.innerHTML='<span>Open Rezgari from its own icon, like an app.</span><button class="btn sm" data-hometip="how">Show me how</button><button class="x" data-hometip="no" aria-label="Hide this">✕</button>';n.hidden=false;return}
   n.hidden=true}
-function resetData(){S.books=new Map();S.entries=new Map();S.ptg=new Map();S.settings=JSON.parse(JSON.stringify(DEF))}
+function resetData(){S.books=new Map();S.entries=new EMap();S.ptg=new Map();S.settings=JSON.parse(JSON.stringify(DEF))}
 async function useUser(u){
   SV.user={id:u.id,email:u.email||'',name:(u.user_metadata&&u.user_metadata.full_name)||u.name||''};
   try{localStorage.setItem('cb.lastUser',JSON.stringify(SV.user))}catch(e){}
@@ -526,7 +541,7 @@ function wireAcct(){
   body.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;const sd=$('#sd');
     if(b.dataset.am){S.acctMode=b.dataset.am;drawSettings();return}
     if(b.id==='auForgot'){const m=$('#auM'),em=$('#auE').value.trim();b.disabled=true;const r=await forgotPw(em);b.disabled=false;
-      if(r){m.className='err';m.textContent=r}else{m.className='ok';m.textContent='A reset link is on its way to '+em+'. Open the email on this '+DEV+' and tap the link. Cash Book opens so you can choose a new password. Your books and entries stay as they are.'}return}
+      if(r){m.className='err';m.textContent=r}else{m.className='ok';m.textContent='A reset link is on its way to '+em+'. Open the email on this '+DEV+' and tap the link. Rezgari opens so you can choose a new password. Your books and entries stay as they are.'}return}
     if(b.id==='srvEdit'){S.editSrv=true;drawSettings();return}
     if(b.id==='srvX'){S.editSrv=false;drawSettings();return}
     if(b.id==='syNow'){sync(true);return}
@@ -592,7 +607,7 @@ async function putBiz(z){S.settings.biz=mergeBiz(bizAll(),[{...z,upd:Date.now()}
 /* totals for a business: its books added up. A loan between two books of the same business only moves money inside it,
    so both of its sides are left out; a loan with a book outside the business counts as money in or out. */
 function bizTotals(id){const bs=bizBooks(id),ids=new Set(bs.map(b=>b.id));let i=0,o=0,w=0,lin=0,lout=0,moved=0,bal=0,n=0,ti=0,to=0,rec=0,sp=0;const rows=[];
-  const links=new Map();for(const e of S.entries.values())if(isLoan(e.type)&&e.link){const a=links.get(e.link)||[];a.push(e);links.set(e.link,a)}
+  const links=new Map();for(const [k,a] of linkIndex()){const b=a.filter(e=>isLoan(e.type));if(b.length)links.set(k,b)}
   for(const b of bs){const L=ledger(b.id),T=sumIOW(L.arr);let bi=0,bo=0;
     for(const e of L.arr){if(!isLoan(e.type))continue;const pair=(links.get(e.link)||[]).filter(x=>x.book!==e.book);const inside=pair.length>0&&pair.every(x=>ids.has(x.book));
       if(inside){if(isIn(e.type))moved+=+e.amt}else if(isIn(e.type))bi+=+e.amt;else bo+=+e.amt}
@@ -668,7 +683,7 @@ function bsModel(zid,rec){const z=bizGet(zid)||{name:'Business'},asOn=rec.asOn||
   return {bs:true,zid,biz:z.name,asOn,asOnText:d.toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'}),fy:fyOf(asOn)+(yearEnd?', year end':', so far'),form:rec.form||'',f,groups,el,as,diff,open,warn,F,saved,
     at:rec.at||0,changed,gen,book:z.name+' Balance Sheet',period:'As at '+d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}),count:F.n,
     file:(z.name+' balance sheet '+asOn).replace(/[^\p{L}\p{M}\p{N}\- ]+/gu,'').trim().replace(/\s+/g,'-').toLowerCase().slice(0,80)||'balance-sheet',
-    note:'Prepared from the owner\'s own Cash Book entries and figures typed in by the owner. Not audited.'}}
+    note:'Prepared from the owner\'s own Rezgari entries and figures typed in by the owner. Not audited.'}}
 const bsAmt=v=>v==null?'':(v<0?'-':'')+'₹'+inrNum(Math.abs(v));
 function bsHtml(M,edit){const src={e:'from entries',t:'typed'};let h='<div class="pvh"><b>'+esc(M.book)+'</b><small>'+esc('As at '+M.asOnText+' · '+M.fy+' · '+M.f.t+' · '+(M.saved?'Saved '+new Date(M.at).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):'Generated '+M.gen))+'</small></div>';
   h+='<div class="bst"><table><tbody>';
@@ -740,7 +755,7 @@ async function buildBsPdf(M){await lib(PDF_SRC);await lib(AT_SRC);let font='helv
   const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFont(font,'normal');doc.setFontSize(8);doc.setTextColor(...MUTE);
     doc.text(M.note,mx,Hh-24);doc.text('Page '+i+' of '+pages,W-mx,Hh-24,{align:'right'})}
   return doc.output('blob')}
-async function buildBsXlsx(M){await lib(EXCEL_SRC);const XL=window.ExcelJS,wb=new XL.Workbook();wb.creator='Cash Book';wb.created=new Date();
+async function buildBsXlsx(M){await lib(EXCEL_SRC);const XL=window.ExcelJS,wb=new XL.Workbook();wb.creator='Rezgari';wb.created=new Date();
   const NAVY='FF15120F',LINE='FFC3DFC9',SOFT='FFE1F2E5',TOT='FFE1F2E5',RED='FF15120F';
   const MONEY='[>=10000000]"₹"##\\,##\\,##\\,##0.00;[>=100000]"₹"##\\,##\\,##0.00;"₹"##,##0.00',MONEYN='[<=-10000000]-"₹"##\\,##\\,##\\,##0.00;[<=-100000]-"₹"##\\,##\\,##0.00;-"₹"##,##0.00',mf=v=>+v<0?MONEYN:MONEY;
   const thin={style:'thin',color:{argb:LINE}},box={top:thin,left:thin,bottom:thin,right:thin};
@@ -862,7 +877,7 @@ async function renBiz(){const z=bizGet(S.bizId);if(!z||!canRunZ(z))return;const 
   try{const {error}=await SV.sb.rpc('cb_rename_biz',{p_owner:z.owner,p_biz:z.bid,p_name:r.v.slice(0,60)});if(error)throw error;await pullBizMembers();render();toast('Renamed to '+r.v.slice(0,60))}
   catch(e){toast(srvMsg(e))}}
 /* 1.30: a message for a failed server call, in plain words */
-function srvMsg(e){const s=String(e&&e.message||e||'');return /fetch|network|Failed/i.test(s)?'Could not reach the server. Check your connection.':/schema cache|PGRST20|function .* does not exist|42883/i.test(s)?'Your server needs the 1.30 update for this. Nothing was changed.':s.slice(0,160)}
+function srvMsg(e){const s=String(e&&e.message||e||'').replace(/Cash Book/g,'Rezgari');return /fetch|network|Failed/i.test(s)?'Could not reach the server. Check your connection.':/schema cache|PGRST20|function .* does not exist|42883/i.test(s)?'Your server needs the 1.30 update for this. Nothing was changed.':s.slice(0,160)}
 async function delBiz(){const z=bizGet(S.bizId);if(!z||z.shared)return;const mid=motherId(z.id),mb=S.books.get(mid);
   const books=[...new Map([...bizBooks(z.id),...(mb?[mb]:[])].map(b=>[b.id,b])).values()],ids=new Set(books.map(b=>b.id));
   const ents=[...S.entries.values()].filter(e=>ids.has(e.book)),sheets=bsAll().filter(x=>x.biz===z.id&&!x.del&&x.k==='s'),signed=!!SV.user;
@@ -901,13 +916,14 @@ async function delBiz(){const z=bizGet(S.bizId);if(!z||z.shared)return;const mid
 async function dropBizLocal(z){const now=Date.now();S.settings.bs=mergeBs(bsAll(),bsAll().filter(x=>x.biz===z.id&&!x.del).map(x=>({...x,del:true,upd:now})));
   S.bizMem=(S.bizMem||[]).filter(m=>!(m.biz_owner===myId()&&m.biz_id===z.id));try{await putBiz({...z,del:true})}catch(e){}}
 async function bizCopy(z,books,ents){const data={app:'cashbook',version:1,exported:new Date().toISOString(),business:z.name,books:books.map(b=>({id:b.id,name:b.name,created:b.created,tin:b.tin||null,tout:b.tout||null,biz:z.id})),entries:ents,settings:{cats:S.settings.cats,modes:S.settings.modes,parties:S.settings.parties}};
-  try{await saveFile('cashbook-'+String(z.name).replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-').slice(0,40)+'-'+ymd(new Date())+'.json',JSON.stringify(data,null,1))}catch(e){toast('Could not save the copy')}}
+  try{await saveFile('rezgari-'+String(z.name).replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-').slice(0,40)+'-'+ymd(new Date())+'.json',JSON.stringify(data,null,1))}catch(e){toast('Could not save the copy')}}
 async function moveHere(){const z=bizGet(S.bizId);if(!z||!canRunZ(z))return;const cand=bookList().filter(isLoose);if(!cand.length){toast('Every book of yours is already in a business');return}
   const r=await ask({title:'Add a book to '+z.name,text:'Only your books that are not in a business yet are listed. Once a book is in a business, it stays there.',select:cand.map(b=>({v:b.id,t:b.name})),ok:'Add here'});if(!r||!r.s)return;
   const b=S.books.get(r.s);if(!isLoose(b))return;if(z.shared)return giveBook(b,z);if(!await moveLoansOK(b,z.id))return;b.biz=z.id;try{await store.putBook(b)}catch(e){}toast('Added '+b.name+' to '+z.name);render()}
 const isIn=t=>t==='in'||t==='lr'||t==='rr',isLoan=t=>t==='lg'||t==='lr'||t==='rp'||t==='rr',isLoanOut=t=>t==='lg'||t==='rp';
-function ledger(bookId){
-  const arr=[...S.entries.values()].filter(e=>e.book===bookId).sort((a,b)=>((a.date||'')+(a.time||'')).localeCompare((b.date||'')+(b.time||''))||(a.created||0)-(b.created||0));
+function ledger(bookId){lcOk();const hit=LC.led.get(bookId);if(hit)return hit;const r=ledger0(bookId);LC.led.set(bookId,r);return r}
+function ledger0(bookId){
+  const arr=(byBook().get(bookId)||[]).slice().sort((a,b)=>((a.date||'')+(a.time||'')).localeCompare((b.date||'')+(b.time||''))||(a.created||0)-(b.created||0));
   const bal=new Map();let b=0;for(const e of arr){b=r2(b+(isIn(e.type)?+e.amt:-e.amt));bal.set(e.id,b)}return {arr,bal,end:b}}
 function range(){const t=new Date(),f=S.f,T=ymd(t);let a='',b='';
   switch(f.dur){
@@ -925,7 +941,8 @@ function rangeText(){const [a,b]=range();const L={all:'All entries',today:'Today
 function filtersOn(){const f=S.f;return f.dur!=='all'||f.type||f.cat||f.mode||f.party||f.q.trim()}
 function applyFilters(arr,withBook){const [a,b]=range(),f=S.f,ws=f.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return arr.filter(e=>(!a||e.date>=a)&&(!b||e.date<=b)&&(!f.type||e.type===f.type||(f.type==='loan'&&isLoan(e.type)))&&(!f.cat||e.cat===f.cat)&&(!f.mode||e.mode===f.mode)&&(!f.party||e.party===f.party)&&
-    (!ws.length||(h=>ws.every(w=>h.includes(w)))([e.party,e.cat,e.mode,e.note,String(e.amt),num(e.amt),e.date,shortDay(e.date),e.type==='wd'?'profit share withdrawal':isLoan(e.type)?tyName(e.type).toLowerCase()+' loan':'',withBook?(S.books.get(e.book)||{}).name:''].join(' ').toLowerCase())))}
+    (!ws.length||(h=>ws.every(w=>h.includes(w)))(hay(e)+(withBook?String((S.books.get(e.book)||{}).name??'').toLowerCase():''))))}
+function hay(e){let h=HAY.get(e);if(h===undefined){h=[e.party,e.cat,e.mode,e.note,String(e.amt),num(e.amt),e.date,shortDay(e.date),e.type==='wd'?'profit share withdrawal':isLoan(e.type)?tyName(e.type).toLowerCase()+' loan':'',''].join(' ').toLowerCase();HAY.set(e,h)}return h}
 const sumIOW=arr=>{let i=0,o=0,w=0,lg=0,lr=0;for(const e of arr){const a=+e.amt;e.type==='in'?i+=a:e.type==='wd'?w+=a:isLoanOut(e.type)?lg+=a:isLoan(e.type)?lr+=a:o+=a}return {i:r2(i),o:r2(o),w:r2(w),lg:r2(lg),lr:r2(lr)}};
 /* 1.40 (user, Dec 24): a loan entry says which way it went and with which book: "Loan received from <book>", "Loan given to
    <book>", and for paybacks "Loan repaid to <book>" and "Repayment received from <book>". */
@@ -933,7 +950,7 @@ const lnPhrase=t=>t==='lg'?'Loan given to':t==='lr'?'Loan received from':t==='rp
 const lnLabel=e=>isLoan(e.type)?(e.party?lnPhrase(e.type)+' '+e.party:tyName(e.type)):(e.party||'');
 const tyName=t=>t==='in'?'Cash in':t==='wd'?'Profit share':t==='lg'?'Loan given':t==='lr'?'Loan received':t==='rp'?'Loan repaid':t==='rr'?'Repayment received':t==='loan'?'Loans':'Cash out',tyCls=t=>t==='in'?'in':t==='wd'?'wd':isLoan(t)?'ln':'out',tySign=t=>isIn(t)?'+':'−';
 function view(){const L=ledger(S.cur);const F=applyFilters(L.arr);const t=sumIOW(F);return {L,F,tin:t.i,tout:t.o,twd:t.w,tlg:t.lg,tlr:t.lr}}
-function usedVals(k){const s=new Set();for(const e of S.entries.values())if(e[k])s.add(e[k]);return s}
+function usedVals(k){lcOk();if(LC.used[k])return LC.used[k];const s=new Set();for(const e of S.entries.values())if(e[k])s.add(e[k]);return LC.used[k]=s}
 function allCats(){const s=[...S.settings.cats];for(const v of usedVals('cat'))if(!sameCi(s,v))s.push(v);return s}
 function allModes(){const s=[...S.settings.modes];for(const v of usedVals('mode'))if(!sameCi(s,v))s.push(v);return s}
 function allParties(){const s=[...S.settings.parties];for(const v of usedVals('party'))if(!sameCi(s,v))s.push(v);return s.sort((a,b)=>a.localeCompare(b))}
@@ -983,6 +1000,7 @@ function draw(){
   const PO=partyOnly(book);$('#bookSub').textContent=!book?'Switch book':PO?'Shared by '+(PP.get(book.owner)||'someone')+' · only '+partyList(PO).join(', '):!mine(book)?'Shared by '+(PP.get(book.owner)||(myPartnerRows().find(m=>m.biz_owner===book.owner)||{}).owner_name||'someone')+(partnerBook(book)?' · partner':''):shMs.length?'Shared with '+(shMs.length===1?'1 person':shMs.length+' people'):'Switch book';
   {const z=bizOf(book),sub=$('#bookSub');if(S.page==='home'){const n=bizList().length+sharedBizList().length;$('#bookName').textContent='Businesses';sub.textContent=n?plural(n,'business').replace('businesss','businesses'):'None yet'}else if(S.page==='biz'){const zz=bizGet(S.bizId);$('#bookName').textContent='Books';sub.textContent=zz?zz.name:'Business'}else if(book){const old=z&&!PO&&mine(book)?(isMother(book)?'':z.name)+(shMs.length?(isMother(book)?'':' · ')+'shared with '+shMs.length:''):sub.textContent;$('#bookName').textContent='Books';sub.textContent=book.name+(old&&old!=='Switch book'?' · '+old:'')}}
   fitPick();setTimeout(fitBig,0);
+  if(S.page!=='book'&&book&&S.mode!=='wait'){navRecord();return}
   const loading=S.mode==='wait'||(!S.got.b&&!books.length);
   const {L,F,tin,tout,twd,tlg,tlr}=view();const G=!!(S.f.all&&S.f.q.trim());
   {const qa=$('#qAll');qa.setAttribute('aria-pressed',!!S.f.all);$('#q').placeholder=S.f.all?'Search all books':'Search remark, party, amount'}
@@ -1039,10 +1057,10 @@ function draw(){
   // tabs
   for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.tab===S.tab);
   $('#entriesView').hidden=S.tab!=='entries';$('#reportsView').hidden=S.tab!=='reports';$('#partiesView').hidden=S.tab!=='parties';$('#loansView').hidden=S.tab!=='loans';drawLoans(loading?null:book);
-  drawParties(loading?null:book);drawPcard();
+  if(S.tab==='parties')drawParties(loading?null:book);drawPcard();
   $('#selBtn').hidden=S.tab!=='entries'||S.selecting||G;
   $('#selbar').hidden=!S.selecting;$('#selN').textContent=S.sel.size+' selected';
-  const list=$('#list');
+  const list=$('#list'),lh0=list.dataset.h;delete list.dataset.h;const drawReport=F=>{if(S.tab==='reports')drawReport0(F)};
   if(loading){list.innerHTML='<div class="empty"><h2>Loading your books…</h2><p>This takes a moment the first time.</p></div>';drawReport(F);return}
   if(!book){list.innerHTML=bizList().length?'<div class="empty"><h2>Add a book inside a business</h2><p>Open one of your businesses and tap + New book.</p><button type="button" class="btn pri" data-gohome>Your businesses</button></div>':'<div class="empty"><h2>Start with your first business</h2><p>Every book belongs to a business, such as one of your companies. Create the business, then add its books inside it.</p><form id="firstBook" class="fbf"><label class="fl">Business name<input id="fbBiz" maxlength="60" placeholder="e.g. Trijya Design Studio" aria-label="Business name"></label><button class="btn pri">+ New business</button></form></div>';drawReport(F);return}
   if(G){drawGlobal(list);drawReport(F);return}
@@ -1060,7 +1078,7 @@ function draw(){
   }
   h+='</div>';
   if(desc.length>S.limit)h+='<button class="btn more" data-more>Show more ('+(desc.length-S.limit)+' older)</button>';
-  list.innerHTML=h;
+  if(lh0!==h||!list.firstChild)list.innerHTML=h;list.dataset.h=h;
   drawReport(F);
 }
 /* ---------- parties: agreed total, paid so far and balance for each party ---------- */
@@ -1123,7 +1141,7 @@ function drawGlobal(list){
     h+='<button class="ent '+tyCls(e.type)+'" data-id="'+esc(e.id)+'" data-gbook="'+esc(e.book)+'"><span class="dot">'+tySign(e.type)+'</span><span><span class="t1'+(isLoan(e.type)?' t1w':'')+'">'+esc(title)+'</span><span class="chips"><span class="chip bk">'+esc(bk?bk.name:'')+'</span>'+(e.mode?'<span class="chip m">'+esc(e.mode)+'</span>':'')+(e.cat&&e.party?'<span class="chip">'+esc(e.cat)+'</span>':'')+'</span>'+(e.note?'<span class="rm">'+esc(e.note)+'</span>':'')+'</span><span class="amt"><b>'+tySign(e.type)+money(e.amt)+'</b><small>'+esc(shortDay(e.date))+'</small></span></button>'}
   h+='</div>';if(all.length>S.limit)h+='<button class="btn more" data-more>Show more ('+(all.length-S.limit)+')</button>';
   list.innerHTML=h}
-function drawReport(F){
+function drawReport0(F){
   for(const b of document.querySelectorAll('#repKinds button'))b.setAttribute('aria-pressed',b.dataset.k===S.rep);
   const rows=report(F,S.rep),el=$('#rep');
   if(!rows.length){el.innerHTML='<div class="empty"><h2>Nothing to sum up yet</h2><p>Reports fill in as you add entries.</p></div>';return}
@@ -1152,8 +1170,8 @@ const loanOf=link=>String(link||'').split(':')[0];
 /* 1.39: a loan between books of different people has a link starting "xo". When its other side can't be seen here, only a
    partner in both businesses may repay, change or delete it, so this side stays as it is. */
 const isXo=e=>!!e&&String(e.link||'').startsWith('xo'),xoLocked=e=>isXo(e)&&!loanPair(e);
-function loanPair(e){if(!e||!e.link)return null;for(const x of S.entries.values())if(x.link===e.link&&x.id!==e.id&&x.book!==e.book&&isLoan(x.type)&&isIn(x.type)!==isIn(e.type))return x;return null}
-function loanStatement(bookId){const es=[...S.entries.values()].filter(e=>e.book===bookId&&isLoan(e.type));
+function loanPair(e){if(!e||!e.link)return null;for(const x of linkIndex().get(e.link)||[])if(x.link===e.link&&x.id!==e.id&&x.book!==e.book&&isLoan(x.type)&&isIn(x.type)!==isIn(e.type))return x;return null}
+function loanStatement(bookId){const es=(byBook().get(bookId)||[]).filter(e=>isLoan(e.type));
   const loans=es.filter(e=>(e.type==='lg'||e.type==='lr')&&e.link&&!e.link.includes(':')).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   const out=loans.map(l=>{const reps=es.filter(e=>(e.type==='rp'||e.type==='rr')&&loanOf(e.link)===l.link&&e.link!==l.link).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
     const paid=r2(reps.reduce((s,e)=>s+ +e.amt,0)),due=r2(+l.amt-paid);return {loan:l,given:l.type==='lg',other:l.party||'Another book',reps,paid,due}});
@@ -1424,18 +1442,18 @@ function drawSettings(){
     el.innerHTML='<div class="sec"><h3>Back up</h3><p>Save every book, entry and setting to one file you can keep on your phone, PC or Google Drive. Bill photos stay in the app and are not inside the file.</p><button class="btn pri" id="bkSave">Download backup</button>'+
       '<h3 style="margin-top:20px">Restore</h3><p>Load a backup file. You can add it to what is here, or replace everything with it.</p><button class="btn" id="bkLoad">Choose backup file</button>'+
       '<h3 style="margin-top:20px">Your data</h3><p>'+(APP?(SV.user?'Your books are saved on this '+DEV+' and on your server, under '+esc(SV.user.email)+'.'+(WEB&&IOS?'':' Saved files go to your Downloads folder.'):'Your books are saved on this '+DEV+' only. Sign in under Account to keep them on your server too. Saved files go to your Downloads folder.'):S.mode==='cloud'?'Your books are saved privately to your Claude account, so the same books show on your phone and your PC. Only you can see them. You need an internet connection to load and save.':'Your books are saved in this browser on this device only. Download a backup often.')+'</p></div>';
-  }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Cash Book is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
+  }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Rezgari is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
-      '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Cash Book from its new icon and sign in once more.</li></ol>')+
-      '<p>Cash Book website, version 1.40</p></div>'}
-  else if(DESK){el.innerHTML='<div class="sec"><h3>Cash Book for Windows</h3><p>You are using the Windows app, version 1.8. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
-  else if(AND){el.innerHTML='<div class="sec"><h3>Cash Book for Android</h3><p>You are using the installed Android app, version 1.8. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
+      '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Rezgari from its new icon and sign in once more.</li></ol>')+
+      '<p>Rezgari website, version 1.41</p></div>'}
+  else if(DESK){el.innerHTML='<div class="sec"><h3>Rezgari for Windows</h3><p>You are using the Windows app, version 1.41. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
+  else if(AND){el.innerHTML='<div class="sec"><h3>Rezgari for Android</h3><p>You are using the installed Android app, version 1.41. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
   else{
     const d=S.desktop;
-    el.innerHTML='<div class="sec"><h3>On your Windows PC</h3><p>Open this page in the Claude desktop app for Windows, then use the button below to install Cash Book as its own app with a window and icon.</p><div id="instBtn"></div>'+
-      '<h3 style="margin-top:20px">On your Android phone</h3><p>Open this page in Chrome on your phone, signed in to Claude. Tap the ⋮ menu, then Add to Home screen. Cash Book then opens from its own icon. It also works inside the Claude app.</p></div>';
+    el.innerHTML='<div class="sec"><h3>On your Windows PC</h3><p>Open this page in the Claude desktop app for Windows, then use the button below to install Rezgari as its own app with a window and icon.</p><div id="instBtn"></div>'+
+      '<h3 style="margin-top:20px">On your Android phone</h3><p>Open this page in Chrome on your phone, signed in to Claude. Tap the ⋮ menu, then Add to Home screen. Rezgari then opens from its own icon. It also works inside the Claude app.</p></div>';
     const box=$('#instBtn');
-    if(d&&d.install){d.install.state().then(st=>{if(st==='available')box.innerHTML='<button class="btn pri" id="instGo">Install on this PC</button>';else if(st==='installed')box.innerHTML='<p>Cash Book is installed.</p>'+(d.install.open?'<button class="btn pri" id="instOpen">Open the app</button>':'');else box.innerHTML='<p>Install is not offered in this window. Open the page in the Claude desktop app.</p>'}).catch(()=>{box.innerHTML='<p>Install is not offered in this window. Open the page in the Claude desktop app.</p>'})}
+    if(d&&d.install){d.install.state().then(st=>{if(st==='available')box.innerHTML='<button class="btn pri" id="instGo">Install on this PC</button>';else if(st==='installed')box.innerHTML='<p>Rezgari is installed.</p>'+(d.install.open?'<button class="btn pri" id="instOpen">Open the app</button>':'');else box.innerHTML='<p>Install is not offered in this window. Open the page in the Claude desktop app.</p>'}).catch(()=>{box.innerHTML='<p>Install is not offered in this window. Open the page in the Claude desktop app.</p>'})}
     else box.innerHTML='<p>Install is not offered in this window. Open the page in the Claude desktop app.</p>';
   }
 }
@@ -1463,7 +1481,7 @@ async function iosFile(name,data){
   catch(e){toast('Could not save the file.');return false}}
 function lib(src){if(APP)src='lib/'+src.split('/').pop();return loaded[src]||(loaded[src]=new Promise((r,j)=>{const s=document.createElement('script');s.src=src;s.onload=r;s.onerror=()=>{delete loaded[src];j(new Error('load'))};document.head.appendChild(s)}))}
 const XLSX_SRC='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',PDF_SRC='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',AT_SRC='https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js';
-function fileBase(){const b=S.books.get(S.cur);const n=((b?b.name:'cashbook')+' '+rangeText()).replace(/[^\p{L}\p{M}\p{N}\- ]+/gu,'').trim().replace(/\s+/g,'-').toLowerCase().slice(0,80);return n||'cashbook'}
+function fileBase(){const b=S.books.get(S.cur);const n=((b?b.name:'rezgari')+' '+rangeText()).replace(/[^\p{L}\p{M}\p{N}\- ]+/gu,'').trim().replace(/\s+/g,'-').toLowerCase().slice(0,80);return n||'rezgari'}
 const HEAD=['Date','Time','Party','Category','Payment mode','Remark','Cash in','Cash out','Profit share','Loan (+ received, − given)','Balance'];
 function exportRows(){const {L,F,tin,tout}=view();return {F,tin,tout,rows:F.map(e=>[e.date,t12(e.time),lnLabel(e)||'',e.cat||'',e.mode||'',e.note||'',e.type==='in'?+e.amt:'',e.type==='out'?+e.amt:'',e.type==='wd'?+e.amt:'',isLoan(e.type)?(isIn(e.type)?+e.amt:-e.amt):'',L.bal.get(e.id)])}}
 async function toB64(data){const buf=typeof data==='string'?new TextEncoder().encode(data):data instanceof ArrayBuffer?new Uint8Array(data):new Uint8Array(await (data.arrayBuffer?data.arrayBuffer():new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=j;f.readAsArrayBuffer(data)})));let s='';for(let i=0;i<buf.length;i+=32768)s+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));return btoa(s)}
@@ -1472,7 +1490,7 @@ const canShareFiles=()=>{if(AND)return !!AND.shareFile;if(!(DESK||WEB)||!navigat
 async function saveFile(name,data){
   if(WEB&&IOS){S.shareNext=false;return iosFile(name,data)}
   if(S.shareNext){const mode=S.shareNext;S.shareNext=false;
-    const bk=S.books.get(S.cur),subj='Cash Book – '+(bk?bk.name:'Report')+' – '+rangeText();
+    const bk=S.books.get(S.cur),subj='Rezgari – '+(bk?bk.name:'Report')+' – '+rangeText();
     if(AND&&AND.shareFile){try{const b64=await toB64(data);if((mode==='email'&&AND.emailFile?AND.emailFile(name,b64,subj):AND.shareFile(name,b64,subj))==='ok')return true}catch(e){}toast('Could not open '+(mode==='email'?'email':'sharing')+', so the file is being saved instead.')}
     else if(DESK||WEB){let shared=false;
       if(navigator.canShare){try{const f=new File([data instanceof Blob?data:new Blob([data])],name,{type:mimeOf(name)});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:subj});shared=true}}catch(e){if(e&&e.name==='AbortError')return false}}
@@ -1481,9 +1499,9 @@ async function saveFile(name,data){
       toast('Sharing is not available here, so the file is being saved instead.')}}
   if(DESK||WEB){try{const blob=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('Saved to your Downloads folder: '+name+'. Your browser’s download list can open its folder.');return true}catch(e){toast('Could not save the file.');return false}}
   if(AND){try{const where=AND.saveFile(name,await toB64(data));if(where){toast('Saved to '+where+': '+name);return true}}catch(e){}toast('Could not save the file.');return false}
-  if(!S.dl){toast('Saving files is not offered in this window. Open Cash Book in Claude on the web or the desktop app.');return false}
+  if(!S.dl){toast('Saving files is not offered in this window. Open Rezgari in Claude on the web or the desktop app.');return false}
   try{await S.dl.save({filename:name,data});toast('Saved '+name);return true}
-  catch(e){const c=e&&e.code;if(c==='declined')return false;if(c==='host_unavailable'){toast('This app cannot save files here. Open Cash Book in a browser or on your PC to save it.');return false}
+  catch(e){const c=e&&e.code;if(c==='declined')return false;if(c==='host_unavailable'){toast('This app cannot save files here. Open Rezgari in a browser or on your PC to save it.');return false}
     if(c==='rate_limited'){toast('A save is already waiting for you. Try again in a moment.');return false}toast('Could not save the file.');return false}}
 function noRows(F){if(!F.length){toast('No entries in this view to export');return true}return false}
 async function exportCsv(){const {F,rows}=exportRows();if(noRows(F))return;
@@ -1509,9 +1527,9 @@ function reportModel(){
     file:fileBase()}}
 /* Indian grouping, for example 12,34,567.89 */
 const inrNum=n=>{const v=r2(+n||0),neg=v<0,[i,d]=Math.abs(v).toFixed(2).split('.');const l=i.slice(-3),h=i.slice(0,-3).replace(/\B(?=(\d{2})+(?!\d))/g,',');return (neg?'-':'')+(h?h+','+l:l)+'.'+d};
-const dmy=s=>pd(s).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+const dmyF=memoFmt({day:'2-digit',month:'short',year:'numeric'}),dmy=s=>dmyF(s,pd);
 async function buildXlsx(M){
-  await lib(EXCEL_SRC);const XL=window.ExcelJS,wb=new XL.Workbook();wb.creator='Cash Book';wb.created=new Date();
+  await lib(EXCEL_SRC);const XL=window.ExcelJS,wb=new XL.Workbook();wb.creator='Rezgari';wb.created=new Date();
   const WD='FF15120F',LN='FF15120F',NAVY='FF15120F',LINE='FFC3DFC9',ZEB='FFF3FAF5',SOFT='FFE1F2E5',IN='FF15120F',OUT='FF15120F';
   const KIN='FF4CD62B',KOUT='FFDD7A2B',KWD='FF1F7A3A',KLN='FF3D8BFF',KX={'Cash in':KIN,'Cash out':KOUT,'Profit share':KWD,'Loans':KLN,'Loan':KLN};
   const MONEY='[>=10000000]"₹"##\\,##\\,##\\,##0.00;[>=100000]"₹"##\\,##\\,##0.00;"₹"##,##0.00';
@@ -1523,7 +1541,7 @@ async function buildXlsx(M){
     ws.mergeCells(2,1,2,cols);const m=ws.getCell(2,1);m.value=M.book+'  ·  '+M.period+(M.filters?'  ·  '+M.filters:'')+'  ·  Generated '+M.gen;m.font={size:9,color:{argb:'FF4A5A4E'}}};
   const header=(ws,r,vals)=>{const row=ws.getRow(r);vals.forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;const kx=KX[v];c.font={bold:true,color:{argb:kx&&kx!==KWD?'FF0B0F0C':'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:kx||NAVY}};c.alignment={vertical:'middle',horizontal:(kx||i>=vals.length-3)&&vals.length>2?'right':'left'};c.border=box});row.height=22};
   // Summary
-  {const ws=wb.addWorksheet('Summary',{views:[{showGridLines:false}]});ws.columns=[{width:28},{width:22}];setup(ws,false);title(ws,'Cash Book Report',2);
+  {const ws=wb.addWorksheet('Summary',{views:[{showGridLines:false}]});ws.columns=[{width:28},{width:22}];setup(ws,false);title(ws,'Rezgari Report',2);
     const kv=[['Book',M.book],['Period',M.period],['Filters',M.filters||'None'],['Generated on',M.gen]].concat(M.who?[['Prepared by',M.who]]:[]);
     let r=4;for(const [k,v] of kv){ws.getCell(r,1).value=k;ws.getCell(r,1).font={color:{argb:'FF4A5A4E'}};ws.getCell(r,2).value=v;r++}
     r++;header(ws,r,['Totals for this report','Amount']);r++;
@@ -1596,7 +1614,7 @@ async function buildPdf(M){
   // first page heading
   const dtext=(t,x,y,o)=>{if(hasDeva(t)){const im=textImg(t,{pt:o.pt,bold:o.bold,color:o.color||[74,90,78],maxW:o.maxW||W-2*mx,lh:1.35});doc.addImage(im.data,'PNG',x,y-o.pt*1.0,im.w,im.h);return true}return false};
   if(!dtext(M.book,mx,50,{pt:19,bold:true,color:NAVY,maxW:W-2*mx-170})){doc.setFont(font,'bold');doc.setFontSize(19);doc.setTextColor(...NAVY);doc.text(M.book,mx,50,{maxWidth:W-2*mx-170})}
-  doc.setFont(font,'normal');doc.setFontSize(10);doc.setTextColor(...MUTE);doc.text('Cash Book Report',mx,68);
+  doc.setFont(font,'normal');doc.setFontSize(10);doc.setTextColor(...MUTE);doc.text('Rezgari Report',mx,68);
   doc.setFontSize(9);doc.text(['Period: '+M.period,'Generated: '+M.gen].concat(M.who?['Prepared by: '+M.who]:[]),W-mx,44,{align:'right'});
   doc.setDrawColor(53,184,90);doc.setLineWidth(2);doc.line(mx,80,W-mx,80);
   let y=96;if(M.filters){if(!dtext('Filters: '+M.filters,mx,y,{pt:9})){doc.setFontSize(9);doc.setTextColor(...MUTE);doc.text('Filters: '+M.filters,mx,y)}y+=14}
@@ -1644,7 +1662,7 @@ async function buildPdf(M){
   // running header and footer
   const n=doc.internal.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont(font,'normal');doc.setFontSize(7.5);doc.setTextColor(...MUTE);
     if(i>1){if(!dtext(M.book+'  ·  '+M.period,mx,30,{pt:7.5}))doc.text(M.book+'  ·  '+M.period,mx,30);doc.setFont(font,'normal');doc.setFontSize(7.5);doc.setTextColor(...MUTE);doc.setDrawColor(...LN);doc.setLineWidth(.5);doc.line(mx,36,W-mx,36)}
-    doc.setDrawColor(...LN);doc.line(mx,Hh-28,W-mx,Hh-28);doc.text('Cash Book  ·  Generated '+M.gen,mx,Hh-16);doc.text('Page '+i+' of '+n,W-mx,Hh-16,{align:'right'})}
+    doc.setDrawColor(...LN);doc.line(mx,Hh-28,W-mx,Hh-28);doc.text('Rezgari  ·  Generated '+M.gen,mx,Hh-16);doc.text('Page '+i+' of '+n,W-mx,Hh-16,{align:'right'})}
   return doc.output('blob')}
 async function exportXls(){const M=reportModel();if(!M.carried.length&&noRows(M.rows))return;toast('Preparing Excel file…');let b;try{b=await buildXlsx(M)}catch(e){toast('Could not load the Excel tool. Check your connection.');return}await saveFile(M.file+'.xlsx',b)}
 async function exportPdf(){const M=reportModel();if(!M.carried.length&&noRows(M.rows))return;toast('Preparing PDF…');let b;try{b=await buildPdf(M)}catch(e){toast('Could not load the PDF tool. Check your connection.');return}await saveFile(M.file+'.pdf',b)}
@@ -1693,10 +1711,10 @@ async function reportAct(a){const kind=RA.kind;if(!kind)return;$('#rad').close()
   if(a==='save')return saveAsFile(RA.name,blob);
   S.shareNext=a;try{await saveFile(RA.name,blob)}finally{S.shareNext=false}}
 async function backup(){const data={app:'cashbook',version:1,exported:new Date().toISOString(),books:bookList(),entries:[...S.entries.values()],settings:S.settings};
-  await saveFile('cashbook-backup-'+ymd(new Date())+'.json',JSON.stringify(data,null,1))}
+  await saveFile('rezgari-backup-'+ymd(new Date())+'.json',JSON.stringify(data,null,1))}
 async function restore(file){
-  let o;try{o=JSON.parse(await file.text())}catch(e){toast('That file is not a Cash Book backup');return}
-  if(!o||o.app!=='cashbook'||!Array.isArray(o.books)||!Array.isArray(o.entries)){toast('That file is not a Cash Book backup');return}
+  let o;try{o=JSON.parse(await file.text())}catch(e){toast('That file is not a Rezgari backup');return}
+  if(!o||(o.app!=='cashbook'&&o.app!=='rezgari')||!Array.isArray(o.books)||!Array.isArray(o.entries)){toast('That file is not a Rezgari backup');return}
   const clean=x=>x&&typeof x.id==='string'&&/^[\w\-.~:@+]{1,120}$/.test(x.id);
   const books=o.books.filter(clean).map(b=>({id:b.id,name:String(b.name||'Book').slice(0,60),created:+b.created||Date.now(),tin:+b.tin>0?r2(+b.tin):null,tout:+b.tout>0?r2(+b.tout):null,biz:typeof b.biz==='string'?b.biz:''}));
   const entries=o.entries.filter(clean).filter(e=>+e.amt>0&&/^\d{4}-\d{2}-\d{2}$/.test(e.date)).map(e=>({id:e.id,book:String(e.book),type:['out','wd','lg','lr','rp','rr'].includes(e.type)?e.type:'in',link:typeof e.link==='string'?e.link.slice(0,40):'',amt:r2(+e.amt),date:e.date,time:/^\d{2}:\d{2}$/.test(e.time)?e.time:'',party:String(e.party||'').slice(0,80),note:String(e.note||'').slice(0,200),cat:String(e.cat||'').slice(0,60),mode:String(e.mode||'').slice(0,40),att:typeof e.att==='string'?e.att:'',attType:typeof e.attType==='string'?e.attType:'',created:+e.created||Date.now(),updated:+e.updated||Date.now()}));
@@ -1856,7 +1874,7 @@ function pLines(lines){return '<table class="prt plines"><tbody>'+lines.map(l=>'
 function buildPrint(kind){const when=new Date().toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
   const head=(t,sub)=>'<header class="phd"><h1>'+esc(t)+'</h1><p>'+esc(sub)+'</p></header>';
   if(kind==='bs'&&BSV.M){const M=BSV.M;return {title:M.book,html:bsHtml(M,false)}}
-  if(S.page==='home'){let h=head('Your businesses','Cash Book · Printed '+when);
+  if(S.page==='home'){let h=head('Your businesses','Rezgari · Printed '+when);
     const cards=sel=>[...document.querySelectorAll(sel)].map(c=>({c:[pTxt(c.querySelector('.bn')),pTxt(c.querySelector('small')).replace(/^Grand total\s*·\s*/,''),pTxt(c.querySelector('b'))]}));
     const mine=cards('#bizCards .bcard');if(mine.length)h+=pTable(['Business','Books','Grand total'],mine,2);
     const sh=cards('#sharedSec .bcard');if(sh.length)h+='<h2>Businesses shared with you</h2>'+pTable(['Business','Books','Grand total'],sh,2);
@@ -1885,8 +1903,8 @@ function pLoanCard(c){const t=pTxt(c.querySelector('.lnh b'));const rows=[...c.q
 function printNow(kind){let r;try{r=buildPrint(kind)}catch(e){r=null}if(!r){toast('Nothing to print on this page yet.');return}
   const q=x=>'"'+String(x).replace(/[\\"]/g,' ').replace(/[\r\n]+/g,' ').slice(0,90)+'"';
   $('#printArea').innerHTML='<div class="prx">'+r.html+'</div>';
-  let ps=$('#printPage');if(!ps){ps=document.createElement('style');ps.id='printPage';document.head.appendChild(ps)}ps.textContent='@media print{@page{size:A4;margin:16mm 12mm 16mm;@top-left{content:'+q(r.title)+';font:8.5pt sans-serif;color:#555}@top-right{content:"Cash Book";font:8.5pt sans-serif;color:#555}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8.5pt sans-serif;color:#555}}}';
-  const old=document.title;document.title=r.title+' · Cash Book';const back=()=>{document.title=old;removeEventListener('afterprint',back)};addEventListener('afterprint',back);
+  let ps=$('#printPage');if(!ps){ps=document.createElement('style');ps.id='printPage';document.head.appendChild(ps)}ps.textContent='@media print{@page{size:A4;margin:16mm 12mm 16mm;@top-left{content:'+q(r.title)+';font:8.5pt sans-serif;color:#555}@top-right{content:"Rezgari";font:8.5pt sans-serif;color:#555}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8.5pt sans-serif;color:#555}}}';
+  const old=document.title;document.title=r.title+' · Rezgari';const back=()=>{document.title=old;removeEventListener('afterprint',back)};addEventListener('afterprint',back);
   if(AND&&AND.printPage){try{AND.printPage(r.title)}catch(e){toast('Printing is not available on this phone.')}setTimeout(back,4000);return}
   try{window.print()}catch(e){toast('Printing is not available here.')}}
 applyTheme(themePref(),false);darkMq.addEventListener('change',()=>{if(!themePref())applyTheme('',false)});

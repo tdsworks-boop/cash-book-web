@@ -1,6 +1,6 @@
 // Keeps a copy of the app so it opens without internet. The network always wins when it is there,
 // so a new version shows on the next open. Books and entries are never stored here.
-const CACHE = 'cashbook-v10';
+const CACHE = 'cashbook-v11';
 const CORE = ['/', '/app.js', '/lib/supabase.js', '/manifest.webmanifest', '/fonts/figtree-latin.woff2', '/fonts/figtree-latin-ext.woff2',
   '/icons/icon-192.png', '/lib/jspdf.umd.min.js', '/lib/jspdf.plugin.autotable.min.js', '/lib/cbfont.js', '/lib/devafont.js', '/lib/exceljs.min.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())));

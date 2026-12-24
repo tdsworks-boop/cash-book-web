@@ -28,7 +28,7 @@ sub('<meta name="viewport" content="width=device-width, initial-scale=1">',
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Cash Book">
+<meta name="apple-mobile-web-app-title" content="Rezgari">
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
 <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
@@ -122,7 +122,7 @@ sub(`  if(!SV.user){n.innerHTML='Your entries are saved on this '+DEV+' only. <b
 sub(`will upload when you are back online.';n.hidden=false;return}\n  n.hidden=true}`,
 `will upload when you are back online.';n.hidden=false;return}
   let tip=WEB&&IOS&&!HOME;try{if(localStorage.getItem('cb.homeTip'))tip=false}catch(e){}
-  if(tip){n.innerHTML='<span>Open Cash Book from its own icon, like an app.</span><button class="btn sm" data-hometip="how">Show me how</button><button class="x" data-hometip="no" aria-label="Hide this">✕</button>';n.hidden=false;return}
+  if(tip){n.innerHTML='<span>Open Rezgari from its own icon, like an app.</span><button class="btn sm" data-hometip="how">Show me how</button><button class="x" data-hometip="no" aria-label="Hide this">✕</button>';n.hidden=false;return}
   n.hidden=true}`, 'home screen tip');
 sub(`This phone has '+plural(nb,'book')`, `This '+DEV+' has '+plural(nb,'book')`, 'move text');
 sub(`Bill photos stay on the phone where you took them.</p>`, `'+(WEB?'Bill photos stay in this browser only, so keep the originals.':'Bill photos stay on the phone where you took them.')+'</p>`, 'bill text');
@@ -130,10 +130,10 @@ sub(`Bill photos stay on the phone where you took them.</p>`, `'+(WEB?'Bill phot
 /* ---- settings texts ---- */
 sub(`'+esc(SV.user.email)+'. Saved files go to your Downloads folder.'`, `'+esc(SV.user.email)+'.'+(WEB&&IOS?'':' Saved files go to your Downloads folder.')`, 'backup text 1');
 sub(`  }else if(DESK){el.innerHTML=`,
-`  }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Cash Book is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
+`  }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Rezgari is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
-      '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Cash Book from its new icon and sign in once more.</li></ol>')+
-      '<p>Cash Book website, version ${VERSION}</p></div>'}
+      '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Rezgari from its new icon and sign in once more.</li></ol>')+
+      '<p>Rezgari website, version ${VERSION}</p></div>'}
   else if(DESK){el.innerHTML=`, 'install tab');
 
 /* ---- website extras, run before the app starts ---- */
