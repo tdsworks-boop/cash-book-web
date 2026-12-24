@@ -1396,7 +1396,7 @@ function drawSettings(){
   }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Cash Book is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
       '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Cash Book from its new icon and sign in once more.</li></ol>')+
-      '<p>Cash Book website, version 1.37</p></div>'}
+      '<p>Cash Book website, version 1.38</p></div>'}
   else if(DESK){el.innerHTML='<div class="sec"><h3>Cash Book for Windows</h3><p>You are using the Windows app, version 1.8. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
   else if(AND){el.innerHTML='<div class="sec"><h3>Cash Book for Android</h3><p>You are using the installed Android app, version 1.8. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
   else{
@@ -1783,21 +1783,30 @@ $('#cUse').onclick=()=>{let t=CAL.target;if(t){const dl=t.closest('dialog');if(d
 /* 1.36: "Use this amount" with no form open: pick Cash in or Cash out (and the book when none is open), then a new entry opens
    with the amount filled in. Nothing is saved until the entry's own Save. */
 const calCanAdd=b=>{if(!b)return false;const po=partyOnly(b);return !po||!!po.can_add};
-function calBooks(){if(S.page==='book'&&S.cur&&S.books.has(S.cur))return {open:S.books.get(S.cur),list:[S.books.get(S.cur)]};
-  let L=bookList();if(S.page==='biz'&&S.bizId){const z=bizGet(S.bizId);if(z)L=L.filter(b=>{const bz=bizOf(b);return bz&&bz.id===z.id})}
-  return {open:null,list:L.filter(calCanAdd)}}
+/* 1.38: two boxes, one above the other: Business first, then Book. Book lists every book of that business you can add to,
+   mother book first, and starts on the mother book whenever the business changes. Books outside a business sit under "Other books". */
+function calBooks(){return bookList().filter(calCanAdd)}
+const calBizKey=b=>{const z=bizOf(b);return z?z.id:'_'};
+function calGroups(list){const by=new Map();for(const b of list){const k=calBizKey(b);if(!by.has(k))by.set(k,[]);by.get(k).push(b)}
+  const sh=sortPref('biz'),zs=[...by.keys()].filter(k=>k!=='_').map(k=>bizGet(k)).filter(Boolean),srt=l=>sortRows(l.map(z=>({o:z,bal:bizTotals(z.id).bal})),sh).map(r=>r.o);
+  const g=[...srt(zs.filter(z=>!z.shared)),...srt(zs.filter(z=>z.shared))].map(z=>({k:z.id,name:z.name+(z.shared?' (shared with you)':''),books:by.get(z.id)}));
+  if(by.has('_'))g.push({k:'_',name:'Other books',books:by.get('_')});
+  const so=sortPref('books');for(const x of g)x.books=sortRows(x.books.map(b=>({o:b,bal:ledger(b.id).end,top:isMother(b)})),so).map(r=>r.o);return g}
 function calPickOff(){CAL.amt=null;$('#cPick').hidden=true;$('#cald').classList.remove('picking')}
-function calPick(v){const {open,list}=calBooks();
-  if(open&&!calCanAdd(open)){calDraw('This book is shared with you for viewing only, so the amount can\u2019t go into a new entry here.');return}
+function calFillBooks(bid){const g=(CAL.g||[]).find(x=>x.k===$('#cBiz').value)||CAL.g[0];
+  $('#cBook').innerHTML=g.books.map(b=>{let n=b.name;if(isMother(b)&&!/mother book/i.test(n))n+=' (mother book)';if(g.k==='_'&&!mine(b))n+=' (shared with you)';return '<option value="'+esc(b.id)+'">'+esc(n)+'</option>'}).join('');
+  $('#cBook').value=bid&&g.books.some(b=>b.id===bid)?bid:g.books[0].id}
+function calPick(v){const list=calBooks();
   if(!list.length){calDraw(S.books.size?'There\u2019s no book here that you can add entries to.':'Create a book first, then use the amount there.');return}
-  const a=r2(v);CAL.amt=a;
-  $('#cPickT').textContent='Use '+money(a)+(a!==v?' (rounded to two decimals)':'')+(open?' in '+open.name+' as':' as');
-  $('#cBookL').hidden=!!open;
-  if(!open){const gl=new Map();for(const b of list){const z=bizOf(b),k=z?z.name:'Not in a business';if(!gl.has(k))gl.set(k,[]);gl.get(k).push(b)}
-    const one=gl.size<2;$('#cBook').innerHTML=[...gl].map(([k,l])=>(one?'':'<optgroup label="'+esc(k)+'">')+l.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('')+(one?'':'</optgroup>')).join('');
-    $('#cBook').value=list.some(b=>b.id===S.cur)?S.cur:list[0].id}
+  const a=r2(v);CAL.amt=a;CAL.g=calGroups(list);
+  $('#cPickT').textContent='Use '+money(a)+(a!==v?' (rounded to two decimals)':'')+' as';
+  $('#cBiz').innerHTML=CAL.g.map(x=>'<option value="'+esc(x.k)+'">'+esc(x.name)+'</option>').join('');
+  const cb=S.page==='book'&&S.cur?S.books.get(S.cur):null,has=k=>CAL.g.some(x=>x.k===k);let k='',bid=null;
+  if(cb&&calCanAdd(cb)){k=calBizKey(cb);bid=cb.id}else if(S.page==='biz'&&S.bizId&&has(S.bizId))k=S.bizId;else if(cb&&has(calBizKey(cb)))k=calBizKey(cb);
+  $('#cBiz').value=has(k)?k:CAL.g[0].k;calFillBooks(bid);
   $('#cMsg').textContent='';$('#cPick').hidden=false;$('#cald').classList.add('picking')}
-function calGo(type){const a=CAL.amt;if(a==null)return;const {open}=calBooks();const bid=open?open.id:$('#cBook').value;const b=S.books.get(bid);if(!b||!calCanAdd(b))return;
+$('#cBiz').onchange=()=>calFillBooks(null);
+function calGo(type){const a=CAL.amt;if(a==null)return;const bid=$('#cBook').value;const b=S.books.get(bid);if(!b||!calCanAdd(b))return;
   calPickOff();$('#cald').close();
   if(S.page!=='book'||S.cur!==bid){S.cur=bid;S.page='book';S.sel.clear();S.selecting=false;S.limit=300;savePrefs();closeDlgs();render()}
   openEntry(null,type,{type,amt:String(a)})}
