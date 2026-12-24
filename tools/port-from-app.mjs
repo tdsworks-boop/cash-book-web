@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 
 const src = process.argv[2];
 if (!src) { console.error('Usage: node tools/port-from-app.mjs path/to/app/index.html'); process.exit(1); }
-const VERSION = process.env.CB_VERSION || '1.30';
+const VERSION = process.env.CB_VERSION || '1.32';
 const pub = fileURLToPath(new URL('../public/', import.meta.url));
 let h = readFileSync(src, 'utf8');
 let bad = 0;
@@ -22,14 +22,16 @@ sub('<meta name="viewport" content="width=device-width, initial-scale=1">',
 `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="description" content="Record cash in and cash out across your books.">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0e1116" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFF5EF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#19110D" media="(prefers-color-scheme: dark)">
 <meta name="format-detection" content="telephone=no">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Cash Book">
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">`, 'viewport');
 h = h.replace(/<meta name="claude:search"[^>]*>\n/, '');
