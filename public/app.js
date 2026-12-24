@@ -563,8 +563,9 @@ function applyTheme(mode,save){const r=document.documentElement;if(mode)r.datase
 /* 1.28: a headline figure that does not fit its card gets smaller type instead of being cut with ... */
 // shrink any money figure that would not fit its box (1.31: every amount up to ten crore with paise fits at every width)
 const FIT='.net b,.tot b,.ftot b,.tc b';let fitQ=0;
-function fitOver(b){if(b.scrollWidth>b.clientWidth+1)return true;const box=b.parentElement;if(!box)return false;const cs=getComputedStyle(box),br=box.getBoundingClientRect(),l=br.left+parseFloat(cs.paddingLeft)+parseFloat(cs.borderLeftWidth),r=br.right-parseFloat(cs.paddingRight)-parseFloat(cs.borderRightWidth);const rg=document.createRange();rg.selectNodeContents(b);const tr=rg.getBoundingClientRect();return tr.width>0&&(tr.right>r+0.5||tr.left<l-0.5)}
-function fitBig(){for(const b of document.querySelectorAll(FIT)){b.style.fontSize='';if(!b.offsetParent)continue;let f=parseFloat(getComputedStyle(b).fontSize),n=0;const min=b.matches('.net b')?16:11;while(fitOver(b)&&f>min&&n++<40){f-=1;b.style.fontSize=f+'px'}}}
+function fitOver(b){if(b.scrollWidth>b.clientWidth+1)return true;const box=b.parentElement;if(!box)return false;const cs=getComputedStyle(box),br=box.getBoundingClientRect(),l=br.left+parseFloat(cs.paddingLeft)+parseFloat(cs.borderLeftWidth),r=br.right-parseFloat(cs.paddingRight)-parseFloat(cs.borderRightWidth);const rg=document.createRange();rg.selectNodeContents(b);const bs=getComputedStyle(b),pad=bs.backgroundColor!=='rgba(0, 0, 0, 0)'&&bs.backgroundColor!=='transparent';const tr=pad?b.getBoundingClientRect():rg.getBoundingClientRect();return tr.width>0&&(tr.right>r+0.5||tr.left<l-0.5)}
+function fitBig(){for(const b of document.querySelectorAll(FIT)){b.style.fontSize='';if(!b.offsetParent)continue;let f=parseFloat(getComputedStyle(b).fontSize),n=0;const min=b.matches('.net b')?16:11;while(fitOver(b)&&f>min&&n++<40){f-=1;b.style.fontSize=f+'px'}}fitPair()}
+function fitPair(){for(const g of document.querySelectorAll('.tot,.tgrid')){const bs=[...g.querySelectorAll(':scope>.in>b,:scope>.out>b,:scope>.tc>b')].filter(b=>b.offsetParent);if(bs.length<2)continue;const m=Math.min(...bs.map(b=>parseFloat(getComputedStyle(b).fontSize)));for(const b of bs)b.style.fontSize=m+'px'}}
 function fitSoon(){if(fitQ)return;fitQ=requestAnimationFrame(()=>{fitQ=0;fitBig()})}
 if(window.MutationObserver)new MutationObserver(fitSoon).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitSoon);
@@ -1387,7 +1388,7 @@ function drawSettings(){
   }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Cash Book is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
       '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Cash Book from its new icon and sign in once more.</li></ol>')+
-      '<p>Cash Book website, version 1.33</p></div>'}
+      '<p>Cash Book website, version 1.34</p></div>'}
   else if(DESK){el.innerHTML='<div class="sec"><h3>Cash Book for Windows</h3><p>You are using the Windows app, version 1.8. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
   else if(AND){el.innerHTML='<div class="sec"><h3>Cash Book for Android</h3><p>You are using the installed Android app, version 1.8. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
   else{
@@ -1472,7 +1473,8 @@ const inrNum=n=>{const v=r2(+n||0),neg=v<0,[i,d]=Math.abs(v).toFixed(2).split('.
 const dmy=s=>pd(s).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
 async function buildXlsx(M){
   await lib(EXCEL_SRC);const XL=window.ExcelJS,wb=new XL.Workbook();wb.creator='Cash Book';wb.created=new Date();
-  const WD='FF4A5A4E',LN='FF4A5A4E',NAVY='FF15120F',LINE='FFC3DFC9',ZEB='FFF3FAF5',SOFT='FFE1F2E5',IN='FF13672E',OUT='FF15120F';
+  const WD='FF15120F',LN='FF15120F',NAVY='FF15120F',LINE='FFC3DFC9',ZEB='FFF3FAF5',SOFT='FFE1F2E5',IN='FF15120F',OUT='FF15120F';
+  const KIN='FF39FF14',KOUT='FFF57C00',KWD='FF35B85A',KLN='FF3D8BFF',KX={'Cash in':KIN,'Cash out':KOUT,'Profit share':KWD,'Loans':KLN,'Loan':KLN};
   const MONEY='[>=10000000]"₹"##\\,##\\,##\\,##0.00;[>=100000]"₹"##\\,##\\,##0.00;"₹"##,##0.00';
   const MONEYN='[<=-10000000]-"₹"##\\,##\\,##\\,##0.00;[<=-100000]-"₹"##\\,##\\,##0.00;-"₹"##,##0.00',mf=v=>+v<0?MONEYN:MONEY;
   const thin={style:'thin',color:{argb:LINE}},box={top:thin,left:thin,bottom:thin,right:thin};
@@ -1480,14 +1482,14 @@ async function buildXlsx(M){
     ws.headerFooter={oddFooter:'&L&8'+M.book.replace(/&/g,'&&')+' · '+M.period+'&R&8Page &P of &N'};ws.properties.defaultRowHeight=18};
   const title=(ws,t,cols)=>{ws.mergeCells(1,1,1,cols);const c=ws.getCell(1,1);c.value=t;c.font={bold:true,size:16,color:{argb:NAVY}};ws.getRow(1).height=26;
     ws.mergeCells(2,1,2,cols);const m=ws.getCell(2,1);m.value=M.book+'  ·  '+M.period+(M.filters?'  ·  '+M.filters:'')+'  ·  Generated '+M.gen;m.font={size:9,color:{argb:'FF4A5A4E'}}};
-  const header=(ws,r,vals)=>{const row=ws.getRow(r);vals.forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:NAVY}};c.alignment={vertical:'middle',horizontal:i>=vals.length-3&&vals.length>2?'right':'left'};c.border=box});row.height=22};
+  const header=(ws,r,vals)=>{const row=ws.getRow(r);vals.forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;const kx=KX[v];c.font={bold:true,color:{argb:kx?'FF0B0F0C':'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:kx||NAVY}};c.alignment={vertical:'middle',horizontal:(kx||i>=vals.length-3)&&vals.length>2?'right':'left'};c.border=box});row.height=22};
   // Summary
   {const ws=wb.addWorksheet('Summary',{views:[{showGridLines:false}]});ws.columns=[{width:28},{width:22}];setup(ws,false);title(ws,'Cash Book Report',2);
     const kv=[['Book',M.book],['Period',M.period],['Filters',M.filters||'None'],['Generated on',M.gen]].concat(M.who?[['Prepared by',M.who]]:[]);
     let r=4;for(const [k,v] of kv){ws.getCell(r,1).value=k;ws.getCell(r,1).font={color:{argb:'FF4A5A4E'}};ws.getCell(r,2).value=v;r++}
     r++;header(ws,r,['Totals for this report','Amount']);r++;
-    const tot=[['Entries',M.count,null],['Cash in',M.tin,IN],['Cash out (expenses)',M.tout,OUT],['Profit share withdrawn',M.twd,WD],['Loans received from other books',M.tlr,LN],['Loans given to other books',M.tlg,LN],['Net for this report',M.net,null],['Book balance (all entries)',M.closing,null]];
-    tot.forEach(([k,v,col],i)=>{const a=ws.getCell(r,1),b=ws.getCell(r,2);a.value=k;b.value=v;a.border=b.border=box;if(i)b.numFmt=mf(v);b.alignment={horizontal:'right'};if(col)b.font={color:{argb:col},bold:true};if(i===6){a.font={bold:true};b.font={bold:true}}if(i%2){a.fill=b.fill={type:'pattern',pattern:'solid',fgColor:{argb:ZEB}}}r++});
+    const tot=[['Entries',M.count,null],['Cash in',M.tin,KIN],['Cash out (expenses)',M.tout,KOUT],['Profit share withdrawn',M.twd,KWD],['Loans received from other books',M.tlr,KLN],['Loans given to other books',M.tlg,KLN],['Net for this report',M.net,null],['Book balance (all entries)',M.closing,null]];
+    tot.forEach(([k,v,col],i)=>{const a=ws.getCell(r,1),b=ws.getCell(r,2);a.value=k;b.value=v;a.border=b.border=box;if(i)b.numFmt=mf(v);b.alignment={horizontal:'right'};if(i===6){a.font={bold:true};b.font={bold:true}}if(i%2){a.fill=b.fill={type:'pattern',pattern:'solid',fgColor:{argb:ZEB}}}if(col){b.font={color:{argb:'FF0B0F0C'},bold:true};b.fill={type:'pattern',pattern:'solid',fgColor:{argb:col}}}r++});
     if(M.tg.length){r++;header(ws,r,['Book targets','Amount']);r++;M.tg.forEach(([k,v],i)=>{const a=ws.getCell(r,1),b=ws.getCell(r,2);a.value=k;b.value=v;b.numFmt=mf(v);b.alignment={horizontal:'right'};a.border=b.border=box;if(i%2){a.fill=b.fill={type:'pattern',pattern:'solid',fgColor:{argb:ZEB}}}r++})}}
   // Entries
   {const ws=wb.addWorksheet('Entries');const H=['Date','Time','Party','Category','Payment mode','Remark','Cash in','Cash out','Profit share','Loans','Balance'];
@@ -1500,7 +1502,7 @@ async function buildXlsx(M){
       for(let c=1;c<=H.length;c++){const x=row.getCell(c);x.border=box;if(i%2)x.fill={type:'pattern',pattern:'solid',fgColor:{argb:ZEB}}}});
     const last=hr+M.rows.length,tr=ws.getRow(last+1);tr.getCell(1).value='Total';
     tr.getCell(7).value={formula:'SUM(G'+(hr+1)+':G'+last+')',result:M.tin};tr.getCell(8).value={formula:'SUM(H'+(hr+1)+':H'+last+')',result:M.tout};tr.getCell(9).value={formula:'SUM(I'+(hr+1)+':I'+last+')',result:M.twd};tr.getCell(10).value={formula:'SUM(J'+(hr+1)+':J'+last+')',result:M.tln};tr.getCell(11).value=M.closing;
-    for(let c=1;c<=H.length;c++){const x=tr.getCell(c);x.font={bold:true,color:{argb:c===7?IN:c===8?OUT:c===9?WD:c===10?LN:NAVY}};x.fill={type:'pattern',pattern:'solid',fgColor:{argb:SOFT}};x.border={top:{style:'double',color:{argb:NAVY}},bottom:thin,left:thin,right:thin};if(c>=7){x.numFmt=c===11?mf(M.closing):c===10?mf(M.tln):MONEY;x.alignment={horizontal:'right'}}}
+    for(let c=1;c<=H.length;c++){const x=tr.getCell(c);x.font={bold:true,color:{argb:NAVY}};x.fill={type:'pattern',pattern:'solid',fgColor:{argb:c===7?KIN:c===8?KOUT:c===9?KWD:c===10?KLN:SOFT}};x.border={top:{style:'double',color:{argb:NAVY}},bottom:thin,left:thin,right:thin};if(c>=7){x.numFmt=c===11?mf(M.closing):c===10?mf(M.tln):MONEY;x.alignment={horizontal:'right'}}}
     tr.getCell(6).value='Net '+inrNum(M.net);tr.getCell(6).alignment={horizontal:'right'}}
   // Carried forward (mother book)
   if(M.carried.length){const ws=wb.addWorksheet('Carried forward');ws.columns=[{width:40},{width:12},{width:24}];setup(ws,false);title(ws,'Carried forward from books',3);
@@ -1526,7 +1528,7 @@ async function buildXlsx(M){
       row.getCell(2).alignment={horizontal:'right'};row.getCell(3).font={color:{argb:IN}};row.getCell(4).font={color:{argb:OUT}};row.getCell(5).font={color:{argb:WD}};row.getCell(6).font={color:{argb:LN}};row.getCell(7).font={bold:true,color:{argb:r.i-r.o-(r.w||0)+(r.l||0)<0?OUT:NAVY}}});
     const n=g.rows.length,tr=ws.getRow(hr+n+1),f=c=>({formula:'SUM('+c+(hr+1)+':'+c+(hr+n)+')'});
     tr.values=['Total',{...f('B'),result:M.count},{...f('C'),result:M.tin},{...f('D'),result:M.tout},{...f('E'),result:M.twd},{...f('F'),result:M.tln},{...f('G'),result:M.net}];
-    for(let c=1;c<=7;c++){const x=tr.getCell(c);x.font={bold:true};x.fill={type:'pattern',pattern:'solid',fgColor:{argb:SOFT}};x.border={top:{style:'double',color:{argb:NAVY}},bottom:thin,left:thin,right:thin};if(c>=2)x.alignment={horizontal:'right'};if(c>=3)x.numFmt=c===7?mf(M.net):c===6?mf(M.tln):MONEY}}
+    for(let c=1;c<=7;c++){const x=tr.getCell(c);x.font={bold:true,color:{argb:'FF0B0F0C'}};x.fill={type:'pattern',pattern:'solid',fgColor:{argb:c===3?KIN:c===4?KOUT:c===5?KWD:c===6?KLN:SOFT}};x.border={top:{style:'double',color:{argb:NAVY}},bottom:thin,left:thin,right:thin};if(c>=2)x.alignment={horizontal:'right'};if(c>=3)x.numFmt=c===7?mf(M.net):c===6?mf(M.tln):MONEY}}
   return new Blob([await wb.xlsx.writeBuffer()],{type:mimeOf('x.xlsx')})}
 /* Hindi (Devanagari) text: drawn by the device's own text engine, which joins letters and matras correctly, then placed in the PDF as a sharp image */
 const DEVA=/[\u0900-\u097F\uA8E0-\uA8FF\u1CD0-\u1CFF]/,hasDeva=t=>DEVA.test(String(t||''));
@@ -1548,7 +1550,9 @@ async function buildPdf(M){
   try{await lib(FONT_SRC)}catch(e){}
   const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4',orientation:'landscape'});
   if(window.CB_FONT){try{doc.addFileToVFS('cb-r.ttf',CB_FONT.r);doc.addFont('cb-r.ttf','cb','normal');doc.addFileToVFS('cb-b.ttf',CB_FONT.b);doc.addFont('cb-b.ttf','cb','bold');font='cb';R='₹'}catch(e){font='helvetica';R='Rs '}}
-  const W=doc.internal.pageSize.getWidth(),Hh=doc.internal.pageSize.getHeight(),mx=34,NAVY=[21,18,15],MUTE=[74,90,78],INC=[19,103,46],OUTC=[21,18,15],ZEB=[243,250,245],LN=[195,223,201];
+  const W=doc.internal.pageSize.getWidth(),Hh=doc.internal.pageSize.getHeight(),mx=34,NAVY=[21,18,15],MUTE=[74,90,78],INC=[21,18,15],OUTC=[21,18,15],ZEB=[243,250,245],LN=[195,223,201];
+  const KIN=[57,255,20],KOUT=[245,124,0],KWD=[53,184,90],KLN=[61,139,255],KINK=[11,15,12],KH={'Cash in':KIN,'Cash out':KOUT,'Profit share':KWD,'Loans':KLN,'Loan':KLN};
+  const kindAt=(names,d)=>{if(d.section!=='body'){const kk=KH[names[d.column.index]];if(kk){d.cell.styles.fillColor=kk;d.cell.styles.textColor=KINK}}};
   const money=v=>v===''||v==null?'':(+v<0?'-':'')+R+inrNum(Math.abs(+v));
   // first page heading
   const dtext=(t,x,y,o)=>{if(hasDeva(t)){const im=textImg(t,{pt:o.pt,bold:o.bold,color:o.color||[74,90,78],maxW:o.maxW||W-2*mx,lh:1.35});doc.addImage(im.data,'PNG',x,y-o.pt*1.0,im.w,im.h);return true}return false};
@@ -1558,9 +1562,10 @@ async function buildPdf(M){
   doc.setDrawColor(53,184,90);doc.setLineWidth(2);doc.line(mx,80,W-mx,80);
   let y=96;if(M.filters){if(!dtext('Filters: '+M.filters,mx,y,{pt:9})){doc.setFontSize(9);doc.setTextColor(...MUTE);doc.text('Filters: '+M.filters,mx,y)}y+=14}
   // summary cards
-  const WDC=[74,90,78],LNC=[74,90,78],cards=[['Cash in',money(M.tin),INC],['Cash out',money(M.tout),OUTC]].concat(M.twd?[['Profit share',money(M.twd),WDC]]:[]).concat(M.tlg||M.tlr?[['Loans (net)',(M.tln>=0?'+':'')+money(M.tln),LNC]]:[]).concat([['Net',money(M.net),M.net<0?OUTC:NAVY],['Entries',String(M.count),NAVY]]),cw=(W-2*mx-(cards.length-1)*10)/cards.length;
-  cards.forEach(([k,v,c],i)=>{const x=mx+i*(cw+10);doc.setFillColor(...ZEB);doc.setDrawColor(...LN);doc.setLineWidth(.6);doc.roundedRect(x,y,cw,46,6,6,'FD');
-    doc.setFont(font,'normal');doc.setFontSize(8);doc.setTextColor(...MUTE);doc.text(k.toUpperCase(),x+10,y+16);doc.setFont(font,'bold');doc.setFontSize(12);doc.setTextColor(...c);doc.text(v,x+10,y+35,{maxWidth:cw-16})});
+  const WDC=[21,18,15],LNC=[21,18,15],cards=[['Cash in',money(M.tin),INC,KIN],['Cash out',money(M.tout),OUTC,KOUT]].concat(M.twd?[['Profit share',money(M.twd),WDC,KWD]]:[]).concat(M.tlg||M.tlr?[['Loans (net)',(M.tln>=0?'+':'')+money(M.tln),LNC,KLN]]:[]).concat([['Net',money(M.net),M.net<0?OUTC:NAVY],['Entries',String(M.count),NAVY]]),cw=(W-2*mx-(cards.length-1)*10)/cards.length;
+  cards.forEach(([k,v,c,kc],i)=>{const x=mx+i*(cw+10);doc.setFillColor(...ZEB);doc.setDrawColor(...LN);doc.setLineWidth(.6);doc.roundedRect(x,y,cw,46,6,6,'FD');
+    if(kc){doc.setFillColor(...kc);doc.setDrawColor(...KINK);doc.setLineWidth(.4);doc.roundedRect(x+9,y+9,8,8,2,2,'FD')}
+    doc.setFont(font,'normal');doc.setFontSize(8);doc.setTextColor(...MUTE);doc.text(k.toUpperCase(),x+(kc?22:10),y+16);doc.setFont(font,'bold');doc.setFontSize(12);doc.setTextColor(...c);doc.text(v,x+10,y+35,{maxWidth:cw-16})});
   y+=60;
   if(M.tg.length){doc.setFont(font,'normal');doc.setFontSize(8.5);doc.setTextColor(...MUTE);const t=M.tg.map(([k,v])=>k+' '+money(v)).join('   ·   ');const ls=doc.splitTextToSize('Book targets: '+t,W-2*mx);doc.text(ls,mx,y);y+=ls.length*11+6}
   const devaCell=d=>{const t=Array.isArray(d.cell.text)?d.cell.text.join(' '):String(d.cell.text||'');if(!hasDeva(t))return;const st=d.cell.styles,pad=10,cw=(typeof st.cellWidth==='number'?st.cellWidth:120)-pad;
@@ -1575,14 +1580,14 @@ async function buildPdf(M){
     body:M.rows.map(e=>[dmy(e.date)+(e.time?'\n'+t12(e.time):''),e.party,e.cat,e.mode,e.note,e.type==='in'?money(e.amt):'',e.type==='out'?money(e.amt):'',e.type==='wd'?money(e.amt):'',e.ln==null?'':(e.ln>0?'+':'')+money(e.ln),money(e.bal)]),
     foot:[[{content:'Total  ·  '+M.count+' '+(M.count===1?'entry':'entries'),colSpan:5},money(M.tin),money(M.tout),money(M.twd),(M.tln>0?'+':'')+money(M.tln),money(M.closing)]],
     columnStyles:{0:{cellWidth:58},1:{cellWidth:96},2:{cellWidth:64},3:{cellWidth:56},4:{cellWidth:W-2*mx-656},5:{halign:'right',cellWidth:74,textColor:INC},6:{halign:'right',cellWidth:74,textColor:OUTC},7:{halign:'right',cellWidth:74,textColor:WDC},8:{halign:'right',cellWidth:74,textColor:LNC},9:{halign:'right',cellWidth:86}},
-    didParseCell:d=>{if(d.section!=='body'&&d.column.index>=5)d.cell.styles.halign='right';if(anyDeva)devaCell(d)}});
+    didParseCell:d=>{if(d.section!=='body'&&d.column.index>=5)d.cell.styles.halign='right';kindAt(['Date','Party','Category','Mode','Remark','Cash in','Cash out','Profit share','Loans','Balance'],d);if(anyDeva)devaCell(d)}});
   // summary tables
   for(const g of M.groups.filter(g=>g.k!=='daily')){if(!g.rows.length)continue;let yy=doc.lastAutoTable.finalY+26;if(yy>Hh-120){doc.addPage();yy=60}
     doc.setFont(font,'bold');doc.setFontSize(11);doc.setTextColor(...NAVY);doc.text(g.title,mx,yy);
     doc.autoTable({...common,startY:yy+8,showFoot:'lastPage',head:[[g.head,'Entries','Cash in','Cash out','Profit share','Loans','Net']],
       body:g.rows.map(r=>[r.label,String(r.n),money(r.i),money(r.o),r.w?money(r.w):'',r.l?(r.l>0?'+':'')+money(r.l):'',money(r2(r.i-r.o-(r.w||0)+(r.l||0)))]),foot:[['Total',String(M.count),money(M.tin),money(M.tout),money(M.twd),(M.tln>0?'+':'')+money(M.tln),money(M.net)]],
       columnStyles:{0:{cellWidth:W-2*mx-568},1:{halign:'right',cellWidth:56},2:{halign:'right',cellWidth:100,textColor:INC},3:{halign:'right',cellWidth:100,textColor:OUTC},4:{halign:'right',cellWidth:96,textColor:WDC},5:{halign:'right',cellWidth:96,textColor:LNC},6:{halign:'right',cellWidth:120,fontStyle:'bold'}},
-      didParseCell:d=>{if(d.section!=='body'&&d.column.index>=1)d.cell.styles.halign='right';if(anyDeva)devaCell(d)}})}
+      didParseCell:d=>{if(d.section!=='body'&&d.column.index>=1)d.cell.styles.halign='right';kindAt(['','Entries','Cash in','Cash out','Profit share','Loans','Net'],d);if(anyDeva)devaCell(d)}})}
   if(M.carried.length){let yy=doc.lastAutoTable.finalY+26;if(yy>Hh-140){doc.addPage();yy=60}const ct=r2(M.carried.reduce((a,c)=>a+c.bal,0));
     doc.setFont(font,'bold');doc.setFontSize(11);doc.setTextColor(...NAVY);doc.text('Carried forward from books',mx,yy);
     doc.autoTable({...common,startY:yy+8,head:[['Book','Entries','Balance carried forward']],body:M.carried.map(c=>[c.name,String(c.n),money(c.bal)]),
@@ -1596,7 +1601,7 @@ async function buildPdf(M){
       body.push([{content:L.due<=0?(L.due<0?'Cleared, repaid more than the loan':'Cleared'):'Still due',colSpan:3,styles:{fontStyle:'bold',halign:'right'}},{content:money(L.paid),styles:{fontStyle:'bold'}},{content:money(L.due),styles:{fontStyle:'bold',textColor:L.due>0?LNC:INC}}])}
     doc.autoTable({...common,startY:yy+8,head:[['Date','Details','Loan','Repaid','Still due']],body,
       columnStyles:{0:{cellWidth:70},1:{cellWidth:W-2*mx-370},2:{halign:'right',cellWidth:100},3:{halign:'right',cellWidth:100},4:{halign:'right',cellWidth:100}},
-      didParseCell:d=>{if(d.section==='head'&&d.column.index>=2)d.cell.styles.halign='right';if(anyDeva)devaCell(d)}})}
+      didParseCell:d=>{if(d.section==='head'&&d.column.index>=2)d.cell.styles.halign='right';if(d.section==='head')kindAt(['Date','Details','Loan'],d);if(anyDeva)devaCell(d)}})}
   // running header and footer
   const n=doc.internal.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont(font,'normal');doc.setFontSize(7.5);doc.setTextColor(...MUTE);
     if(i>1){if(!dtext(M.book+'  ·  '+M.period,mx,30,{pt:7.5}))doc.text(M.book+'  ·  '+M.period,mx,30);doc.setFont(font,'normal');doc.setFontSize(7.5);doc.setTextColor(...MUTE);doc.setDrawColor(...LN);doc.setLineWidth(.5);doc.line(mx,36,W-mx,36)}
