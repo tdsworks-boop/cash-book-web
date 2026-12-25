@@ -142,6 +142,7 @@ header .wrap{display:flex;align-items:center;gap:10px;min-height:64px}
 .ftot b{display:block;font:800 17px/1.25 var(--fd);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ftot .i b{color:var(--in)}.ftot .o b{color:var(--out)}
 @media(max-width:420px){.ftot{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:6px}}
+.selbar .selnote{flex-basis:100%;color:inherit;opacity:.85;font-size:12px}
 .selbar{position:sticky;top:72px;z-index:10;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--ink);color:var(--bg);border-radius:16px;padding:8px 10px;margin-top:12px;box-shadow:var(--sh2)}
 .selbar b{margin-right:auto;padding-left:6px}
 .selbar .btn{background:transparent;border-color:color-mix(in srgb,var(--bg) 35%,transparent);color:var(--bg);box-shadow:none}
@@ -222,7 +223,7 @@ dialog::backdrop{background:rgba(10,20,13,.55)}
 .seg button.on.out{background:var(--out);color:var(--onMoney)}
 #eAmt{font:800 34px var(--fd);min-height:64px;letter-spacing:-.02em}
 .hint{font-size:14px;font-weight:700;color:var(--brand);min-height:1.2em;margin-top:-8px}
-.err{color:var(--out);font-weight:700;font-size:14px}
+.err{color:var(--out);font-weight:700;font-size:14px;white-space:pre-line}.err{scroll-margin:110px 0}.hint.bud{color:var(--out);font-weight:600;margin-top:-4px}.note.held{border-color:var(--out);background:var(--outSoft);flex-wrap:wrap}.note.held::before{content:"!";background:var(--out);color:var(--bg)}.note.held .hbtn{display:flex;gap:6px;margin-left:auto}.chip.hld{color:var(--out);font-weight:700}
 .ok{color:var(--in);font-weight:700;font-size:14px}
 .modes{display:flex;flex-wrap:wrap;gap:8px}
 .modes button{min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--surface);padding:0 14px;color:var(--ink);font-weight:500}
@@ -400,6 +401,18 @@ dialog.pvd .dbody>*+*{margin-top:14px}
 @media(max-width:719px){.pvsw{display:block}.pvt table{min-width:640px}}
 /* 1.18: people connected to a shared book */
 .ppl{margin-top:14px;display:grid;gap:8px}.ppl[hidden]{display:none}
+.mdb{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.mdb summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;list-style:none;font-weight:700;font-size:14px;color:var(--ink);min-height:36px}
+.mdb summary::-webkit-details-marker{display:none}.mdb summary small{display:inline;margin:0;font-weight:500;color:var(--mute)}
+.mdb summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin:0 4px 4px 0}
+.mdb[open] summary::after{transform:rotate(-135deg);margin-bottom:-4px}
+.mdl{display:grid;gap:2px;margin-top:4px}
+.mdr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.mdr span b{display:block;font-weight:700;font-size:15px;color:var(--ink);font-family:inherit;margin:0;white-space:normal}
+.mdr small{display:block;margin:0;font-size:12px;color:var(--mute);opacity:1}
+.mdr>b{font:800 16px var(--fd);white-space:nowrap;color:var(--ink);margin:0}.mdr>b.neg{color:var(--out)}
+.mdr.sp span b{color:var(--mute)}
+.mdr.mdt{border-bottom:0;border-top:2px solid var(--line);margin-top:2px}.mdr.mdt span b,.mdr.mdt>b{font-size:17px;color:var(--ink)}
 .pph{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.pph b{font-weight:800}
 .pph .tglink{margin:0;min-height:40px;padding:6px 2px}
 .pr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:9px 12px}
@@ -446,7 +459,7 @@ body[data-page=home] .layout,body[data-page=biz] .layout,body[data-page=home] .d
 body[data-page=book] .crumb{display:block}
 .bgh{margin:8px 2px 0;font-size:14px}.bgh .tglink{margin:0;padding:4px 0;min-height:36px;font-size:15px}.bgh b{color:var(--mute)}
 .mlr .nm{font-weight:800}.mlw{display:block;font-weight:600;font-size:14px;margin-top:3px}.mlw small{color:var(--mute);font-weight:500}
-#mlHome{justify-self:start}
+#mlHome{justify-self:start}.mlhome{display:flex;gap:18px;flex-wrap:wrap}.mlseg{display:flex;gap:6px;margin:0 0 10px}.mlseg button{flex:1;padding:9px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font:inherit;font-weight:700}.mlseg button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.mlf{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-weight:700}.mlf select{flex:1}.rst{color:var(--in,#2a8a3e)!important;font-weight:700}#aOk:disabled{opacity:.45}
 /* 1.20: mother book */
 .carry .cfr{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:9px 12px}
 .carry .cfr .nm{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}.carry .cfr .nm small{display:block;font-weight:400;color:var(--mute);font-size:13px}
@@ -493,6 +506,8 @@ dialog.cald.picking .ckeys,dialog.cald.picking .cuse{display:none}
 .cg{min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font:700 16px var(--fd);cursor:pointer}.cg:active{background:var(--line)}.cg.minus{background:var(--surface);color:var(--mute)}.cg small{font-size:10px;font-weight:700;opacity:.75}
 .cgb{display:grid;grid-template-columns:1fr auto;gap:1px 12px;margin-top:4px;padding-top:6px;border-top:1px dashed var(--line);font-size:14px;color:var(--mute);text-align:left}.cgb b{color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}.cgb .cgs{grid-column:1/-1;font-size:12px;text-align:right}
 dialog.cald.picking .cgst{display:none}
+/* closed books: after the live ones, in a light grey box */
+.closedbk,.closedbk .bbo{background:color-mix(in srgb,var(--surface2) 60%,#8a8f8b 18%)!important;border-color:color-mix(in srgb,var(--line) 70%,#8a8f8b 30%)!important}.closedbk .bbo b,.closedbk .nm{color:var(--mute)}.cbh{grid-column:1/-1}.cap.cld{background:#6f7470;color:#fff;font-size:11px;padding:1px 7px;border-radius:999px;vertical-align:2px}.cbh{margin-top:6px}.clbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;background:color-mix(in srgb,var(--surface2) 60%,#8a8f8b 18%);border:1px solid var(--line);border-radius:16px;padding:10px 14px;margin:0 0 10px}.clbar b{font:800 15px var(--fd)}.clbar span{flex:1 1 200px;color:var(--mute);font-size:14px}body.bkClosed .dock{display:none}.chip.cl{background:#e6e7e5;color:#4d524e;padding:1px 8px;border-radius:999px}:root[data-theme=dark] .chip.cl{background:#2c312d;color:#c3c8c4}.cap.del{background:var(--out);color:#fff;font-size:11px;padding:1px 7px;border-radius:999px;vertical-align:2px}#eWho{margin:4px 0 0;color:var(--mute);font-size:13px}
 /* 1.44: the page behind the calculator does not move while it is open */
 html.calLock,html.calLock body{overflow:hidden;overscroll-behavior:none}html.calLock body{touch-action:none}dialog.cald{overscroll-behavior:contain;touch-action:manipulation}
 /* 1.43: no scrolling (user, Dec 25). One column on phones and tall windows: the keypad shrinks to fit (keys 40 to 52 px). */
@@ -651,7 +666,7 @@ dialog{overscroll-behavior:contain}
   <div id="bizCards" class="bcards"></div>
   <div id="looseSec"></div>
   <div id="sharedSec"></div>
-  <button type="button" class="tglink" id="mlHome" hidden>Moved entries</button>
+  <div class="mlhome" id="mlHome" hidden><button type="button" class="tglink" id="mlHomeD">Deleted entries</button><button type="button" class="tglink" id="mlHomeM">Moved entries</button></div>
 </section>
 <section id="bizV" class="wrap pagev" hidden>
   <div class="pbar"><button type="button" class="tglink bback" data-home>‹ All businesses</button><div class="ptools"><button type="button" class="ib ptb" data-print aria-label="Print this page" title="Print"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3.5h10V9M7 17H4.5V10.5a1.5 1.5 0 0 1 1.5-1.5h12a1.5 1.5 0 0 1 1.5 1.5V17H17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 14h10v6.5H7z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg></button><button type="button" class="ib ptb" data-calc aria-label="Open the calculator" title="Calculator"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 7h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><g fill="currentColor"><circle cx="8.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="15.5" cy="12" r="1.2"/><circle cx="8.5" cy="16.5" r="1.2"/><circle cx="12" cy="16.5" r="1.2"/><circle cx="15.5" cy="16.5" r="1.2"/></g></svg></button></div></div>
@@ -671,7 +686,7 @@ dialog{overscroll-behavior:contain}
 <aside class="side">
   <div class="pbar"><button type="button" class="tglink crumb" id="crumb">‹ All businesses</button><div class="ptools"><button type="button" class="ib ptb" data-print aria-label="Print this page" title="Print"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3.5h10V9M7 17H4.5V10.5a1.5 1.5 0 0 1 1.5-1.5h12a1.5 1.5 0 0 1 1.5 1.5V17H17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 14h10v6.5H7z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg></button><button type="button" class="ib ptb" data-calc aria-label="Open the calculator" title="Calculator"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 7h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><g fill="currentColor"><circle cx="8.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="15.5" cy="12" r="1.2"/><circle cx="8.5" cy="16.5" r="1.2"/><circle cx="12" cy="16.5" r="1.2"/><circle cx="15.5" cy="16.5" r="1.2"/></g></svg></button></div></div>
   <section class="hero"><div class="hgrid">
-    <div class="net"><span id="netLbl">Net balance</span><b id="net">₹0.00</b><small id="rangeLbl">All entries</small></div>
+    <div class="net"><span id="netLbl">Net balance</span><b id="net">₹0.00</b><small id="rangeLbl">All entries</small><details id="mdBox" class="mdb" hidden></details></div>
     <div>
       <div class="tot"><div class="in"><span>Cash in</span><b id="tin">₹0.00</b></div><div class="out"><span>Cash out</span><b id="tout">₹0.00</b></div><div class="wd" id="twdBox" hidden><span>Profit share withdrawn</span><b id="twd">₹0.00</b></div><div class="ln" id="tlnBox" hidden><span>Loans</span><b id="tln"></b></div></div>
       <div class="spark" id="spark" aria-hidden="true"></div>
@@ -692,7 +707,7 @@ dialog{overscroll-behavior:contain}
     <div class="tools">
       <button class="btn" id="fBtn" aria-expanded="false" aria-controls="filters">Filters <span class="badge" id="fCount" hidden>0</span></button>
       <div class="mwrap"><button class="btn" id="xBtn" aria-haspopup="true" aria-expanded="false" aria-label="More actions">More</button>
-        <div class="menu" id="xMenu" hidden><button id="selBtn"><i>✓</i>Select entries</button><button id="trBtn"><i>⇄</i>Loan to another book</button><button id="mvBtn"><i>▦</i>Put in a business</button><button id="mlBtn"><i>↪</i>Moved entries</button><button id="xPdf"><i>PDF</i>PDF report</button><button id="xXls"><i>XLSX</i>Excel report</button><button id="xCsv"><i>CSV</i>CSV file</button><button id="xDelBook" class="mdan"><i></i>Delete this book</button></div></div>
+        <div class="menu" id="xMenu" hidden><button id="selBtn"><i>✓</i>Select entries</button><button id="trBtn"><i>⇄</i>Loan to another book</button><button id="mvBtn"><i>▦</i>Put in a business</button><button id="mlBtn"><i>✕</i>Deleted entries</button><button id="mlBtnM"><i>↪</i>Moved entries</button><button id="xPdf"><i>PDF</i>PDF report</button><button id="xXls"><i>XLSX</i>Excel report</button><button id="xCsv"><i>CSV</i>CSV file</button><button id="xDelBook" class="mdan"><i></i>Delete this book</button></div></div>
     </div>
   </div>
   <div class="filters" id="filters">
@@ -706,7 +721,7 @@ dialog{overscroll-behavior:contain}
     <button class="btn" id="fClear" hidden>Clear filters</button>
   </div>
   <div id="ftot" class="ftot" hidden aria-live="polite"></div>
-  <div id="selbar" class="selbar" hidden><b id="selN">0 selected</b><button class="btn sm" id="sAll">Select all</button><button class="btn sm" id="sMove">Move</button><button class="btn sm" id="sCopy">Copy</button><button class="btn sm" id="sDel">Delete</button><button class="btn sm" id="sDone">Done</button></div>
+  <div id="selbar" class="selbar" hidden><b id="selN">0 selected</b><button class="btn sm" id="sAll">Select all</button><button class="btn sm" id="sMove">Move</button><button class="btn sm" id="sCopy">Copy</button><button class="btn sm" id="sDel">Delete</button><button class="btn sm" id="sDone">Done</button><small class="selnote">Loans and book-closing entries are left out.</small></div>
   <section id="entriesView"><div id="list"><div class="empty"><h2>Loading your books…</h2></div></div></section>
   <section id="partiesView" hidden><div id="plist"></div></section>
   <section id="loansView" hidden><div id="lnlist"></div></section>
@@ -727,7 +742,7 @@ dialog{overscroll-behavior:contain}
     <button type="button" class="trlink" id="toTr">⇄ Lend money to another of your books</button>
     <div id="wdHint" class="hint" hidden style="margin:0">Money taken out as a share of profit. It lowers the cash balance but is not counted as an expense.</div>
     <label class="fl">Amount (you can type sums like 1200+350)<input id="eAmt" inputmode="decimal" autocomplete="off" placeholder="0"></label><button type="button" class="tglink calcl" data-calc="eAmt"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 7h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><g fill="currentColor"><circle cx="8.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="15.5" cy="12" r="1.2"/><circle cx="8.5" cy="16.5" r="1.2"/><circle cx="12" cy="16.5" r="1.2"/><circle cx="15.5" cy="16.5" r="1.2"/></g></svg> Calculator</button>
-    <div id="calc" class="hint"></div>
+    <div id="calc" class="hint"></div><div id="eAv" class="hint" hidden></div><div id="eBud" class="hint bud" hidden></div>
     <div class="row2"><label class="fl">Date<input id="eDate" type="date"></label><label class="fl">Time<input id="eTime" type="time"></label></div>
     <label class="fl" id="eBookL" hidden>Book<select id="eBook" class="inp"></select><small id="eBookH" style="margin:2px 0 0;color:var(--mute);font-size:13px"></small></label>
     <label class="fl">Party name<input id="eParty" autocomplete="off" maxlength="80" placeholder="Who paid you, or whom you paid"></label>
@@ -735,7 +750,7 @@ dialog{overscroll-behavior:contain}
     <label class="fl">Category<input id="eCat" autocomplete="off" maxlength="60" placeholder="Pick one or type a new one"></label>
     <div class="fl"><span>Payment mode</span><div class="modes" id="eModes"></div></div>
     <div class="fl"><span>Bill or photo</span><div class="att"><input id="eFile" type="file" accept="image/*,application/pdf" aria-label="Attach a bill"><div id="attPrev" class="att"></div></div></div>
-    <div id="eErr" class="err" role="alert"></div>
+    <div id="eErr" class="err" role="alert"></div><p id="eWho"></p>
   </div>
   <div class="df"><button type="button" id="eDel" class="btn dan left">Delete</button><button type="button" id="eNew" class="btn">Save and add new</button><button type="submit" class="btn pri">Save</button></div>
 </form></dialog>
@@ -846,8 +861,9 @@ dialog{overscroll-behavior:contain}
 </dialog>
 
 <dialog id="mld">
-  <div class="dh"><h2 tabindex="-1" autofocus>Moved entries</h2><button type="button" class="ib" data-close>Close</button></div>
-  <div class="dbody"><p class="pnote">Every entry moved from one book to another, newest first. Only you see this list, and it cannot be changed.</p><div id="mlB" class="list"></div></div>
+  <div class="dh"><h2 tabindex="-1" autofocus id="mlT">Deleted entries</h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody"><div class="mlseg" role="tablist"><button type="button" role="tab" data-mlt="del">Deleted</button><button type="button" role="tab" data-mlt="mv">Moved</button></div>
+    <p class="pnote" id="mlN"></p><label class="mlf" id="mlFl"><span>Book</span><select id="mlF" class="inp"></select></label><div id="mlB" class="list"></div></div>
 </dialog>
 
 <dialog id="bd">
@@ -863,7 +879,7 @@ dialog{overscroll-behavior:contain}
   <div class="dbody">
     <div class="stabs seg2" id="sTabs"><button data-s="acct" aria-pressed="false" id="acctTab" hidden>Account</button><button data-s="cats" aria-pressed="true">Categories</button><button data-s="modes" aria-pressed="false">Payment modes</button><button data-s="parties" aria-pressed="false">Parties</button><button data-s="backup" aria-pressed="false">Backup</button><button data-s="look" aria-pressed="false">Display</button><button data-s="install" aria-pressed="false">Install</button></div>
     <div id="sBody"></div>
-    <p class="sver" id="sVer">Rezgari version 1.44</p>
+    <p class="sver" id="sVer">Rezgari version 1.47</p>
   </div>
 </dialog>
 
