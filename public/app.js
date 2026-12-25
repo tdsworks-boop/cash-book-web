@@ -1456,9 +1456,9 @@ function drawSettings(){
   }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Rezgari is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
       '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Rezgari from its new icon and sign in once more.</li></ol>')+
-      '<p>Rezgari website, version 1.43</p></div>'}
-  else if(DESK){el.innerHTML='<div class="sec"><h3>Rezgari for Windows</h3><p>You are using the Windows app, version 1.43. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
-  else if(AND){el.innerHTML='<div class="sec"><h3>Rezgari for Android</h3><p>You are using the installed Android app, version 1.43. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
+      '<p>Rezgari website, version 1.44</p></div>'}
+  else if(DESK){el.innerHTML='<div class="sec"><h3>Rezgari for Windows</h3><p>You are using the Windows app, version 1.44. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
+  else if(AND){el.innerHTML='<div class="sec"><h3>Rezgari for Android</h3><p>You are using the installed Android app, version 1.44. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
   else{
     const d=S.desktop;
     el.innerHTML='<div class="sec"><h3>On your Windows PC</h3><p>Open this page in the Claude desktop app for Windows, then use the button below to install Rezgari as its own app with a window and icon.</p><div id="instBtn"></div>'+
@@ -1870,7 +1870,11 @@ function calKey(k){const x=CAL.x;
   CAL.x=x+k;if(CAL.x.length>80)CAL.x=CAL.x.slice(0,80);calDraw()}
 function openCalc(targetId){gstKeys();CAL.target=targetId?document.getElementById(targetId):null;if(CAL.target){const dl=CAL.target.closest('dialog');if(dl&&!dl.open)CAL.target=null}calPickOff();if((targetId||'')!==CAL.last){CAL.last=targetId||'';if(CAL.target)CAL.x=''}
   if(CAL.target){const v=CAL.target.value.trim().replace(/,/g,'').replace(/₹/g,'');if(v)CAL.x=v.replace(/[×x]/gi,'*').replace(/÷/g,'/')}
-  const d=$('#cald');calDraw('');if(!d.open)d.showModal()}
+  const d=$('#cald');calDraw('');if(!d.open){d.showModal();calLock(true)}}
+function calLock(on){const h=document.documentElement;if(on){if(!h.classList.contains('calLock')){CAL.sy=scrollY;h.classList.add('calLock')}}
+  else if(h.classList.contains('calLock')){h.classList.remove('calLock');if(Math.abs(scrollY-(CAL.sy||0))>1)scrollTo(0,CAL.sy||0)}}
+$('#cald').addEventListener('wheel',ev=>{if(!ev.target.closest('#cald .dbody')||!$('#cald').classList.contains('picking'))ev.preventDefault()},{passive:false});
+$('#cald').addEventListener('touchmove',ev=>{if(!ev.target.closest('#cald .dbody')||!$('#cald').classList.contains('picking'))ev.preventDefault()},{passive:false});
 $('#cald').addEventListener('click',ev=>{const g=ev.target.closest('[data-gst]');if(g)return calGst(g.dataset.gst);const b=ev.target.closest('[data-ck]');if(b)calKey(b.dataset.ck)});
 $('#cald').addEventListener('keydown',ev=>{if(ev.ctrlKey||ev.metaKey||ev.altKey||!$('#cPick').hidden)return;const k=ev.key;let m=null;
   if(/^[0-9]$/.test(k)||'()%.^'.includes(k)&&k.length===1)m=k;else if(k==='+'||k==='-')m=k;else if(k==='*'||k==='x'||k==='X')m='*';else if(k==='/')m='/';
@@ -1917,7 +1921,7 @@ function calGo(type){const a=CAL.amt;if(a==null)return;const bid=$('#cBook').val
 $('#cIn').onclick=()=>calGo('in');$('#cOut').onclick=()=>calGo('out');
 $('#cBack').onclick=()=>{calPickOff();calDraw('')};
 $('#cald').addEventListener('cancel',ev=>{if(!$('#cPick').hidden){ev.preventDefault();calPickOff();calDraw('')}});
-$('#cald').addEventListener('close',()=>calPickOff());
+$('#cald').addEventListener('close',()=>{calPickOff();calLock(false)});
 document.addEventListener('click',ev=>{const c=ev.target.closest('[data-calc]');if(c){ev.preventDefault();openCalc(c.dataset.calc||'')}
   const p=ev.target.closest('[data-print]');if(p){ev.preventDefault();printNow()}
   if(ev.target.closest('[data-bsprint]')){ev.preventDefault();printNow('bs')}});

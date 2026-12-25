@@ -493,6 +493,8 @@ dialog.cald.picking .ckeys,dialog.cald.picking .cuse{display:none}
 .cg{min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font:700 16px var(--fd);cursor:pointer}.cg:active{background:var(--line)}.cg.minus{background:var(--surface);color:var(--mute)}.cg small{font-size:10px;font-weight:700;opacity:.75}
 .cgb{display:grid;grid-template-columns:1fr auto;gap:1px 12px;margin-top:4px;padding-top:6px;border-top:1px dashed var(--line);font-size:14px;color:var(--mute);text-align:left}.cgb b{color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}.cgb .cgs{grid-column:1/-1;font-size:12px;text-align:right}
 dialog.cald.picking .cgst{display:none}
+/* 1.44: the page behind the calculator does not move while it is open */
+html.calLock,html.calLock body{overflow:hidden;overscroll-behavior:none}html.calLock body{touch-action:none}dialog.cald{overscroll-behavior:contain;touch-action:manipulation}
 /* 1.43: no scrolling (user, Dec 25). One column on phones and tall windows: the keypad shrinks to fit (keys 40 to 52 px). */
 dialog.cald[open]{display:flex;flex-direction:column;overflow:hidden}#cald .dh{flex:none;padding:8px 16px}#cald .dh h2{font-size:19px}
 #cald .dbody{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px;padding:10px 14px 12px}#cald .dbody>*{flex:none;margin-top:0}
@@ -861,7 +863,7 @@ dialog{overscroll-behavior:contain}
   <div class="dbody">
     <div class="stabs seg2" id="sTabs"><button data-s="acct" aria-pressed="false" id="acctTab" hidden>Account</button><button data-s="cats" aria-pressed="true">Categories</button><button data-s="modes" aria-pressed="false">Payment modes</button><button data-s="parties" aria-pressed="false">Parties</button><button data-s="backup" aria-pressed="false">Backup</button><button data-s="look" aria-pressed="false">Display</button><button data-s="install" aria-pressed="false">Install</button></div>
     <div id="sBody"></div>
-    <p class="sver" id="sVer">Rezgari version 1.43</p>
+    <p class="sver" id="sVer">Rezgari version 1.44</p>
   </div>
 </dialog>
 
