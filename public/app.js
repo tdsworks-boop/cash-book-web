@@ -495,6 +495,7 @@ async function forgotPw(email){
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return 'Type your account email above, then tap Forgot password.';
   if(!navigator.onLine)return 'You are offline. Connect to the internet and try again.';
   try{const {error}=await SV.sb.auth.resetPasswordForEmail(email,{redirectTo:WEB?location.origin+'/?reset=1':'cashbook://reset'});
+    if(!error){try{localStorage.setItem('cb.resetAsk',JSON.stringify({e:email.trim().toLowerCase(),t:Date.now()}))}catch(e){}}
     if(error){const m=String(error.message||'');if(/rate|limit|seconds|429/i.test(m+(error.status||'')))return 'Too many emails were sent recently. Wait a few minutes and try again.';return m||'Could not send the reset email.'}
     return null}catch(e){return 'Could not reach the server. Check your connection.'}}
 function parseLink(u){const s=String(u||''),h=s.indexOf('#'),q=s.indexOf('?');
@@ -504,7 +505,17 @@ async function handleLink(u){
   if(!SV.sb)return;const L=parseLink(u);
   if(L.err){toast('The reset link did not work: '+L.err.slice(0,120)+'. Ask for a new one from Sign in.');return}
   try{let user=null;
-    if(L.at&&L.rt){const {data,error}=await SV.sb.auth.setSession({access_token:L.at,refresh_token:L.rt});if(error)throw error;user=data.user}
+    if(L.at&&L.rt){
+      if(L.type!=='recovery'){toast('That link is not a Rezgari password reset link, so nothing changed.');return}
+      const g=await SV.sb.auth.getUser(L.at);if(g.error||!g.data||!g.data.user)throw g.error||new Error('no user');
+      const em=String(g.data.user.email||'').toLowerCase();let ask0=null;try{ask0=JSON.parse(localStorage.getItem('cb.resetAsk')||'null')}catch(e){}
+      const mineAsk=!!ask0&&ask0.e===em&&Date.now()-(+ask0.t||0)<2*3600e3;
+      if(!mineAsk){const other=SV.user&&SV.user.id!==g.data.user.id;
+        const r=await ask({title:'Use this reset link?',text:'This link sets a new password for '+(em||'an account')+'. It was not asked for from this device'+(other?', and this device is signed in to '+SV.user.email:'')+'. If you did not ask for a new password, tap Cancel. To go on, type that account\'s email.',input:'',ok:'Continue'});
+        if(!r){toast('Nothing changed. The reset link was not used.');return}
+        if(!em||r.v.toLowerCase()!==em){toast('The email you typed does not match the link, so nothing changed.');return}}
+      const {data,error}=await SV.sb.auth.setSession({access_token:L.at,refresh_token:L.rt});if(error)throw error;user=data.user;
+      try{localStorage.removeItem('cb.resetAsk')}catch(e){}}
     else if(L.code){const {data,error}=await SV.sb.auth.exchangeCodeForSession(L.code);if(error)throw error;user=data.user}
     else return;
     if(!user)throw new Error('no user');
@@ -1445,9 +1456,9 @@ function drawSettings(){
   }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Rezgari is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
       '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Rezgari from its new icon and sign in once more.</li></ol>')+
-      '<p>Rezgari website, version 1.42</p></div>'}
-  else if(DESK){el.innerHTML='<div class="sec"><h3>Rezgari for Windows</h3><p>You are using the Windows app, version 1.42. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
-  else if(AND){el.innerHTML='<div class="sec"><h3>Rezgari for Android</h3><p>You are using the installed Android app, version 1.42. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
+      '<p>Rezgari website, version 1.43</p></div>'}
+  else if(DESK){el.innerHTML='<div class="sec"><h3>Rezgari for Windows</h3><p>You are using the Windows app, version 1.43. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
+  else if(AND){el.innerHTML='<div class="sec"><h3>Rezgari for Android</h3><p>You are using the installed Android app, version 1.43. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
   else{
     const d=S.desktop;
     el.innerHTML='<div class="sec"><h3>On your Windows PC</h3><p>Open this page in the Claude desktop app for Windows, then use the button below to install Rezgari as its own app with a window and icon.</p><div id="instBtn"></div>'+
@@ -1479,8 +1490,9 @@ async function iosFile(name,data){
   if(can){try{await navigator.share({files:[f]});return true}catch(e){if(e&&e.name==='AbortError')return false;if(e&&e.name==='NotAllowedError'){toast('Tap it once more to save or share the file.');return false}}}
   try{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return true}
   catch(e){toast('Could not save the file.');return false}}
-function lib(src){if(APP)src='lib/'+src.split('/').pop();return loaded[src]||(loaded[src]=new Promise((r,j)=>{const s=document.createElement('script');s.src=src;s.onload=r;s.onerror=()=>{delete loaded[src];j(new Error('load'))};document.head.appendChild(s)}))}
-const XLSX_SRC='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',PDF_SRC='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',AT_SRC='https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js';
+const SRI={'jspdf.umd.min.js':'sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk','jspdf.plugin.autotable.min.js':'sha384-fCAW/rDWORTbQXSiB7mOg0QtQ5c+r0f544y6XoKjuVva0nMBlCpNUjiFeG5iMdS3','exceljs.min.js':'sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz'};
+function lib(src){if(APP)src='lib/'+src.split('/').pop();return loaded[src]||(loaded[src]=new Promise((r,j)=>{const s=document.createElement('script');if(/^https:/.test(src)){const h=SRI[src.split('/').pop()];if(!h)return j(new Error('load'));s.integrity=h;s.crossOrigin='anonymous'}s.src=src;s.onload=r;s.onerror=()=>{delete loaded[src];j(new Error('load'))};document.head.appendChild(s)}))}
+const PDF_SRC='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',AT_SRC='https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js';
 function fileBase(){const b=S.books.get(S.cur);const n=((b?b.name:'rezgari')+' '+rangeText()).replace(/[^\p{L}\p{M}\p{N}\- ]+/gu,'').trim().replace(/\s+/g,'-').toLowerCase().slice(0,80);return n||'rezgari'}
 const HEAD=['Date','Time','Party','Category','Payment mode','Remark','Cash in','Cash out','Profit share','Loan (+ received, − given)','Balance'];
 function exportRows(){const {L,F,tin,tout}=view();return {F,tin,tout,rows:F.map(e=>[e.date,t12(e.time),lnLabel(e)||'',e.cat||'',e.mode||'',e.note||'',e.type==='in'?+e.amt:'',e.type==='out'?+e.amt:'',e.type==='wd'?+e.amt:'',isLoan(e.type)?(isIn(e.type)?+e.amt:-e.amt):'',L.bal.get(e.id)])}}
