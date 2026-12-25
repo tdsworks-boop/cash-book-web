@@ -109,11 +109,11 @@ sub(`  if(!SV.user){let asked=null;`,
     if(!SV.user){S.acctMode='in';S.sTab='acct';drawSettings();if(!$('#sd').open)$('#sd').showModal()}}
   else if(!SV.user){let asked=null;`, 'first sign-in');
 sub(`function loadLocal(){try{`, `function loadLocal(){S.lsCur='';try{`, 'load local');
-sub(`if(o.settings)S.settings=o.settings;S.mloc=Array.isArray(o.moves)?o.moves:[];S.dloc=Array.isArray(o.dels)?o.dels:[]}}catch(e){}}`, `if(o.settings)S.settings=o.settings;S.mloc=Array.isArray(o.moves)?o.moves:[];S.dloc=Array.isArray(o.dels)?o.dels:[];S.lsCur=o.cur||''}}catch(e){}}`, 'load cursor');
+sub(`if(o.settings)S.settings=o.settings;S.mloc=Array.isArray(o.moves)?o.moves:[];S.eloc=Array.isArray(o.edits)?o.edits:[];S.dloc=Array.isArray(o.dels)?o.dels:[]}}catch(e){}}`, `if(o.settings)S.settings=o.settings;S.mloc=Array.isArray(o.moves)?o.moves:[];S.eloc=Array.isArray(o.edits)?o.edits:[];S.dloc=Array.isArray(o.dels)?o.dels:[];S.lsCur=o.cur||''}}catch(e){}}`, 'load cursor');
 /* the sync position is stored inside the data it belongs to, so a full or shared browser store
    can never skip rows: older data just downloads again */
-sub(`settings:S.settings,moves:S.mloc||[],dels:S.dloc||[]}))}catch(e){toast('Could not save on this device')}}`,
-`settings:S.settings,moves:S.mloc||[],dels:S.dloc||[],cur:SV.user?SV.cursor:''}))}catch(e){if(WEB&&SV.user){soon(50);if(!S.lsFull){S.lsFull=true;toast('This browser is out of space, so entries are kept on your server only.')}}else toast('Could not save on this device')}}`, 'save local');
+sub(`settings:S.settings,moves:S.mloc||[],dels:S.dloc||[],edits:(S.eloc||[]).slice(-2000)}))}catch(e){toast('Could not save on this device')}}`,
+`settings:S.settings,moves:S.mloc||[],dels:S.dloc||[],edits:(S.eloc||[]).slice(-2000),cur:SV.user?SV.cursor:''}))}catch(e){if(WEB&&SV.user){soon(50);if(!S.lsFull){S.lsFull=true;toast('This browser is out of space, so entries are kept on your server only.')}}else toast('Could not save on this device')}}`, 'save local');
 sub(`  SV.cursor=localStorage.getItem(uk('cur'))||'';SV.last=`, `  SV.cursor=WEB?S.lsCur:localStorage.getItem(uk('cur'))||'';SV.last=`, 'cursor');
 sub(`  live();\n  render();drawSync();`, `  if(WEB)try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}\n  live();\n  render();drawSync();`, 'persist');
 sub(`  if(!SV.user){n.innerHTML='Your entries are saved on this '+DEV+' only. <button`,
