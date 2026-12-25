@@ -488,6 +488,12 @@ dialog.cald{width:min(400px,100vw)}.cdisp{background:var(--surface2);border-radi
 .ck:active{background:var(--surface2)}.ck.cop{color:var(--brand)}.ck.cfn{color:var(--mute);font-size:17px}.ck.ceq{grid-column:span 3;background:var(--brand);border-color:var(--brand);color:var(--brandInk)}.cuse{width:100%;margin-top:12px}
 .cpick{display:grid;gap:12px;margin-top:12px}.cpt{margin:0;font:700 16px/1.35 var(--fd);color:var(--ink)}.cpb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.cback{justify-self:start;margin:0;min-height:40px}
 dialog.cald.picking .ckeys,dialog.cald.picking .cuse{display:none}
+/* GST buttons: add GST to an amount, or take it out of a price that already includes it */
+.cgst{display:grid;grid-template-columns:repeat(var(--gn,4),minmax(0,1fr));gap:6px 8px;margin-top:10px}.cgst.many{gap:6px}.cgst.many .cg{font-size:14px;line-height:1.1;padding:3px 0}.cgst.many .cg small{display:block;font-size:9px}@media (max-width:389px){.cgst.many{gap:5px 4px}.cgst.many .cg{font-size:13px;letter-spacing:-.2px}}
+.cg{min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font:700 16px var(--fd);cursor:pointer}.cg:active{background:var(--line)}.cg.minus{background:var(--surface);color:var(--mute)}.cg small{font-size:10px;font-weight:700;opacity:.75}
+.cgb{display:grid;grid-template-columns:1fr auto;gap:1px 12px;margin-top:4px;padding-top:6px;border-top:1px dashed var(--line);font-size:14px;color:var(--mute);text-align:left}.cgb b{color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}.cgb .cgs{grid-column:1/-1;font-size:12px;text-align:right}
+dialog.cald.picking .cgst{display:none}
+@media (min-width:640px) and (max-height:860px){dialog.cald{width:min(760px,100vw)}#cald .dbody{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}#cald .ckeys{grid-column:2;grid-row:1/span 4;margin-top:0}#cald .cdisp,#cald .cgst,#cald .cuse,#cald #cPick{grid-column:1}dialog.cald.picking .dbody{display:block}}
 #printArea{display:none}
 /* Shared by every color set: goes after the app's own styles, before @media print. Same layout and wording. */
 .hero{--bg:var(--hChip);--surface:var(--hBg);--surface2:var(--hChip);--line:var(--hLine);--ink:var(--hInk);--mute:var(--hMute);--in:var(--hIn);--out:var(--hOut);--wd:var(--hWd);--ln:var(--hLn);--brand:var(--hLink);--accSoft:var(--hAcc)}
@@ -848,7 +854,7 @@ dialog{overscroll-behavior:contain}
   <div class="dbody">
     <div class="stabs seg2" id="sTabs"><button data-s="acct" aria-pressed="false" id="acctTab" hidden>Account</button><button data-s="cats" aria-pressed="true">Categories</button><button data-s="modes" aria-pressed="false">Payment modes</button><button data-s="parties" aria-pressed="false">Parties</button><button data-s="backup" aria-pressed="false">Backup</button><button data-s="look" aria-pressed="false">Display</button><button data-s="install" aria-pressed="false">Install</button></div>
     <div id="sBody"></div>
-    <p class="sver" id="sVer">Rezgari version 1.41</p>
+    <p class="sver" id="sVer">Rezgari version 1.42</p>
   </div>
 </dialog>
 
@@ -859,7 +865,8 @@ dialog{overscroll-behavior:contain}
 </form></dialog>
 <dialog id="cald" class="cald" aria-label="Calculator">
   <div class="dh"><h2 tabindex="-1" autofocus>Calculator</h2><button type="button" class="ib" data-close>Close</button></div>
-  <div class="dbody"><div class="cdisp"><div id="cExpr" class="cexpr" aria-live="polite"></div><div id="cRes" class="cres"></div><div id="cMsg" class="cmsg" role="status"></div></div>
+  <div class="dbody"><div class="cdisp"><div id="cExpr" class="cexpr" aria-live="polite"></div><div id="cRes" class="cres"></div><div id="cGst" class="cgb" hidden></div><div id="cMsg" class="cmsg" role="status"></div></div>
+    <div class="cgst" id="cGstKeys" role="group" aria-label="GST"></div>
     <div class="ckeys"><button type="button" class="ck cfn" data-ck="clear" aria-label="Clear">C</button><button type="button" class="ck cfn" data-ck="(" aria-label="Open bracket">(</button><button type="button" class="ck cfn" data-ck=")" aria-label="Close bracket">)</button><button type="button" class="ck cfn" data-ck="back" aria-label="Delete the last character">⌫</button><button type="button" class="ck" data-ck="7">7</button><button type="button" class="ck" data-ck="8">8</button><button type="button" class="ck" data-ck="9">9</button><button type="button" class="ck cop" data-ck="/" aria-label="Divide">÷</button><button type="button" class="ck" data-ck="4">4</button><button type="button" class="ck" data-ck="5">5</button><button type="button" class="ck" data-ck="6">6</button><button type="button" class="ck cop" data-ck="*" aria-label="Multiply">×</button><button type="button" class="ck" data-ck="1">1</button><button type="button" class="ck" data-ck="2">2</button><button type="button" class="ck" data-ck="3">3</button><button type="button" class="ck cop" data-ck="-" aria-label="Minus">−</button><button type="button" class="ck" data-ck="0">0</button><button type="button" class="ck" data-ck="." aria-label="Decimal point">.</button><button type="button" class="ck cop" data-ck="%" aria-label="Percent">%</button><button type="button" class="ck cop" data-ck="+" aria-label="Plus">+</button><button type="button" class="ck cop" data-ck="^" aria-label="Power">xʸ</button><button type="button" class="ck ceq" data-ck="eq" aria-label="Equals">=</button></div>
     <button type="button" class="btn pri cuse" id="cUse">Use this amount</button>
     <div id="cPick" class="cpick" hidden><p class="cpt" id="cPickT"></p><label class="fl" id="cBizL">Business<select id="cBiz" class="inp"></select></label><label class="fl" id="cBookL">Book<select id="cBook" class="inp"></select></label>

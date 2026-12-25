@@ -1445,9 +1445,9 @@ function drawSettings(){
   }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Rezgari is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
       '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Rezgari from its new icon and sign in once more.</li></ol>')+
-      '<p>Rezgari website, version 1.41</p></div>'}
-  else if(DESK){el.innerHTML='<div class="sec"><h3>Rezgari for Windows</h3><p>You are using the Windows app, version 1.41. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
-  else if(AND){el.innerHTML='<div class="sec"><h3>Rezgari for Android</h3><p>You are using the installed Android app, version 1.41. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
+      '<p>Rezgari website, version 1.42</p></div>'}
+  else if(DESK){el.innerHTML='<div class="sec"><h3>Rezgari for Windows</h3><p>You are using the Windows app, version 1.42. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
+  else if(AND){el.innerHTML='<div class="sec"><h3>Rezgari for Android</h3><p>You are using the installed Android app, version 1.42. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>'}
   else{
     const d=S.desktop;
     el.innerHTML='<div class="sec"><h3>On your Windows PC</h3><p>Open this page in the Claude desktop app for Windows, then use the button below to install Rezgari as its own app with a window and icon.</p><div id="instBtn"></div>'+
@@ -1802,8 +1802,51 @@ if(window.ResizeObserver)new ResizeObserver(fitSoon).observe(document.body);
 const CAL={x:'',target:null};
 function calShow(x){return String(x).replace(/\d+(\.\d*)?/g,m=>{const [a,b]=m.split('.');return (+a).toLocaleString('en-IN')+(b!==undefined?'.'+b:'')}).replace(/\*/g,' × ').replace(/\//g,' ÷ ').replace(/(^|[^(^])-/g,'$1 − ').replace(/\+/g,' + ').replace(/\^/g,'^').replace(/\s+/g,' ').trim()}
 function calNum(v){const a=Math.abs(v),neg=v<0;let t=a>=1e15?a.toExponential(6):a.toFixed(10).replace(/\.?0+$/,'');const [i,d]=t.split('.');return (neg?'−':'')+(/e/.test(t)?t:(+i).toLocaleString('en-IN')+(d?'.'+d:''))}
+/* GST (user's ask, Dec 25): +N% adds GST to the answer of the sum; −N% takes GST out of a price that includes it
+   (price ÷ (1 + N/100)). The result becomes the answer, so "Use this amount" and further sums take it; the split shows below. */
+/* GST rates (user, Dec 25): the buttons follow gst-rates.json on Rezgari's website, so a change of GST slab reaches every
+   device without a new install. The file lists sets of rates, each with the India date it starts from; the newest set whose
+   date has come is used. Only a strictly checked list of numbers is kept (1 to 6 rates, each above 0 and at most 100, two
+   decimals at most); anything else is ignored and the last good list stays. Nothing in the file is shown or run, and the
+   request carries no login or user data. Checked at most once a day, in the background. Without the file, or offline,
+   the last good list is used, or the built-in rates below. */
+const GST_DEF=[{from:'2025-09-22',rates:[3,5,18,40]}];
+const GST_SRC='https://cash-book-peach.vercel.app/gst-rates.json';
+const gstToday=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
+function gstClean(j){if(!j||typeof j!=='object'||!Array.isArray(j.sets)||!j.sets.length||j.sets.length>30)return null;const out=[];
+  for(const t of j.sets){if(!t||typeof t!=='object'||typeof t.from!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(t.from))return null;
+    const d=new Date(t.from+'T00:00:00Z');if(isNaN(d)||d.toISOString().slice(0,10)!==t.from)return null;
+    if(!Array.isArray(t.rates)||!t.rates.length||t.rates.length>6)return null;
+    for(const r of t.rates)if(typeof r!=='number'||!isFinite(r)||r<=0||r>100||Math.abs(Math.round(r*100)-r*100)>1e-9)return null;
+    const rates=[...new Set(t.rates.map(r=>Math.round(r*100)/100))].sort((x,y)=>x-y);if(rates.length!==t.rates.length)return null;
+    if(out.some(o=>o.from===t.from))return null;out.push({from:t.from,rates})}
+  return out.sort((x,y)=>x.from<y.from?-1:1)}
+function gstSets(){try{const c=gstClean(JSON.parse(localStorage.getItem('cb.gstRates')||'null'));if(c)return c}catch(e){}return GST_DEF}
+function gstRates(){const t=gstToday();let r=null;for(const s of gstSets())if(s.from<=t)r=s.rates;return r||GST_DEF[0].rates}
+function gstKeys(){const el=$('#cGstKeys');if(!el)return;const rs=gstRates(),k=rs.join(',');if(el.dataset.k===k)return;el.dataset.k=k;
+  el.style.setProperty('--gn',rs.length);el.classList.toggle('many',rs.length>4);
+  el.innerHTML=rs.map(r=>'<button type="button" class="cg" data-gst="+'+r+'" aria-label="Add '+r+'% GST">+'+r+'% <small>GST</small></button>').join('')
+    +rs.map(r=>'<button type="button" class="cg minus" data-gst="-'+r+'" aria-label="Take '+r+'% GST out of the price">−'+r+'% <small>GST</small></button>').join('')}
+async function gstCheck(force){try{const now=Date.now(),last=+localStorage.getItem('cb.gstChecked')||0,tried=+localStorage.getItem('cb.gstTried')||0;
+  if(!force&&(now-last<20*3600e3||now-tried<3*3600e3))return;if(navigator.onLine===false)return;localStorage.setItem('cb.gstTried',String(now));
+  const own=/^https:$/.test(location.protocol)&&location.hostname!=='appassets.androidplatform.net';
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),8000);
+  const res=await fetch(own?'/gst-rates.json':GST_SRC,{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:ac.signal});
+  const txt=res.ok?await res.text():'';clearTimeout(tm);if(!res.ok)return;localStorage.setItem('cb.gstChecked',String(now));
+  if(txt.length>20000)return;let j;try{j=JSON.parse(txt)}catch(e){return}const c=gstClean(j);if(!c)return;
+  localStorage.setItem('cb.gstRates',JSON.stringify({sets:c}));gstKeys()}catch(e){}}
+setTimeout(()=>gstCheck(),5000);
+function calGst(k){const x=CAL.x;if(!x)return calDraw('Type an amount first, then tap a GST button.');const r=calcX(x);if(r.err)return calDraw(r.err);
+  if(r.v<=0)return calDraw('GST works on an amount above zero.');const rate=Math.abs(+k),add=k[0]==='+';if(!(rate>0&&rate<=100))return;let base,gst,total;
+  if(add){base=r2(r.v);gst=r2(base*rate/100);total=r2(base+gst)}else{total=r2(r.v);base=r2(total/(1+rate/100));gst=r2(total-base)}
+  const res=add?total:base;CAL.g={x:String(res),add,rate,base,gst,total,from:/[-+*/^%(]/.test(x.replace(/^-/,''))?'('+calShow(x)+')':calNum(r.v)};CAL.x=String(res);calDraw('')}
+function calGstDraw(){const g=CAL.g,el=$('#cGst');if(!el)return false;const on=!!g&&CAL.x===g.x;el.hidden=!on;if(!on){CAL.g=null;return false}
+  const h=n=>money(n);$('#cExpr').textContent=g.from+(g.add?' + ':' − ')+g.rate+'% GST';$('#cRes').textContent='= '+calNum(g.add?g.total:g.base);
+  el.innerHTML=(g.add?'<span>Before GST '+h(g.base)+'</span><b>GST '+g.rate+'% '+h(g.gst)+'</b>'
+    :'<span>With GST '+h(g.total)+'</span><b>GST '+g.rate+'% '+h(g.gst)+'</b>')
+    +'<span class="cgs">CGST '+h(r2(g.gst/2))+' + SGST '+h(r2(g.gst-r2(g.gst/2)))+'</span>';return true}
 function calDraw(msg){$('#cExpr').textContent=CAL.x?calShow(CAL.x):'0';const r=CAL.x?calcX(CAL.x):null;
-  $('#cRes').textContent=r&&!r.err&&/[-+*/^%(]/.test(CAL.x.replace(/^-/,''))?'= '+calNum(r.v):'';
+  $('#cRes').textContent=r&&!r.err&&/[-+*/^%(]/.test(CAL.x.replace(/^-/,''))?'= '+calNum(r.v):'';calGstDraw();
   $('#cMsg').textContent=msg!=null?msg:(r&&r.err==="You can't divide by zero"?r.err:'')}
 function calKey(k){const x=CAL.x;
   if(k==='clear'){CAL.x='';return calDraw('')}
@@ -1813,10 +1856,10 @@ function calKey(k){const x=CAL.x;
   if(k==='.'){const last=x.split(/[-+*/^()%]/).pop();if(last.includes('.'))return;CAL.x=x+(last===''?'0.':'.');return calDraw()}
   if(/^[0-9(]$/.test(k)&&/[%)]$/.test(x))k='*'+k;
   CAL.x=x+k;if(CAL.x.length>80)CAL.x=CAL.x.slice(0,80);calDraw()}
-function openCalc(targetId){CAL.target=targetId?document.getElementById(targetId):null;if(CAL.target){const dl=CAL.target.closest('dialog');if(dl&&!dl.open)CAL.target=null}calPickOff();if((targetId||'')!==CAL.last){CAL.last=targetId||'';if(CAL.target)CAL.x=''}
+function openCalc(targetId){gstKeys();CAL.target=targetId?document.getElementById(targetId):null;if(CAL.target){const dl=CAL.target.closest('dialog');if(dl&&!dl.open)CAL.target=null}calPickOff();if((targetId||'')!==CAL.last){CAL.last=targetId||'';if(CAL.target)CAL.x=''}
   if(CAL.target){const v=CAL.target.value.trim().replace(/,/g,'').replace(/₹/g,'');if(v)CAL.x=v.replace(/[×x]/gi,'*').replace(/÷/g,'/')}
   const d=$('#cald');calDraw('');if(!d.open)d.showModal()}
-$('#cald').addEventListener('click',ev=>{const b=ev.target.closest('[data-ck]');if(b)calKey(b.dataset.ck)});
+$('#cald').addEventListener('click',ev=>{const g=ev.target.closest('[data-gst]');if(g)return calGst(g.dataset.gst);const b=ev.target.closest('[data-ck]');if(b)calKey(b.dataset.ck)});
 $('#cald').addEventListener('keydown',ev=>{if(ev.ctrlKey||ev.metaKey||ev.altKey||!$('#cPick').hidden)return;const k=ev.key;let m=null;
   if(/^[0-9]$/.test(k)||'()%.^'.includes(k)&&k.length===1)m=k;else if(k==='+'||k==='-')m=k;else if(k==='*'||k==='x'||k==='X')m='*';else if(k==='/')m='/';
   else if(k==='Enter'||k==='=')m='eq';else if(k==='Backspace')m='back';else if(k==='Delete'||k==='c'||k==='C')m='clear';
