@@ -223,7 +223,40 @@ dialog::backdrop{background:rgba(10,20,13,.55)}
 .seg button.on.out{background:var(--out);color:var(--onMoney)}
 #eAmt{font:800 34px var(--fd);min-height:64px;letter-spacing:-.02em}
 .hint{font-size:14px;font-weight:700;color:var(--brand);min-height:1.2em;margin-top:-8px}
-.err{color:var(--out);font-weight:700;font-size:14px;white-space:pre-line}.err{scroll-margin:110px 0}.hint.bud{color:var(--out);font-weight:600;margin-top:-4px}.note.held{border-color:var(--out);background:var(--outSoft);flex-wrap:wrap}.note.held::before{content:"!";background:var(--out);color:var(--bg)}.note.held .hbtn{display:flex;gap:6px;margin-left:auto}.chip.hld{color:var(--out);font-weight:700}
+.err{color:var(--out);font-weight:700;font-size:14px;white-space:pre-line}.err{scroll-margin:110px 0}.hint.bud{color:var(--out);font-weight:600;margin-top:-4px}#ef.fcap .seg,#ef.fcap .trlink{display:none}body.bzArc #bizPAdd,body.bzArc [data-bzloan]{display:none}
+.cneu,.ent.cl .amt b,.tot .nu b{background:#e6e7e5;color:#15120F;padding:1px 7px;border-radius:8px}
+.tot .nu{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:8px 14px}.tot .nu b{font-size:15px;margin:0 0 0 auto}.tot .nu span::before{background:transparent;border:2px solid #6f7470;border-radius:2px}
+.ent.cl .dot{background:#e6e7e5;color:#15120F;border:1px solid #6f7470}
+.seg button.on.neu{background:var(--sel);color:var(--selInk)}
+.kk{width:100%;text-align:left;color:var(--ink);font:inherit}.kk .kc{font-size:22px;color:var(--mute)}
+#ef.gov .seg,#ef.gov .trlink{display:none}
+.txb{display:grid;gap:12px}.txk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.txk button{min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;font-size:15px;line-height:1.25;padding:6px 8px}.txk small{display:block;font-weight:500;font-size:12px;color:var(--mute)}.txk button.on{background:var(--sel);color:var(--selInk);border-color:var(--sel)}.txk button.on small{color:var(--selInk)}
+.txc{border:1px solid var(--line);border-radius:16px;padding:10px 14px 12px;background:var(--surface2)}.txh{display:block;font:800 15px var(--fd);margin-bottom:4px}
+.txr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;font-size:15px}.txr small{display:block;font-size:12px;color:var(--mute)}.txr b{white-space:nowrap;font-weight:700;text-align:right}.txr.tt{border-top:2px solid var(--line);margin-top:4px;padding-top:8px;font-weight:800}.txr.tt b{font:800 18px var(--fd)}
+.txc .tglink{margin:2px 0 0;min-height:30px;padding:0;font-size:14px;text-decoration:underline}.txc .btn{margin-top:6px}.txl{font-size:13px}.txl i{font-style:normal;display:block}.lim{border-radius:12px;padding:9px 12px;font-size:13.5px;background:var(--surface);border:1px solid var(--line)}.lim b,.lim span{display:block}.lim b{font-weight:800;font-size:14px}.lim.no{background:#FDECEA;border-color:#C62828;color:#8E1B1B}.lim.wn{background:#FFF4E0;border-color:#DD7A2B;color:#5F3306}.gtp .txh small{font-weight:500;color:var(--mute);font-size:12px;margin-left:8px}.txc .pnote{margin:-4px 0 4px}#rep .pch{margin:6px 0 0}.gts{margin-bottom:2px}.txr.mn b{color:#C62828}.txc .gmn{margin:2px 0 6px}
+.ptc{display:grid;gap:10px}.ptc .pnote{margin:-6px 0 0!important}.ptn{letter-spacing:.06em;font-weight:700}.ptw{margin:0;background:#FFF4E0;border:1px solid #DD7A2B;color:#5F3306;border-radius:12px;padding:8px 12px;font-size:13.5px;font-weight:600}.ptw .btn{display:block;margin-top:8px}.pto{margin:0;font-size:14px}.pts1 .pnote{margin:-6px 0 0}.ptn1{margin:12px 0}.txc .ptr{margin:0 0 4px}.ptm{color:#8a4a10}
+.tdh{background:var(--surface2);border-radius:14px;padding:8px 12px;margin-top:10px}.tdh>b{font:800 14px var(--fd)!important;display:block;color:var(--ink)}.tdh>div{display:flex;justify-content:space-between;align-items:center;padding:4px 0}.tdh>div>b{font:800 16px var(--fd)!important;margin:0}.tdh span{font-size:14px;opacity:1;color:var(--ink);font-weight:700}.tdh small{display:block;font-size:12px;color:var(--mute);font-weight:500;margin:0}
+.txc .tdn{margin:2px 0 0}.tdb{display:flex;width:100%;align-items:center;gap:10px;background:transparent;border:0;border-bottom:1px solid var(--line);padding:9px 0;font:inherit;color:var(--ink);text-align:left}.tdb span{flex:1}.tdb i{width:24px;height:24px;border-radius:7px;border:1.5px solid var(--ink);font-style:normal;display:flex;align-items:center;justify-content:center;font-weight:800}.tdb.on i{background:var(--sel);color:var(--selInk)}
+.hw{background:var(--hBg);border-radius:20px;padding:16px 18px}.hw>span,.hw>small{display:block;color:var(--hMute);font-size:14px}.hw>b{display:block;font:800 34px var(--fd);color:var(--ink);margin:4px 0}.hw .hneg{color:#C62828;font-weight:700;margin-top:4px}
+.hs{border:1px solid var(--line);border-radius:18px;background:var(--surface);padding:12px 16px;margin-top:12px}.hs h3{margin:0 0 4px;font:800 17px var(--fd);color:var(--ink)}.hs h3 i{display:inline-block;width:24px;height:24px;line-height:24px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 13px/24px var(--fb);text-align:center;margin-right:8px}
+.upb .ent{background:transparent}.ltb .dot,.hdb .dot{font-weight:800}.ltb .amt{display:grid;gap:6px;justify-items:end}.chip.lat{color:var(--out);font-weight:700}.lat2{display:block;margin-top:3px;font-weight:700}.lat2.neg{color:var(--out)}.spl{display:grid;gap:8px}.spq{margin:0;font-weight:700}#spB{display:grid;gap:12px}.spon{border:2px solid var(--brand)!important}.kk:disabled{opacity:.5}.note.zq{border-color:#B71C1C;background:#FDDEDB;flex-wrap:wrap;margin-top:12px}.note.zq>span:first-child{flex:1 1 200px}.note.zq::before{content:"!";background:#B71C1C;color:#fff}.note.zq .hbtn{display:flex;gap:8px;width:100%}#spD[hidden]{display:none}.hdb .hbtn{flex-wrap:wrap}.gbk{display:flex;width:100%;align-items:center;gap:10px;background:transparent;border:0;border-bottom:1px solid var(--line);padding:9px 0;font:inherit;color:var(--ink);text-align:left}.gbk{white-space:normal}.gbk>span:first-child{flex:1;min-width:0;font-weight:600}.gbk>b{white-space:nowrap}.gbk>b{font-variant-numeric:tabular-nums}.gbk small{display:block;font-weight:400;color:var(--mute);font-size:13px;margin-top:2px}.gbk+.pnote{margin-top:10px}.gmh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px}.gmh .txh{margin:0}.gst2{font-size:13px;font-weight:600;color:var(--mute)}.gst2.ok,.gok{color:var(--in)}.gst2.du,.gdu{color:var(--out)}.gok,.gdu{font-style:normal;font-weight:600}.gsh{display:block;margin-top:14px}.gmc summary{display:flex;justify-content:space-between;font-weight:600;cursor:pointer}.gml{margin-top:10px}.hw.bad{background:#FDDEDB}.hw.bad>span,.hw.bad>small{color:#5B3431}.hw.bad .hneg{color:#B71C1C}.opl{background:transparent;border:0;padding:0}.ptw .btn+.btn{margin-top:6px}.hr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.hs h3+.hr,.hs h3+details>.hr{border-top:0}.hr>span{flex:1 1 auto;min-width:0}.hr>span>b{font-weight:600;font-size:15px;color:var(--ink);display:block}.hr small{display:block;font-size:12.5px;color:var(--mute)}.hr>b{flex:none;font:700 16px var(--fd);white-space:nowrap;color:var(--ink)}
+.hr>b.neg,.hw>b.neg{color:#C62828}.hm{padding:5px 0 5px 14px;font-size:14px;color:var(--mute)}.hm>b{font-size:14px;font-weight:600}.hmo summary{cursor:pointer;list-style:none}.hmo summary>span>b::after{content:"";display:inline-block;width:7px;height:7px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin:0 0 3px 8px}
+.ht{border-top:2px solid var(--mute)}.ht>span>b{font-weight:800}.ht>b{font-weight:800;font-size:17px}.hb{background:var(--surface2);border-radius:12px;border-top:0;padding:10px 12px;margin-top:6px}
+.hok{margin:8px 0 2px;color:var(--in);font-weight:700;font-size:14px}.hbad{margin:8px 0 2px;padding:8px 12px;border-radius:12px;background:#FDECEA;color:#8E1B1B;font-size:13.5px}.hs .pnote{margin-top:8px}
+.hk{display:flex;align-items:center;gap:10px;border-radius:14px;padding:10px 12px;margin-top:8px}.hk i{flex:none;width:26px;height:26px;border-radius:50%;text-align:center;font:800 15px/26px var(--fb);color:#fff}.hk span{flex:1 1 auto;min-width:0}.hk span b{display:block;font-weight:700;font-size:14.5px;color:#15120F}.hk small{display:block;font-size:13px;color:#33413a}.hk>b{flex:none;font:800 16px var(--fd);color:#15120F;text-align:right}
+.hk.g{background:#E1F2E5}.hk.g i{background:#13672E}.hk.o{background:#FFE9D2}.hk.o i{background:#A8500C}.hk.r{background:#FDDEDB}.hk.r i{background:#C62828}.hk.r>b{color:#A31919}
+.hwl{display:flex;align-items:center;gap:8px;border-radius:12px;padding:8px 10px;margin-top:8px;font-weight:700;font-size:14px;color:#15120F;text-align:left;border:0;width:100%}.hwl i{flex:none;width:22px;height:22px;border-radius:50%;text-align:center;font:800 13px/22px var(--fb);color:#fff}.hwl em{display:block;font-style:normal;font-weight:500;font-size:12.5px;color:#33413a}.hwl.r{background:#FDDEDB}.hwl.r i{background:#C62828}.hwl.o{background:#FFE9D2}.hwl.o i{background:#A8500C}.hwl.g{background:#E1F2E5}.hwl.g i{background:#13672E}
+.hwb,.hwl{white-space:normal}.hs>.hr:first-child{border-top:0}.hwb{width:100%;border:0;font:inherit;text-align:left;cursor:pointer}.hwb .kc{flex:none;font-size:20px;color:#15120F}.hk.w{background:var(--surface2)}.hk.w i{background:var(--mute)}.hk small{line-height:1.4;margin-top:2px}.hwx .tglink{margin-top:8px}.hwn{margin:0;color:var(--mute);font-size:14px}.hwt span b{font-size:17px}.hwc{padding:12px 14px;margin-top:8px}.hwc>b{display:block;font-size:15.5px;color:var(--ink)}.hwc>small{display:block;font-size:13.5px;color:var(--mute);margin:2px 0 8px}.hwh .hr>b{font-size:15px}.hwg{color:var(--in)!important}.hwp{display:block;width:64px;height:8px;border-radius:9px;background:var(--surface2);overflow:hidden}.hwp u{display:block;height:8px;background:var(--btn)}
+.hwl{justify-content:flex-start}.cmq>b{display:block;font-size:16px}.cmq>span{display:block}.cmq .hbtn{display:flex;flex-wrap:wrap}.cme{margin:0 0 8px 52px}.cmh{padding:14px;text-align:left}.cmh>b{display:block;font-size:28px;font-weight:800;margin:2px 0}.cmh>small{font-size:14px;color:var(--mute)}.cmp{margin:0;font-size:15px;line-height:1.45}.cmb{width:100%;min-height:52px;font-size:16px}.cmr{padding:12px 14px}.cmn{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.cmn b{font-size:16px}
+.mdn{border-bottom:0;background:var(--surface2);border-radius:12px;padding:8px 10px;margin-top:6px}
+.mdr.cneg span b,.mdr.cneg>b.neg{color:#C62828}.mdw{background:#FDECEA;color:#8E1B1B;border-radius:12px;padding:8px 12px;font-size:13px;font-weight:600;margin:4px 0 6px}.net .mdw span{font-size:13px;color:#8E1B1B;opacity:1}.mdw .tglink{color:#8E1B1B;text-decoration:underline;margin:0;padding:2px 0;min-height:30px;font-size:14px}
+.mdset{margin:0;padding:2px 2px 6px;min-height:32px;font-size:14px;text-decoration:underline}
+.nomd{color:var(--out);font-weight:700}
+.upb{border:2px dashed var(--line);background:transparent}.upe .amt b{opacity:.75}.upd{margin:2px 8px 8px;background:var(--outSoft);border-radius:12px;padding:10px 12px;font-size:14px}.upd .hbtn{display:flex;gap:8px;margin-top:8px}.btn:disabled{opacity:.45}
+.t1.gone{text-decoration:line-through}.edl{display:block;font-weight:500;font-size:14px;margin-top:4px}.edl em{font-style:normal;color:var(--mute);margin-right:8px}.edl s{color:var(--mute)}
+#eEd .tglink{display:inline;margin:0;padding:0;min-height:0;font-size:13px;text-decoration:underline}
+.arcc{background:color-mix(in srgb,var(--surface2) 60%,#8a8f8b 18%)}.arcc b{color:var(--mute)!important}.hint.off{display:none}
+.note.held{border-color:var(--out);background:var(--outSoft);flex-wrap:wrap}.note.held::before{content:"!";background:var(--out);color:var(--bg)}.note.held .hbtn{display:flex;gap:6px;margin-left:auto}.chip.hld{color:var(--out);font-weight:700}
 .ok{color:var(--in);font-weight:700;font-size:14px}
 .modes{display:flex;flex-wrap:wrap;gap:8px}
 .modes button{min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--surface);padding:0 14px;color:var(--ink);font-weight:500}
@@ -666,17 +699,20 @@ dialog{overscroll-behavior:contain}
   <div id="bizCards" class="bcards"></div>
   <div id="looseSec"></div>
   <div id="sharedSec"></div>
-  <div class="mlhome" id="mlHome" hidden><button type="button" class="tglink" id="mlHomeD">Deleted entries</button><button type="button" class="tglink" id="mlHomeM">Moved entries</button></div>
+  <div class="mlhome" id="mlHome" hidden><button type="button" class="tglink" id="mlHomeD">Entry logs</button><button type="button" class="tglink" id="arcBtn" hidden></button></div>
+  <div id="arcSec"></div>
 </section>
 <section id="bizV" class="wrap pagev" hidden>
   <div class="pbar"><button type="button" class="tglink bback" data-home>‹ All businesses</button><div class="ptools"><button type="button" class="ib ptb" data-print aria-label="Print this page" title="Print"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3.5h10V9M7 17H4.5V10.5a1.5 1.5 0 0 1 1.5-1.5h12a1.5 1.5 0 0 1 1.5 1.5V17H17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 14h10v6.5H7z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg></button><button type="button" class="ib ptb" data-calc aria-label="Open the calculator" title="Calculator"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 7h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><g fill="currentColor"><circle cx="8.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="15.5" cy="12" r="1.2"/><circle cx="8.5" cy="16.5" r="1.2"/><circle cx="12" cy="16.5" r="1.2"/><circle cx="15.5" cy="16.5" r="1.2"/></g></svg></button></div></div>
   <div class="ph"><h1 id="bizName">Business</h1><div class="phb"><button type="button" class="btn sm" id="bizRen">Rename</button><button type="button" class="btn sm dan" id="bizDel">Delete</button></div><small id="bizBy" class="bzby" hidden></small></div>
   <button type="button" class="btn pri bznew" id="bizNewBook">+ New book</button>
+  <div id="bzBar" class="clbar" hidden></div>
   <section class="hero bhero"><div class="hgrid">
     <div class="net"><span id="bzLbl">Grand total</span><b id="bzNet">₹0.00</b><small id="bzSub">All books</small><div id="bzMb" class="bzmb"></div></div>
     <div id="bzMoreBox" hidden><div class="tot" id="bzTot"></div><div id="bzTgt" class="tgt"></div></div>
   </div>
   <div class="bzopts"><button type="button" class="tglink" id="bzMore" aria-expanded="false">Show cash in, cash out and targets</button><button type="button" class="tglink" id="bizBs">Balance sheet</button></div></section>
+  <div id="hwBiz"></div>
   <div id="bizPpl" class="ppl bzppl" hidden></div>
   <div class="ph ph2"><h2>Books</h2><label class="sortby">Sort<select id="sortBooks" aria-label="Sort books"><option value="az">A to Z</option><option value="za">Z to A</option><option value="new">Latest first</option><option value="hi">Highest net balance</option><option value="lo">Lowest net balance</option></select></label><div class="phb"><button type="button" class="btn sm" id="bizMove" hidden>Add existing book</button><button type="button" class="btn sm" id="bizNewBook2">+ New book</button></div></div>
   <div id="bizBooks" class="bbooks"></div>
@@ -686,9 +722,9 @@ dialog{overscroll-behavior:contain}
 <aside class="side">
   <div class="pbar"><button type="button" class="tglink crumb" id="crumb">‹ All businesses</button><div class="ptools"><button type="button" class="ib ptb" data-print aria-label="Print this page" title="Print"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3.5h10V9M7 17H4.5V10.5a1.5 1.5 0 0 1 1.5-1.5h12a1.5 1.5 0 0 1 1.5 1.5V17H17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 14h10v6.5H7z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg></button><button type="button" class="ib ptb" data-calc aria-label="Open the calculator" title="Calculator"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 7h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><g fill="currentColor"><circle cx="8.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="15.5" cy="12" r="1.2"/><circle cx="8.5" cy="16.5" r="1.2"/><circle cx="12" cy="16.5" r="1.2"/><circle cx="15.5" cy="16.5" r="1.2"/></g></svg></button></div></div>
   <section class="hero"><div class="hgrid">
-    <div class="net"><span id="netLbl">Net balance</span><b id="net">₹0.00</b><small id="rangeLbl">All entries</small><details id="mdBox" class="mdb" hidden></details></div>
+    <div class="net"><span id="netLbl">Net balance</span><b id="net">₹0.00</b><small id="rangeLbl">All entries</small><div id="hwBk" hidden></div><div id="tdH" class="tdh" hidden></div><details id="mdBox" class="mdb" hidden></details></div>
     <div>
-      <div class="tot"><div class="in"><span>Cash in</span><b id="tin">₹0.00</b></div><div class="out"><span>Cash out</span><b id="tout">₹0.00</b></div><div class="wd" id="twdBox" hidden><span>Profit share withdrawn</span><b id="twd">₹0.00</b></div><div class="ln" id="tlnBox" hidden><span>Loans</span><b id="tln"></b></div></div>
+      <div class="tot"><div class="in"><span>Cash in</span><b id="tin">₹0.00</b></div><div class="out"><span>Cash out</span><b id="tout">₹0.00</b></div><div class="wd" id="twdBox" hidden><span>Profit share withdrawn</span><b id="twd">₹0.00</b></div><div class="ln" id="tlnBox" hidden><span>Loans</span><b id="tln"></b></div><div class="nu" id="tkBox" hidden><span>Capital put in</span><b id="tkv"></b></div><div class="nu" id="ttBox" hidden><span>Transfers</span><b id="ttv"></b></div></div>
       <div class="spark" id="spark" aria-hidden="true"></div>
       <div class="sparkl"><span>Last 14 days</span><span><em>In</em><em class="o">Out</em></span></div>
       <div id="tgt" class="tgt"></div>
@@ -707,7 +743,7 @@ dialog{overscroll-behavior:contain}
     <div class="tools">
       <button class="btn" id="fBtn" aria-expanded="false" aria-controls="filters">Filters <span class="badge" id="fCount" hidden>0</span></button>
       <div class="mwrap"><button class="btn" id="xBtn" aria-haspopup="true" aria-expanded="false" aria-label="More actions">More</button>
-        <div class="menu" id="xMenu" hidden><button id="selBtn"><i>✓</i>Select entries</button><button id="trBtn"><i>⇄</i>Loan to another book</button><button id="mvBtn"><i>▦</i>Put in a business</button><button id="mlBtn"><i>✕</i>Deleted entries</button><button id="mlBtnM"><i>↪</i>Moved entries</button><button id="xPdf"><i>PDF</i>PDF report</button><button id="xXls"><i>XLSX</i>Excel report</button><button id="xCsv"><i>CSV</i>CSV file</button><button id="xDelBook" class="mdan"><i></i>Delete this book</button></div></div>
+        <div class="menu" id="xMenu" hidden><button id="selBtn"><i>✓</i>Select entries</button><button id="trBtn"><i>⇄</i>Loan, capital or transfer</button><button id="mvBtn"><i>▦</i>Put in a business</button><button id="mlBtn"><i>≡</i>Entry logs</button><button id="xPdf"><i>PDF</i>PDF report</button><button id="xXls"><i>XLSX</i>Excel report</button><button id="xCsv"><i>CSV</i>CSV file</button><button id="xCloseBook"><i>▣</i>Close this book</button><button id="xDelBook" class="mdan"><i></i>Delete this book</button></div></div>
     </div>
   </div>
   <div class="filters" id="filters">
@@ -726,7 +762,7 @@ dialog{overscroll-behavior:contain}
   <section id="partiesView" hidden><div id="plist"></div></section>
   <section id="loansView" hidden><div id="lnlist"></div></section>
   <section id="reportsView" hidden>
-    <div class="seg2" id="repKinds"><button data-k="daily">Daily</button><button data-k="monthly">Monthly</button><button data-k="cat">Category</button><button data-k="mode">Payment mode</button><button data-k="party">Party</button></div>
+    <div class="seg2" id="repKinds"><button data-k="daily">Daily</button><button data-k="monthly">Monthly</button><button data-k="cat">Category</button><button data-k="mode">Payment mode</button><button data-k="party">Party</button><button data-k="gst">GST and TDS</button></div>
     <div id="rep" class="rep"></div>
   </section>
   <p class="foot">Shortcuts on a PC: press I for cash in, O for cash out, / to search. Payment modes here are labels only; this app records transactions and never pays anyone.</p>
@@ -739,20 +775,26 @@ dialog{overscroll-behavior:contain}
   <div class="dh"><h2 id="edT" tabindex="-1" autofocus>Add cash in</h2><button type="button" class="ib" data-close>Close</button></div>
   <div class="dbody">
     <div class="seg seg3"><button type="button" id="tIn" class="in">Cash in</button><button type="button" id="tOut" class="out">Cash out</button><button type="button" id="tWd" class="wd">Profit share</button></div>
-    <button type="button" class="trlink" id="toTr">⇄ Lend money to another of your books</button>
+    <button type="button" class="trlink" id="toTr">⇄ Loan, capital or transfer</button>
     <div id="wdHint" class="hint" hidden style="margin:0">Money taken out as a share of profit. It lowers the cash balance but is not counted as an expense.</div>
-    <label class="fl">Amount (you can type sums like 1200+350)<input id="eAmt" inputmode="decimal" autocomplete="off" placeholder="0"></label><button type="button" class="tglink calcl" data-calc="eAmt"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 7h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><g fill="currentColor"><circle cx="8.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="15.5" cy="12" r="1.2"/><circle cx="8.5" cy="16.5" r="1.2"/><circle cx="12" cy="16.5" r="1.2"/><circle cx="15.5" cy="16.5" r="1.2"/></g></svg> Calculator</button>
-    <div id="calc" class="hint"></div><div id="eAv" class="hint" hidden></div><div id="eBud" class="hint bud" hidden></div>
-    <div class="row2"><label class="fl">Date<input id="eDate" type="date"></label><label class="fl">Time<input id="eTime" type="time"></label></div>
+    <div id="gvH" class="hint" hidden style="margin:0"></div>
+    <div id="opHint" class="ptw" hidden></div>
+    <div id="capHint" class="hint" hidden style="margin:0">Money a partner or owner puts in. It raises the balance but is not counted as income or profit.</div>
+    <label class="fl"><span id="eAmtL">Amount (you can type sums like 1200+350)</span><input id="eAmt" inputmode="decimal" autocomplete="off" placeholder="0"></label><button type="button" class="tglink calcl" data-calc="eAmt"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 7h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><g fill="currentColor"><circle cx="8.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="15.5" cy="12" r="1.2"/><circle cx="8.5" cy="16.5" r="1.2"/><circle cx="12" cy="16.5" r="1.2"/><circle cx="15.5" cy="16.5" r="1.2"/></g></svg> Calculator</button>
+    <div id="calc" class="hint"></div><div id="eAv" class="hint" hidden></div>
+    <div class="fl"><span>Payment mode</span><div class="modes" id="eModes"></div></div>
+    <div id="txB" class="txb" hidden></div><div id="eBud" class="hint bud" hidden></div>
+    <div class="row2"><label class="fl">Date<input id="eDate" type="date"></label><label class="fl">Time<input id="eTime" type="time"></label></div><div id="eUp" class="hint" hidden style="margin:-4px 0 0"></div>
+    <label class="fl" id="eDueL" hidden>Pay by (optional)<input id="eDue" type="date"></label>
     <label class="fl" id="eBookL" hidden>Book<select id="eBook" class="inp"></select><small id="eBookH" style="margin:2px 0 0;color:var(--mute);font-size:13px"></small></label>
-    <label class="fl">Party name<input id="eParty" autocomplete="off" maxlength="80" placeholder="Who paid you, or whom you paid"></label>
+    <label class="fl"><span id="ePartyL">Party name</span><input id="eParty" autocomplete="off" maxlength="80" placeholder="Who paid you, or whom you paid"></label>
+    <div id="ptB" hidden></div>
     <label class="fl">Remark<textarea id="eNote" maxlength="200" rows="2" placeholder="Item, bill number or other details"></textarea></label>
     <label class="fl">Category<input id="eCat" autocomplete="off" maxlength="60" placeholder="Pick one or type a new one"></label>
-    <div class="fl"><span>Payment mode</span><div class="modes" id="eModes"></div></div>
     <div class="fl"><span>Bill or photo</span><div class="att"><input id="eFile" type="file" accept="image/*,application/pdf" aria-label="Attach a bill"><div id="attPrev" class="att"></div></div></div>
-    <div id="eErr" class="err" role="alert"></div><p id="eWho"></p>
+    <div id="eErr" class="err" role="alert"></div><p id="eWho" class="pnote"></p><p id="eEd" class="pnote" hidden></p>
   </div>
-  <div class="df"><button type="button" id="eDel" class="btn dan left">Delete</button><button type="button" id="eNew" class="btn">Save and add new</button><button type="submit" class="btn pri">Save</button></div>
+  <div class="df"><button type="button" id="eDel" class="btn dan left">Delete</button><button type="button" id="eCan" class="btn left" hidden>Cancel this entry</button><button type="button" id="eNew" class="btn">Save and add new</button><button type="submit" class="btn pri" id="eSave">Save</button></div>
 </form></dialog>
 
 
@@ -784,6 +826,7 @@ dialog{overscroll-behavior:contain}
   <div class="dbody">
     <div id="pcS"></div>
     <div id="pcWV"></div>
+    <div id="pcD" class="txc ptn1" hidden></div>
     <div class="pcb" id="pcOwn"><button type="button" class="btn" id="pcEd">Set principal work value</button><button type="button" class="btn" id="pcWa">+ Add work</button></div>
     <form id="pcF" novalidate hidden>
       <div class="seg" id="pcK"><button type="button" data-k="pay" class="out">I pay them</button><button type="button" data-k="get" class="in">They pay me</button></div>
@@ -814,23 +857,106 @@ dialog{overscroll-behavior:contain}
     <p id="trAv" style="margin:0;color:var(--mute);font-size:14px;line-height:1.4" hidden></p>
     <label class="fl">Amount<input id="trAmt" class="inp" inputmode="decimal" autocomplete="off" placeholder="0"></label><button type="button" class="tglink calcl" data-calc="trAmt"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 7h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><g fill="currentColor"><circle cx="8.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="15.5" cy="12" r="1.2"/><circle cx="8.5" cy="16.5" r="1.2"/><circle cx="12" cy="16.5" r="1.2"/><circle cx="15.5" cy="16.5" r="1.2"/></g></svg> Calculator</button>
     <div class="row2"><label class="fl">Date<input id="trDate" type="date"></label><label class="fl">Time<input id="trTime" type="time"></label></div>
+    <div class="fl"><span id="trML">Payment mode</span><div class="modes" id="trModes"></div></div>
     <label class="fl">Remark<input id="trNote" class="inp" maxlength="200" autocomplete="off" placeholder="For example Short-term loan for site wages"></label>
-    <p class="hint" style="margin:0">This book shows it as Loan given and the other book shows Loan received. Neither counts as income or expense.</p>
+    <p class="hint" style="margin:0" id="trHint"></p>
     <div id="trErr" class="err" role="alert"></div>
   </div>
   <div class="df"><button type="button" id="trDel" class="btn dan left">Delete both</button><button type="submit" class="btn pri" id="trGo">Save</button></div>
 </form></dialog>
 
+<dialog id="ptd"><form id="ptF" novalidate>
+  <div class="dh"><h2 id="ptdT" tabindex="-1" autofocus></h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody"><div id="ptdB" class="ptc"></div><p class="hint" style="margin:0">The corrected number is used everywhere this party appears, in all your businesses. The change is kept in the Edited log.</p><div id="ptErr" class="err" role="alert"></div></div>
+  <div class="df"><button type="submit" class="btn pri">Save</button></div>
+</form></dialog>
+
+<dialog id="pgd"><form id="pgF" novalidate>
+  <div class="dh"><h2 id="pgT" tabindex="-1" autofocus></h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody"><div id="pgS" class="txc"></div>
+    <label class="fl"><span id="pgAL">Pay now</span><input id="pgA" class="inp" inputmode="decimal" autocomplete="off"></label><div class="lim" id="pgL"></div>
+    <div class="fl"><span>Payment mode</span><div class="modes" id="pgM"></div></div>
+    <div class="row2"><label class="fl">Date<input id="pgDate" type="date"></label><label class="fl">Time<input id="pgTime" type="time"></label></div><div id="pgE" class="err" role="alert"></div></div>
+  <div class="df"><button type="button" id="pgDel" class="btn left">Delete</button><button type="submit" class="btn pri">Save payment</button></div>
+</form></dialog>
+
+<dialog id="hwd"><div class="dh"><h2 id="hwT" tabindex="-1" autofocus>Health watch</h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody" id="hwB"></div><div class="df hwf" id="hwF" hidden><button type="button" class="btn left" data-hwback>‹ All</button><button type="button" class="btn" id="hwK">I know this</button><button type="button" class="btn" id="hwP">Remind me in 7 days</button></div></dialog>
+
+<dialog id="cmd"><div class="dh"><h2 id="cmT" tabindex="-1" autofocus>Did it come?</h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody" id="cmB"></div><div class="df" id="cmF"><button type="button" class="btn left" id="cmBk">‹ Back</button><button type="button" class="btn pri" id="cmGo">Save</button></div></dialog>
+
+<dialog id="kd">
+  <div class="dh"><h2 tabindex="-1" autofocus>Loan, capital or transfer</h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody"><p class="pnote">None of these counts as income or expense.</p><div class="list" id="kl"></div></div>
+</dialog>
+
+<dialog id="spd"><form id="spF" novalidate>
+  <div class="dh"><h2 id="spT" tabindex="-1" autofocus></h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody"><div id="spB"></div><div id="spE" class="err" role="alert"></div></div>
+  <div class="df" id="spD"><button type="submit" class="btn pri" id="spOk"></button></div>
+</form></dialog>
+
+<dialog id="pbd"><form id="pbF" novalidate>
+  <div class="dh"><h2 id="pbT" tabindex="-1" autofocus></h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody">
+    <div id="pbS" class="txc"></div>
+    <label class="fl">Pay now<input id="pbA" class="inp" inputmode="decimal" autocomplete="off"></label>
+    <div class="lim" id="pbL"></div>
+    <div class="fl"><span>Payment mode</span><div class="modes" id="pbM"></div></div>
+    <div id="pbX" class="txc" hidden></div>
+    <div class="row2"><label class="fl">Date<input id="pbDate" type="date"></label><label class="fl">Time<input id="pbTime" type="time"></label></div>
+    <div id="pbE" class="err" role="alert"></div>
+  </div>
+  <div class="df"><button type="button" id="pbEd" class="btn left">Change the bill</button><button type="submit" class="btn pri">Save payment</button></div>
+</form></dialog>
+
+<dialog id="xld"><form id="xlF" novalidate>
+  <div class="dh"><h2 id="xlT" tabindex="-1" autofocus></h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody">
+    <div class="seg" id="xlD"><button type="button" data-d="lr">I borrowed</button><button type="button" data-d="lg">I lent</button></div>
+    <p id="xlP" style="margin:0;color:var(--mute);font-size:15px"></p>
+    <label class="fl" id="xlNL">Bank or person<input id="xlN" class="inp" maxlength="60" autocomplete="off" placeholder="Name"></label>
+    <label class="fl"><span id="xlAL">Amount</span><input id="xlA" class="inp" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+    <label class="fl" id="xlIL"><span>Interest and charges in it</span><input id="xlI" class="inp" inputmode="decimal" autocomplete="off" placeholder="Leave empty if not known yet"></label>
+    <div id="xlS" class="txc"></div>
+    <div class="fl"><span>Payment mode</span><div class="modes" id="xlM"></div></div>
+    <p id="xlW" class="ptw" hidden></p>
+    <div class="row2"><label class="fl">Date<input id="xlDate" type="date"></label><label class="fl">Time<input id="xlTime" type="time"></label></div>
+    <label class="fl">Remark<input id="xlNote" class="inp" maxlength="200" autocomplete="off" placeholder="Optional"></label>
+    <p class="hint" id="xlH" style="margin:0"></p>
+    <div id="xlE" class="err" role="alert"></div>
+  </div>
+  <div class="df"><button type="button" id="xlDel" class="btn dan left">Delete</button><button type="submit" class="btn pri">Save</button></div>
+</form></dialog>
+
+<dialog id="tfd"><form id="tfF" novalidate>
+  <div class="dh"><h2 id="tfT" tabindex="-1" autofocus>Transfer</h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody">
+    <div class="seg" id="tfDir"><button type="button" data-d="mi"></button><button type="button" data-d="mo"></button></div>
+    <label class="fl" id="tfBkL" hidden>Book<select id="tfBk" class="inp"></select></label>
+    <p id="tfAv" class="pnote" style="font-size:14px"></p>
+    <label class="fl">Amount<input id="tfAmt" class="inp" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+    <div class="fl"><span id="tfM1L">Payment mode</span><div class="modes" id="tfM1"></div></div>
+    <div class="fl" id="tfM2B"><span>Goes to</span><div class="modes" id="tfM2"></div></div>
+    <div class="row2"><label class="fl">Date<input id="tfDate" type="date"></label><label class="fl">Time<input id="tfTime" type="time"></label></div>
+    <label class="fl">Remark<input id="tfNote" class="inp" maxlength="200" autocomplete="off" placeholder="Optional"></label>
+    <p class="hint" id="tfH" style="margin:0"></p>
+    <div id="tfErr" class="err" role="alert"></div>
+  </div>
+  <div class="df"><button type="submit" class="btn pri">Save</button></div>
+</form></dialog>
+
 <dialog id="bsd" class="pvd">
   <div class="dh"><h2 id="bsT2" tabindex="-1" autofocus>Balance sheet</h2><button type="button" class="ib" data-close>Close</button></div>
   <div class="dbody">
-    <div class="bsbar"><label class="fl"><span>As at</span><input type="date" id="bsDate" class="inp"></label><label class="fl"><span>Business type</span><select id="bsForm" class="inp"><option value="">Not chosen yet</option><option value="llp">LLP (limited liability partnership)</option><option value="firm">Partnership firm</option><option value="prop">Proprietorship</option><option value="co">Company</option><option value="other">Trust, society, HUF or other</option></select></label></div>
+    <div class="bsbar"><label class="fl"><span>As at</span><input type="date" id="bsDate" class="inp"></label><label class="fl" hidden><select id="bsForm"><option value="">Not chosen yet</option><option value="llp">LLP (limited liability partnership)</option><option value="firm">Partnership firm</option><option value="prop">Proprietorship</option><option value="co">Company</option><option value="other">Trust, society, HUF or other</option></select></label></div>
     <div class="bsq" id="bsQ"><button type="button" class="btn sm" data-bsd="today">Today</button><button type="button" class="btn sm" data-bsd="fy" id="bsFyEnd">31 Mar, year end</button></div>
     <p id="bsInfo" class="pnote"></p>
     <p id="bsNoSv" class="pnote bsw" hidden>Your server needs the 1.21 update before balance sheets sync to your other devices. Until then they stay on this device.</p>
     <div id="bsB"></div>
-    <div class="raact"><button type="button" class="btn pri" id="bsSave">Save this balance sheet</button><button type="button" class="btn" id="bsBack" hidden>Back to the live one</button><button type="button" class="btn" data-bsprint>Print</button><button type="button" class="btn" data-bsx="pdf">PDF</button><button type="button" class="btn" data-bsx="xlsx">Excel</button><button type="button" class="btn dan" id="bsDelS" hidden>Delete saved copy</button></div>
-    <h3 class="pch">Saved balance sheets</h3><div id="bsList" class="list"></div>
+    <div class="raact"><button type="button" class="btn pri" id="bsSave">Save a copy</button><button type="button" class="btn" id="bsBack" hidden>Back to the live one</button><button type="button" class="btn" data-bsprint>Print</button><button type="button" class="btn" data-bsx="pdf">PDF</button><button type="button" class="btn" data-bsx="xlsx">Excel</button><button type="button" class="btn dan" id="bsDelS" hidden>Delete saved copy</button></div>
+    <h3 class="pch">Saved copies</h3><div id="bsList" class="list"></div>
   </div>
 </dialog>
 
@@ -862,7 +988,7 @@ dialog{overscroll-behavior:contain}
 
 <dialog id="mld">
   <div class="dh"><h2 tabindex="-1" autofocus id="mlT">Deleted entries</h2><button type="button" class="ib" data-close>Close</button></div>
-  <div class="dbody"><div class="mlseg" role="tablist"><button type="button" role="tab" data-mlt="del">Deleted</button><button type="button" role="tab" data-mlt="mv">Moved</button></div>
+  <div class="dbody"><div class="mlseg" role="tablist"><button type="button" role="tab" data-mlt="del">Deleted</button><button type="button" role="tab" data-mlt="mv">Moved</button><button type="button" role="tab" data-mlt="ed">Edited</button></div>
     <p class="pnote" id="mlN"></p><label class="mlf" id="mlFl"><span>Book</span><select id="mlF" class="inp"></select></label><div id="mlB" class="list"></div></div>
 </dialog>
 
@@ -879,7 +1005,7 @@ dialog{overscroll-behavior:contain}
   <div class="dbody">
     <div class="stabs seg2" id="sTabs"><button data-s="acct" aria-pressed="false" id="acctTab" hidden>Account</button><button data-s="cats" aria-pressed="true">Categories</button><button data-s="modes" aria-pressed="false">Payment modes</button><button data-s="parties" aria-pressed="false">Parties</button><button data-s="backup" aria-pressed="false">Backup</button><button data-s="look" aria-pressed="false">Display</button><button data-s="install" aria-pressed="false">Install</button></div>
     <div id="sBody"></div>
-    <p class="sver" id="sVer">Rezgari version 1.47</p>
+    <p class="sver" id="sVer">Rezgari version 1.48</p>
   </div>
 </dialog>
 
