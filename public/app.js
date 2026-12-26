@@ -594,7 +594,7 @@ async function svStart(){
   const c=svCfg();if(!c)return false;
   try{await lib('lib/supabase.js')}catch(e){return false}
   if(!window.supabase||!window.supabase.createClient)return false;
-  SV.sb=window.supabase.createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'implicit',storageKey:'cb.auth'},global:{headers:{'x-cb-ver':'1.50'}}});
+  SV.sb=window.supabase.createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'implicit',storageKey:'cb.auth'},global:{headers:{'x-cb-ver':'1.51'}}});
   SV.sb.auth.onAuthStateChange((ev,ses)=>{
     if(ev==='SIGNED_OUT'&&SV.user&&!SV.manualOut){SV.err='You were signed out. Sign in again to keep syncing.';drawSync()}
     if(ev==='USER_UPDATED'&&ses&&SV.user){SV.user.name=(ses.user.user_metadata&&ses.user.user_metadata.full_name)||SV.user.name;drawSync()}});
@@ -1185,6 +1185,7 @@ const nm0=n=>pk0(n).replace(/[^a-z0-9\u0900-\u097f]/g,'');
 function ownNames(bk){const o=bk?ownerOf(bk):myId(),L=[];for(const z of [...bizList(),...sharedBizList()]){if((z.shared?z.owner:myId())!==o&&SV.user)continue;L.push({n:z.name,z});for(const w of z.was||[])L.push({n:w,z})}
   for(const b of S.books.values())if((!SV.user||ownerOf(b)===o)&&!partyOnly(b)){L.push({n:b.name,b,z:bizOf(b)});if(b._sn){L.push({n:b._sn,b,z:bizOf(b)});L.push({n:String(b._sn).replace(/ Mother Book$/i,' Main Book'),b,z:bizOf(b)})}}return L}
 /* same: the same words, whatever the capitals, spaces or signs, or a bracket that names one of them. like: the same once a bracket or Pvt Ltd is left out */
+const isPpl=n=>(S.settings.ppl||[]).includes(pk0(n));
 function ownHit(name,bk){const k=nm0(name);if(!k)return null;const L=ownNames(bk);let h=L.find(x=>nm0(x.n)===k);if(h)return {...h,how:'same'};const br=(String(name).match(/\(([^()]+)\)/)||[])[1],base=pyBase(name),bb=br&&pyBase(br);
   h=L.find(x=>pyBase(x.n)===base);if(!h&&!bb)return null;if(bb&&L.some(x=>pyBase(x.n)===bb))return {...(h||L.find(x=>pyBase(x.n)===bb)),how:'same'};
   return h&&!(S.settings.ownok||[]).includes(pk0(name))?{...h,how:'like'}:null}
@@ -2226,7 +2227,7 @@ const pyn=n=>n===1?'1 party':n+' parties';
    cap, wd and loans are kept apart; bills (cash in and cash out) are the party's own totals */
 let PTC={};
 function ptnAll(){const c=PTC;if(c.v===DV&&c.e===S.entries&&c.p===S.settings.pdet&&c.x===S.pdx&&c.m===S.bizMem&&c.z===S.settings.biz&&c.t===today()&&c.u===(SV.user&&SV.user.id))return c;
-  const M=new Map(),none=new Map(),mk=()=>({role:'',cap:0,wd:0,owe:0,get:0,n:0}),me=myId(),own=new Set(),put=(n,z,role,you)=>{const k=pk(n);if(!k||own.has(nm0(n)))return null;let g=M.get(k);if(!g)M.set(k,g={k,name:mainName(n),you:false,z:new Map()});if(you)g.you=true;let q=g.z.get(z.id);if(!q)g.z.set(z.id,q=mk());if(role&&q.role!=='creator')q.role=role;return q};
+  const M=new Map(),none=new Map(),mk=()=>({role:'',cap:0,wd:0,owe:0,get:0,n:0}),me=myId(),own=new Set(),put=(n,z,role,you)=>{const k=pk(n);if(!k||own.has(nm0(n))&&!role&&!(M.get(k)&&M.get(k).z.has(z.id))&&!isPpl(n))return null;let g=M.get(k);if(!g)M.set(k,g={k,name:mainName(n),you:false,z:new Map()});if(you)g.you=true;let q=g.z.get(z.id);if(!q)g.z.set(z.id,q=mk());if(role&&q.role!=='creator')q.role=role;return q};
   for(const z of [...bizList(),...sharedBizList()])own.add(nm0(z.name));for(const b of S.books.values())own.add(nm0(b.name));
   for(const z of [...bizList(),...sharedBizList()].filter(canRunZ)){const R=bizPartnersOf(z),cn=z.shared?(R.find(m=>m.owner_name)||{}).owner_name||z.owner_name||(x=>/^(someone|the creator)$/.test(x)?'':x)(nameOf(z.owner)):SV.user?SV.user.name:'';put(cn,z,'creator',!z.shared);
     for(const m of R)put(m.member_id===me?(SV.user||{}).name||whoName(m):whoName(m),z,'partner',m.member_id===me)}
@@ -3091,12 +3092,12 @@ function drawSettings(){{const q=$('#sSel'),B=[...document.querySelectorAll('#sT
   }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Rezgari is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
       '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Rezgari from its new icon and sign in once more.</li></ol>')+
-      '<p>Rezgari website, version 1.50</p></div>'}
-  else if(DESK){el.innerHTML='<div class="sec"><h3>Rezgari for Windows</h3><p>You are using the Windows app, version 1.50. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
+      '<p>Rezgari website, version 1.51</p></div>'}
+  else if(DESK){el.innerHTML='<div class="sec"><h3>Rezgari for Windows</h3><p>You are using the Windows app, version 1.51. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
   else if(AND){const P=alPref(),st=AND.alertState?AND.alertState():'on',sw=(k,on,t,s)=>'<label class="li alsw"><span class="nm">'+t+'<small>'+s+'</small></span><input type="checkbox" data-al="'+k+'"'+(on?' checked':'')+(k!=='on'&&!P.on?' disabled':'')+'></label>';
     el.innerHTML=(AND.planAlerts?'<div class="sec"><h3>Health watch alerts</h3><div class="list">'+sw('on',P.on,'Alerts on this phone','At 9 AM, for red ones and any book that may run short. “Did it come?” at 6 PM.')+sw('or',P.or,'Other orange ones too',P.or?'On: they come at 9 AM too.':'Off: they wait in the app.')+sw('amt',P.amt,'Show amounts',P.amt?'On: anyone who sees your phone’s screen can read them.':'Off: amounts stay inside the app.')+'</div>'
       +(P.on&&st!=='on'?'<p class="pnote">Notifications are off for Rezgari on this phone, so no alert will show. <button type="button" class="tglink" id="alAsk">Turn them on</button></p>':'')
-      +'<p class="pnote">An alert uses the entries this phone had when you last opened Rezgari. A partner’s newer entries count once you open it.</p></div>':'')+'<div class="sec"><h3>Rezgari for Android</h3><p>You are using the installed Android app, version 1.50. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>';
+      +'<p class="pnote">An alert uses the entries this phone had when you last opened Rezgari. A partner’s newer entries count once you open it.</p></div>':'')+'<div class="sec"><h3>Rezgari for Android</h3><p>You are using the installed Android app, version 1.51. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>';
     for(const c of el.querySelectorAll('[data-al]'))c.onchange=()=>alSet({[c.dataset.al]:c.checked});if($('#alAsk'))$('#alAsk').onclick=()=>{AND.askAlerts();setTimeout(drawSettings,1500)}}
   else{
     const d=S.desktop;
@@ -4734,7 +4735,7 @@ function drawPe(){const M=pzModel(PE.z),had=PE.rows.map(r=>pk(r.n)),K=[...new Ma
 const peGrow=g=>{g.style.height='auto';g.style.height=Math.max(48,g.scrollHeight+2)+'px'};
 function peBuild(){const t=peTot(),M=pzModel(PE.z);if(t.bad)return {er:t.bad};const R=PE.rows.map((r,i)=>({n:r.n.trim(),u:r.u||'',w:t.W[i]})).filter(r=>r.n||r.w);if(R.some(r=>!r.n))return {er:'Type the name of every partner.'};if(!t.ok)return {er:PE.kd==='part'?'Type each partner\u2019s parts.':'The shares must add up to 100%. They add up to '+String(+(t.s/1e4).toFixed(4))+'% now.'};
   const P=R.filter(r=>r.w>0),k=P.map(r=>pk(r.n));if(new Set(k).size<k.length)return {er:'The same partner is there twice.'};
-  for(const r of P){const h=ownHit(r.n,bizBooks(PE.z.id)[0]);if(h&&h.how==='same')return {er:r.n+' is '+ownWhat(h)+'. A book or business can\u2019t be a partner here.'};const u=pzAccess(PE.z).find(x=>pk(x.n)===pk(r.n));if(u)r.u=u.u;else if(r.u&&pk(pzAcc(PE.z,r.u))!==pk(r.n)&&!M.P.has(pk(r.n)))r.u=''}
+  for(const r of P){const h=ownHit(r.n,bizBooks(PE.z.id)[0]);if(h&&h.how==='same'&&!(r.u||pzAccess(PE.z).some(x=>pk(x.n)===pk(r.n))||M.P.has(pk(r.n))||isPpl(r.n)))return {er:r.n+' is also '+ownWhat(h)+'. Is '+r.n+' a person who shares the profit?',ask:r.n};const u=pzAccess(PE.z).find(x=>pk(x.n)===pk(r.n));if(u)r.u=u.u;else if(r.u&&pk(pzAcc(PE.z,r.u))!==pk(r.n)&&!M.P.has(pk(r.n)))r.u=''}
   const nc=!pzHasCreator(PE.z,P);
   const from=PE.all?'':$('#peD')?$('#peD').value||PE.from:PE.from;if(!PE.all&&!from)return {er:'Pick the date it applies from.'};const f=M.F[M.F.length-1];if(f&&from<=f.to)return {er:'The shares up to '+shortDay(f.to)+' are fixed. Pick '+shortDay(dNext(f.to))+' or later, or open that year again first.'};
   if(nc&&!pzPast(PE.z,from))return {er:pzNoShare(PE.z),nc:1};
@@ -4742,7 +4743,7 @@ function peBuild(){const t=peTot(),M=pzModel(PE.z);if(t.bad)return {er:t.bad};co
 function peDiff(){const el=$('#peX');if(!el||!PE)return;const b=peBuild(),M=pzModel(PE.z);if(b.nc){const c=pzCreator(PE.z),me=c.u===(myId()||''),can=me&&pzHandTo(PE.z).length;el.innerHTML='<div class="ptw"><b>'+esc(b.er)+'</b> '+(me?'To leave, hand it over to a partner first. They become its creator.':'To leave, they hand it over to a partner first.')+(can?'<button type="button" class="btn sm" data-pehand>Hand it over</button>':'')+'</div>';return}if(b.er||!M.first||M.now&&pzRatioLine(M.now.r)===pzRatioLine(b.r)&&b.r.from>=(M.now.r.from||'')){el.innerHTML='';return}el.innerHTML='<div class="txc"><b class="txh">'+(M.hasR?'What it changes today':'What each partner has left today')+'</b>'+pzDiffH(M,b.r,PE.rep)+'</div>'+pzOpenMoney(PE.z)}
 /* opening money saved as cash in counts as profit, so it would be divided. Say so before the first ratio */
 function pzOpenMoney(z){const E=bizBooks(z.id).flatMap(b=>ledger(b.id).arr).filter(e=>e.type==='in'&&!e.tx&&!e.cx&&/opening/i.test([e.party,e.note,e.cat].join(' ')));if(!E.length)return '';return '<div class="ptw"><b>'+money(r2(E.reduce((a,e)=>a+ +e.amt,0)))+' looks like opening money.</b> It is saved as cash in, so it counts as profit and is divided too. If a partner put it in, open the entry and change it to Capital put in.'+E.slice(0,2).map(e=>'<button type="button" class="btn sm" data-pzent="'+esc(e.id)+'">Open the entry of '+esc(shortDay(e.date))+'</button>').join('')+'</div>'}
-async function peSave(){const z=PE.z,b=peBuild(),er=m=>{$('#peE').textContent=m};if(b.er)return er(b.er);const M=pzModel(z),me=myId()||'',r=b.r,A=pzAccess(z).map(x=>x.u),old=(M.cur(r.from||M.first||today())||M.now||{r:{p:[]}}).r;
+async function peSave(){const z=PE.z,b=peBuild(),er=m=>{$('#peE').textContent=m};if(b.ask){$('#peE').innerHTML=esc(b.er)+' <button type="button" class="btn sm" data-peperson="'+esc(b.ask)+'">Yes, a person</button>';return}if(b.er)return er(b.er);const M=pzModel(z),me=myId()||'',r=b.r,A=pzAccess(z).map(x=>x.u),old=(M.cur(r.from||M.first||today())||M.now||{r:{p:[]}}).r;
   if(M.wait)return er('Another ratio is waiting for an answer.');const same=PE.rep?PE.rep:M.St.map(t=>t.r).find(q=>(q.from||'')===r.from);if(same&&pzRatioLine(same)===pzRatioLine(r)&&(same.from||'')===r.from)return er('This is the ratio it has now.');
   r.need=[...new Set([...r.p,...old.p,...(same?same.p:[])].map(x=>x.u).filter(u=>u&&u!==me&&A.includes(u)))];r.st=r.need.length?'wait':'ok';if(PE.rep)r.rep=PE.rep.id;$('#ped').close();const R=M.rec.R.map(q=>q.st==='no'&&q.by===me?{...q,seen:1}:q);
   if(r.st==='ok'&&PE.rep)for(const q of R)if(q.id===PE.rep.id)q.st='old';
@@ -5355,6 +5356,8 @@ const x150a=x150;x150=e=>SV.v150===false?{}:x150a(e);
 /* ---- 1.50: is the server on 1.50? Asked once before parties go up, so a party's other numbers aren't sent to a server that can't take them */
 {const u0=pushParties;pushParties=async function(){if(SV.v150===undefined&&SV.user&&SV.sb){const {error}=await SV.sb.rpc('cb_party_more_list');if(!error)SV.v150=true;else if(no149(error))SV.v150=false}const P=S.settings.pdet||{};for(const d of Object.values(P)){if(!d)continue;if(SV.v150===false&&d.phx&&d.phx.length)d.phw=1;else if(SV.v150===true&&d.phw){d.p9=1;delete d.phw}}return u0.apply(this,arguments)}}
 
+/* 1.51: "Yes, a person" in the ratio window */
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-peperson]');if(!t)return;const k=pk0(t.dataset.peperson);(S.settings.ppl=S.settings.ppl||[]).includes(k)||S.settings.ppl.push(k);saveLocal();$('#peE').textContent='';peSave()});
 /* ---------- website: tip, back swipe, keyboard, offline copy ---------- */
 if(WEB){
   document.addEventListener('click',ev=>{const b=ev.target.closest('[data-hometip]');if(!b)return;try{localStorage.setItem('cb.homeTip','1')}catch(e){}setNote();
