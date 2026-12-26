@@ -493,7 +493,7 @@ body[data-page=book] .crumb{display:block}
 .bgh{margin:8px 2px 0;font-size:14px}.bgh .tglink{margin:0;padding:4px 0;min-height:36px;font-size:15px}.bgh b{color:var(--mute)}
 .mlr .nm{font-weight:800}.mlw{display:block;font-weight:600;font-size:14px;margin-top:3px}.mlw small{color:var(--mute);font-weight:500}
 #mlHome{justify-self:start}.mlhome{display:flex;gap:18px;flex-wrap:wrap}.mlseg{display:flex;gap:6px;margin:0 0 10px}.mlseg button{flex:1;padding:9px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font:inherit;font-weight:700}.mlseg button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.mlf{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-weight:700}.mlf select{flex:1}.rst{color:var(--in,#2a8a3e)!important;font-weight:700}#aOk:disabled{opacity:.45}
-/* 1.20: mother book */
+/* 1.20: main book */
 .carry .cfr{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:9px 12px}
 .carry .cfr .nm{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}.carry .cfr .nm small{display:block;font-weight:400;color:var(--mute);font-size:13px}
 .carry .cfr b{white-space:nowrap;font-weight:800}.carry b.neg{color:var(--out)}
@@ -658,6 +658,81 @@ dialog::backdrop{background:rgba(10,20,13,.55)}
 .pv b{text-align:right}
 @media(max-width:420px){.pv{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:2px 10px;text-align:left}.pv span{flex:1 1 auto;min-width:0}.pv b{margin-left:auto}}
 
+
+/* 1.49: every row and box grows with its text */
+.sugl,.ptick{display:block}.sugl{max-height:none;overflow:hidden}.sgs{max-height:264px;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain}
+.sugl .sgs button{display:block;width:100%;scroll-snap-align:start;line-height:1.35;padding:11px 14px}.sgs button:last-child{border-bottom:0}
+.sgm{display:flex;justify-content:space-between;gap:10px;padding:8px 14px;background:var(--surface2);border-top:1px solid var(--line);font-size:13px;font-weight:700;color:var(--ink)}
+.sgm[hidden]{display:none}.ptick .sgs{max-height:336px}.ptk{scroll-snap-align:start}
+.dh{box-shadow:0 8px 12px -10px rgba(16,40,24,.45)}.df{box-shadow:0 -8px 12px -10px rgba(16,40,24,.45)}
+/* names are never shortened */
+.t1,.pn b{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.bookpick>span,.bookpick span span,.bookpick small{overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}#bookName{display:block;-webkit-line-clamp:none}.bookpick small{line-height:1.25;margin-top:2px}
+/* amounts keep their width, and the words beside them wrap */
+.tdh>div{gap:12px}.tdh>div>span,.pce>span,.pwr>span{flex:1 1 0;min-width:0;overflow-wrap:anywhere}.tdh>div>b,.pce>b,.pwr>b{flex:none;overflow:visible;text-overflow:clip}
+.btn{white-space:normal;text-align:center;line-height:1.25;overflow-wrap:break-word;flex-shrink:0;max-width:100%}.bbook .btn,.li .btn{flex-shrink:0}.btn.sm{padding-top:6px;padding-bottom:6px}
+.tabs{flex-wrap:wrap;overflow:visible}.badge2{white-space:normal}.rm,.chip,.li .nm,.pr .nm,.dh h2,.err,.hint,.pnote{overflow-wrap:anywhere}
+.net .hwl span{color:#15120F}.net .hwl span em{color:#33413a}/* the warning under the balance was pale on pink in dark mode */
+/* one-line boxes for names and remarks grow to show all that is typed */
+textarea.grow{resize:none!important;overflow:hidden;line-height:1.4;field-sizing:content;min-height:48px!important}
+/* a choice box shows the whole name, and opens the app's own list */
+select.pkh{display:none!important}.pkb{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--bg);padding:10px 14px;font:inherit;font-size:16px;font-weight:400;color:var(--ink);text-align:left;line-height:1.35}
+.pkb>span{flex:1 1 0;min-width:0;overflow-wrap:anywhere}.pkb svg{flex:none}.sortby .pkb{width:max-content;flex:none;min-height:38px;border-radius:11px;padding:6px 10px;font-weight:600;font-size:14px;background:var(--surface)}.sortby .pkb>span{flex:none;white-space:nowrap}.filters .pkb{background:var(--surface);min-height:46px;font-size:15px;border-radius:12px;padding:8px 12px}
+.pkl{display:grid;gap:8px}.pkl .pko{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:11px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px;line-height:1.35;text-align:left}.pko>span{flex:1 1 0;min-width:0;overflow-wrap:anywhere}.pko i{flex:none;font-style:normal;font-weight:800;width:20px;text-align:center}.pko.on{border-color:var(--ink);font-weight:700}.pkg{margin:8px 2px 0;font-size:14px;font-weight:700;color:var(--mute)}
+
+/* parties */
+body[data-page=pty] .layout,body[data-page=pty] .dock{display:none}
+.ptyl{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:12px 16px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink);font:inherit;text-align:left}.ptyl>span{flex:1 1 0;min-width:0}.ptyl b{display:block;font:800 17px var(--fd)}.ptyl small{display:block;color:var(--mute);font-size:13.5px}.ptyl .kc,.pyr .kc{flex:none;font-size:22px;color:var(--mute)}
+.ptyl.due{background:#FFE9D2;border-color:#DD7A2B}.ptyl.due b,.ptyl.due .kc{color:#15120F}.ptyl.due small{color:#4a2f12}
+.pyh{margin:4px 0 0;color:var(--mute);font-size:14px}
+.pyc{border:1px solid var(--line);border-radius:18px;background:var(--surface);padding:14px 16px;display:grid;gap:10px}.pyc>h2{margin:0;font:800 18px var(--fd)}.pyc.due{border:2px solid #DD7A2B}.pyc>.pnote{margin:-4px 0 0}
+.pyg{margin:4px 0 0;font:700 14px var(--fb);color:var(--mute)}
+.rem{border:1px solid var(--line);border-radius:14px;background:var(--bg);padding:12px 14px;display:grid;gap:6px}.rem>b{font-weight:800;font-size:16px;overflow-wrap:anywhere}.rem small{display:block;color:var(--mute);font-size:13.5px;line-height:1.4}.rem .hbtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.wtx{font-weight:700;color:var(--ink)!important}.wtx.bad{color:#B3261E!important}:root[data-theme=dark] .wtx.bad{color:#FF9A8F!important}.pyc>.hbtn{display:flex}
+.pyt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.pyt button{border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);padding:10px 14px;text-align:left;font:inherit;font-size:14px;line-height:1.3}.pyt button b{display:block;font:800 22px var(--fd)}.pyt button[aria-pressed=true]{background:var(--sel);color:var(--selInk);border-color:var(--sel)}
+@media(min-width:700px){.pyt{grid-template-columns:repeat(4,minmax(0,1fr))}.pyl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}.pyl>.empty{grid-column:1/-1}.pyc .rems{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}}
+.rems{display:grid;gap:8px}
+.pyl{display:grid;gap:8px;align-items:start}.pyr{display:flex;align-items:center;gap:12px;width:100%;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);padding:12px 14px;font:inherit;text-align:left}.pyr>span:first-child{flex:1 1 0;min-width:0}.pyr b{display:block;font-weight:800;font-size:16px;line-height:1.3;overflow-wrap:anywhere}.pyr small{display:block;color:var(--mute);font-size:13.5px;line-height:1.45;overflow-wrap:anywhere}.pyr .no{color:var(--ink);font-weight:600;letter-spacing:.03em}
+.tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700;background:#E1F2E5;color:#13672E;margin-top:4px}.tag.pan{background:#E4E8E5;color:#2b322d}.tag.none{background:#15120F;color:#fff}.tag.later,.tag.ask{background:#FFE9D2;color:#7a3a05}
+:root[data-theme=dark] .tag.none{background:#F1F7F2;color:#15120F}
+.opt{display:flex;gap:12px;align-items:flex-start;width:100%;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);padding:11px 14px;font:inherit;text-align:left}.opts{display:grid;gap:8px}.opt i{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--mute);margin-top:2px}.opt.on{border:2px solid var(--ink);padding:10px 13px}.opt.on i{border:6px solid var(--ink)}.opt>span{flex:1 1 0;min-width:0}.opt b{display:block;font-weight:700;font-size:15.5px;line-height:1.35}.opt small{display:block;font-size:13px;color:var(--mute);line-height:1.4}
+.ptw.no{background:#FDECEA;border-color:#C62828;color:#8E1B1B}.ptw .hbtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.ptw .hbtn .btn{margin:0;display:inline-flex}.ptw b{font-weight:800}.ptw .btn:not(.pri){color:#15120F;background:#fff;border-color:#d9b9b5}
+.bzt{display:flex;flex-wrap:wrap;gap:8px}.bzt button{min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:7px 14px;font:inherit;font-size:14.5px;line-height:1.25;overflow-wrap:anywhere;max-width:100%;text-align:left}.bzt button.on{background:var(--sel);color:var(--selInk);border-color:var(--sel);font-weight:700}
+.pvr{display:grid;gap:0;border:1px solid var(--line);border-radius:16px;padding:4px 14px}.pvr>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;padding:9px 0;border-top:1px solid var(--line)}.pvr>div:first-child{border-top:0}.pvr span{color:var(--mute);font-size:14px}.pvr b{font-weight:700;margin-left:auto;text-align:right;overflow-wrap:anywhere;max-width:100%}
+.jn{display:grid;gap:10px}.jn .opt small b{display:inline;font-size:13px}
+
+/* own books and businesses */
+.pyc.own{border:2px solid var(--ink)}
+.ba{display:grid;gap:8px}.ba>div{border:1px solid var(--line);border-radius:14px;padding:10px 14px;display:grid;gap:2px}.ba>div>b{font-weight:800;overflow-wrap:anywhere}.ba>div>small{color:var(--mute);font-size:13.5px}
+.bal{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 14px;padding:6px 0;border-top:1px solid var(--line);font-size:14.5px}.bal span{color:var(--mute)}.bal b{margin-left:auto;font-weight:700;overflow-wrap:anywhere;text-align:right}.bal b s{color:var(--mute);font-weight:500;margin-right:6px}
+.bzid{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:14px;color:var(--mute);margin:-4px 0 0}.bzid b{color:var(--ink);font-weight:700;letter-spacing:.02em;overflow-wrap:anywhere}
+.chs{display:flex;flex-wrap:wrap;gap:8px}.chs button{min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:7px 14px;font:inherit;font-size:14.5px}.chs button.on{background:var(--sel);color:var(--selInk);border-color:var(--sel);font-weight:700}
+
+/* categories */
+#sd .dh{flex-wrap:wrap}.spick{flex:1 1 100%;margin:0}#sd #sTabs{display:none}
+@media(min-width:720px){.spick{display:none}#sd #sTabs{display:flex}}
+.ctbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+.ctg{margin:18px 0 8px;font:800 17px var(--fd);display:flex;align-items:center;gap:8px}.ctg i{width:12px;height:12px;border-radius:4px;background:var(--inFill,#4CD62B)}.ctg.o i{background:var(--outFill,#DD7A2B)}.ctg span{white-space:nowrap}.ctg small{font:600 13.5px var(--fb);color:var(--mute)}
+.ctl{display:grid;gap:8px}.ctr{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;background:var(--bg);padding:0 6px 0 0}.ctr>button.ctn{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:12px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;padding:11px 8px 11px 14px;min-height:52px}.ctn>span{flex:1 1 0;min-width:0;overflow-wrap:anywhere}.ctn b{display:block;font-weight:700;font-size:16px;line-height:1.3}.ctn small{display:block;color:var(--mute);font-size:13.5px;line-height:1.4}.ctn .kc{flex:none;font-size:22px;color:var(--mute)}
+.ctr .mv{flex:0 0 128px;display:flex;gap:4px}.mv button{flex:0 0 40px;width:40px;min-width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 17px var(--fb);padding:0;display:inline-flex;align-items:center;justify-content:center}.mv button:disabled{opacity:.35}.mv .hd{cursor:grab;touch-action:none}.ctr.drag{border-color:var(--ink);background:var(--surface2)}
+.sghd{padding:8px 14px;background:var(--surface2);color:var(--ink);font-size:13px;font-weight:700;border-bottom:1px solid var(--line);scroll-snap-align:start}
+
+/* party search: under the header, and it stays there */
+.pysr{position:sticky;top:var(--hh,64px);z-index:15;margin:0 -4px;padding:6px 4px 8px;background:var(--bg)}.pysr .srch{display:flex}.pysr .search{min-height:50px;padding-right:52px;border-width:1.5px;border-color:var(--mute)}.pysr .search::-webkit-search-cancel-button{display:none}.pysx{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:12px;background:var(--surface2);color:var(--ink);font:700 20px var(--fb);padding:0;display:flex;align-items:center;justify-content:center}.pysx[hidden]{display:none}
+.pyct{margin:0;font-weight:700;font-size:15px}.pyr mark,.pko mark{background:#FFE08A;color:#15120F;border-radius:4px;padding:0 1px}.pyno{border:1px solid var(--line);border-radius:18px;background:var(--surface);padding:18px 16px;display:grid;gap:12px}.pyno h2{margin:0;font:800 18px var(--fd);overflow-wrap:anywhere}.pyno p{margin:0;color:var(--mute)}.pyno .hbtn{display:flex;flex-wrap:wrap;gap:8px}
+#pyTop{display:grid;gap:16px}#pyTop[hidden]{display:none}
+
+.tag.bl{background:#B3261E;color:#fff}.pyr .tag+.tag{margin-left:6px}.sugl .sbl,.pko .sbl{display:block;font-size:13px;font-weight:700;color:#B3261E}:root[data-theme=dark] .sugl .sbl,:root[data-theme=dark] .pko .sbl{color:#FF9A8F}
+.pyt button.wd{grid-column:1/-1}@media(min-width:700px){.pyt button.wd{grid-column:auto}.pyt.five{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.pwa{display:grid;gap:8px}.pwa .pko{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:11px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px;line-height:1.35;text-align:left}.pwa .pko>.kc{flex:none;font-size:22px;color:var(--mute)}.pwa .pko.dan{color:#B3261E;border-color:#B3261E}:root[data-theme=dark] .pwa .pko.dan{color:#FF9A8F;border-color:#FF9A8F}.pwa small{display:block;color:var(--mute);font-size:13.5px;font-weight:400}
+.wl{margin:0;padding-left:18px;display:grid;gap:4px}
+
+.ptn{display:block;width:100%;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);padding:12px 14px;font:inherit;letter-spacing:normal;text-align:left}.ptn>b{display:block;font-weight:800;font-size:16px;line-height:1.3;overflow-wrap:anywhere}.ptn .pvr{margin-top:8px;padding:0;border:0;background:none}.ptn .tag{margin-top:4px}
+.tag.ptr{background:var(--ink);color:var(--surface)}.sugl .spt{display:block;font-size:13px;font-weight:600;color:var(--mute)}.pyh2{margin:0;font:800 18px var(--fd)}
+
+/* 1.49: every amount and name shows whole */
+.net b,.tot b,.ftot b,.tc b{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.filters select{text-overflow:clip}
 /* ---------- website: iPhone Safari ---------- */
 .wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 @media(min-width:720px){.wrap{padding-left:max(24px,env(safe-area-inset-left));padding-right:max(24px,env(safe-area-inset-right))}}
@@ -695,6 +770,7 @@ dialog{overscroll-behavior:contain}
 <section id="homeV" class="wrap pagev" hidden>
   <div class="ph"><h1>Your businesses</h1><div class="ptools"><button type="button" class="ib thm" id="thmBtn" aria-label="Switch to dark mode" title="Light or dark"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg></button><button type="button" class="ib ptb" data-print aria-label="Print this page" title="Print"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3.5h10V9M7 17H4.5V10.5a1.5 1.5 0 0 1 1.5-1.5h12a1.5 1.5 0 0 1 1.5 1.5V17H17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 14h10v6.5H7z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg></button><button type="button" class="ib ptb" data-calc aria-label="Open the calculator" title="Calculator"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 7h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><g fill="currentColor"><circle cx="8.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="15.5" cy="12" r="1.2"/><circle cx="8.5" cy="16.5" r="1.2"/><circle cx="12" cy="16.5" r="1.2"/><circle cx="15.5" cy="16.5" r="1.2"/></g></svg></button></div></div>
   <div><button type="button" class="btn pri" id="newBiz">+ New business</button></div>
+  <div id="pyHome"></div>
   <label class="sortby">Sort<select id="sortBiz" aria-label="Sort businesses"><option value="az">A to Z</option><option value="za">Z to A</option><option value="new">Latest first</option><option value="hi">Highest net balance</option><option value="lo">Lowest net balance</option></select></label>
   <div id="bizCards" class="bcards"></div>
   <div id="looseSec"></div>
@@ -705,6 +781,7 @@ dialog{overscroll-behavior:contain}
 <section id="bizV" class="wrap pagev" hidden>
   <div class="pbar"><button type="button" class="tglink bback" data-home>‹ All businesses</button><div class="ptools"><button type="button" class="ib ptb" data-print aria-label="Print this page" title="Print"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3.5h10V9M7 17H4.5V10.5a1.5 1.5 0 0 1 1.5-1.5h12a1.5 1.5 0 0 1 1.5 1.5V17H17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 14h10v6.5H7z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg></button><button type="button" class="ib ptb" data-calc aria-label="Open the calculator" title="Calculator"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 7h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><g fill="currentColor"><circle cx="8.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="15.5" cy="12" r="1.2"/><circle cx="8.5" cy="16.5" r="1.2"/><circle cx="12" cy="16.5" r="1.2"/><circle cx="15.5" cy="16.5" r="1.2"/></g></svg></button></div></div>
   <div class="ph"><h1 id="bizName">Business</h1><div class="phb"><button type="button" class="btn sm" id="bizRen">Rename</button><button type="button" class="btn sm dan" id="bizDel">Delete</button></div><small id="bizBy" class="bzby" hidden></small></div>
+  <div class="bzid" id="bzId" hidden></div>
   <button type="button" class="btn pri bznew" id="bizNewBook">+ New book</button>
   <div id="bzBar" class="clbar" hidden></div>
   <section class="hero bhero"><div class="hgrid">
@@ -713,10 +790,20 @@ dialog{overscroll-behavior:contain}
   </div>
   <div class="bzopts"><button type="button" class="tglink" id="bzMore" aria-expanded="false">Show cash in, cash out and targets</button><button type="button" class="tglink" id="bizBs">Balance sheet</button></div></section>
   <div id="hwBiz"></div>
+  <div id="pyBiz"></div>
   <div id="bizPpl" class="ppl bzppl" hidden></div>
   <div class="ph ph2"><h2>Books</h2><label class="sortby">Sort<select id="sortBooks" aria-label="Sort books"><option value="az">A to Z</option><option value="za">Z to A</option><option value="new">Latest first</option><option value="hi">Highest net balance</option><option value="lo">Lowest net balance</option></select></label><div class="phb"><button type="button" class="btn sm" id="bizMove" hidden>Add existing book</button><button type="button" class="btn sm" id="bizNewBook2">+ New book</button></div></div>
   <div id="bizBooks" class="bbooks"></div>
   <div id="bizLoans"></div>
+</section>
+<section id="ptyV" class="wrap pagev" hidden>
+  <div class="pbar"><button type="button" class="tglink bback" id="pyBack">‹ All businesses</button><div class="ptools"><button type="button" class="ib ptb" data-print aria-label="Print this page" title="Print"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3.5h10V9M7 17H4.5V10.5a1.5 1.5 0 0 1 1.5-1.5h12a1.5 1.5 0 0 1 1.5 1.5V17H17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 14h10v6.5H7z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg></button><button type="button" class="ib ptb" data-calc aria-label="Open the calculator" title="Calculator"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 7h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><g fill="currentColor"><circle cx="8.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="15.5" cy="12" r="1.2"/><circle cx="8.5" cy="16.5" r="1.2"/><circle cx="12" cy="16.5" r="1.2"/><circle cx="15.5" cy="16.5" r="1.2"/></g></svg></button></div></div>
+  <div class="ph"><h1>Parties</h1></div>
+  <p class="pyh" id="pySub"></p>
+  <div class="pysr" id="pySr"><div class="srch"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="2" fill="none"/><path d="M14 14l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="pyQ" class="search" type="search" enterkeyhint="search" autocomplete="off" placeholder="Name, GST number or PAN" aria-label="Search parties"><button type="button" class="pysx" id="pyX" aria-label="Clear the search" hidden>×</button></div></div>
+  <button type="button" class="btn pri" id="pyNew">+ Register a party</button>
+  <div id="pyTop"><div id="pyB" style="display:grid;gap:16px"></div></div>
+  <div id="pyL" class="pyl"></div>
 </section>
 <div class="wrap layout">
 <aside class="side">
@@ -787,10 +874,10 @@ dialog{overscroll-behavior:contain}
     <div class="row2"><label class="fl">Date<input id="eDate" type="date"></label><label class="fl">Time<input id="eTime" type="time"></label></div><div id="eUp" class="hint" hidden style="margin:-4px 0 0"></div>
     <label class="fl" id="eDueL" hidden>Pay by (optional)<input id="eDue" type="date"></label>
     <label class="fl" id="eBookL" hidden>Book<select id="eBook" class="inp"></select><small id="eBookH" style="margin:2px 0 0;color:var(--mute);font-size:13px"></small></label>
-    <label class="fl"><span id="ePartyL">Party name</span><input id="eParty" autocomplete="off" maxlength="80" placeholder="Who paid you, or whom you paid"></label>
-    <div id="ptB" hidden></div>
+    <label class="fl"><span id="ePartyL">Party name</span><textarea class="grow" rows="1" id="eParty" autocomplete="off" maxlength="80" placeholder="Who paid you, or whom you paid"></textarea></label>
+    <div id="ptPn" hidden></div><div id="ptB" hidden></div>
     <label class="fl">Remark<textarea id="eNote" maxlength="200" rows="2" placeholder="Item, bill number or other details"></textarea></label>
-    <label class="fl">Category<input id="eCat" autocomplete="off" maxlength="60" placeholder="Pick one or type a new one"></label>
+    <label class="fl">Category<textarea class="grow" rows="1" id="eCat" autocomplete="off" maxlength="60" placeholder="Pick one or type a new one"></textarea></label>
     <div class="fl"><span>Bill or photo</span><div class="att"><input id="eFile" type="file" accept="image/*,application/pdf" aria-label="Attach a bill"><div id="attPrev" class="att"></div></div></div>
     <div id="eErr" class="err" role="alert"></div><p id="eWho" class="pnote"></p><p id="eEd" class="pnote" hidden></p>
   </div>
@@ -838,7 +925,7 @@ dialog{overscroll-behavior:contain}
     <form id="pcW" novalidate hidden>
       <h3 class="pch" id="pcWT" style="margin:0">Add work</h3>
       <div class="row2"><label class="fl">Date<input id="pcWd" type="date"></label><label class="fl">Amount<input id="pcWa2" class="inp" inputmode="decimal" autocomplete="off" placeholder="For example 40000"></label></div>
-      <label class="fl">What was added<input id="pcWn" class="inp" maxlength="120" autocomplete="off" placeholder="For example Extra boundary wall"></label>
+      <label class="fl">What was added<textarea rows="1" id="pcWn" class="inp grow" maxlength="120" autocomplete="off" placeholder="For example Extra boundary wall"></textarea></label>
       <div id="pcWErr" class="err" role="alert"></div>
       <div class="pcb"><button type="submit" class="btn pri">Save</button><button type="button" class="btn dan" id="pcWRm">Remove</button><button type="button" class="btn" data-pccancel>Cancel</button></div>
     </form>
@@ -858,7 +945,7 @@ dialog{overscroll-behavior:contain}
     <label class="fl">Amount<input id="trAmt" class="inp" inputmode="decimal" autocomplete="off" placeholder="0"></label><button type="button" class="tglink calcl" data-calc="trAmt"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 7h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><g fill="currentColor"><circle cx="8.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="15.5" cy="12" r="1.2"/><circle cx="8.5" cy="16.5" r="1.2"/><circle cx="12" cy="16.5" r="1.2"/><circle cx="15.5" cy="16.5" r="1.2"/></g></svg> Calculator</button>
     <div class="row2"><label class="fl">Date<input id="trDate" type="date"></label><label class="fl">Time<input id="trTime" type="time"></label></div>
     <div class="fl"><span id="trML">Payment mode</span><div class="modes" id="trModes"></div></div>
-    <label class="fl">Remark<input id="trNote" class="inp" maxlength="200" autocomplete="off" placeholder="For example Short-term loan for site wages"></label>
+    <label class="fl">Remark<textarea rows="1" id="trNote" class="inp grow" maxlength="200" autocomplete="off" placeholder="For example Short-term loan for site wages"></textarea></label>
     <p class="hint" style="margin:0" id="trHint"></p>
     <div id="trErr" class="err" role="alert"></div>
   </div>
@@ -916,14 +1003,14 @@ dialog{overscroll-behavior:contain}
   <div class="dbody">
     <div class="seg" id="xlD"><button type="button" data-d="lr">I borrowed</button><button type="button" data-d="lg">I lent</button></div>
     <p id="xlP" style="margin:0;color:var(--mute);font-size:15px"></p>
-    <label class="fl" id="xlNL">Bank or person<input id="xlN" class="inp" maxlength="60" autocomplete="off" placeholder="Name"></label>
+    <label class="fl" id="xlNL">Bank or person<textarea rows="1" id="xlN" class="inp grow" maxlength="60" autocomplete="off" placeholder="Name"></textarea></label>
     <label class="fl"><span id="xlAL">Amount</span><input id="xlA" class="inp" inputmode="decimal" autocomplete="off" placeholder="0"></label>
     <label class="fl" id="xlIL"><span>Interest and charges in it</span><input id="xlI" class="inp" inputmode="decimal" autocomplete="off" placeholder="Leave empty if not known yet"></label>
     <div id="xlS" class="txc"></div>
     <div class="fl"><span>Payment mode</span><div class="modes" id="xlM"></div></div>
     <p id="xlW" class="ptw" hidden></p>
     <div class="row2"><label class="fl">Date<input id="xlDate" type="date"></label><label class="fl">Time<input id="xlTime" type="time"></label></div>
-    <label class="fl">Remark<input id="xlNote" class="inp" maxlength="200" autocomplete="off" placeholder="Optional"></label>
+    <label class="fl">Remark<textarea rows="1" id="xlNote" class="inp grow" maxlength="200" autocomplete="off" placeholder="Optional"></textarea></label>
     <p class="hint" id="xlH" style="margin:0"></p>
     <div id="xlE" class="err" role="alert"></div>
   </div>
@@ -940,7 +1027,7 @@ dialog{overscroll-behavior:contain}
     <div class="fl"><span id="tfM1L">Payment mode</span><div class="modes" id="tfM1"></div></div>
     <div class="fl" id="tfM2B"><span>Goes to</span><div class="modes" id="tfM2"></div></div>
     <div class="row2"><label class="fl">Date<input id="tfDate" type="date"></label><label class="fl">Time<input id="tfTime" type="time"></label></div>
-    <label class="fl">Remark<input id="tfNote" class="inp" maxlength="200" autocomplete="off" placeholder="Optional"></label>
+    <label class="fl">Remark<textarea rows="1" id="tfNote" class="inp grow" maxlength="200" autocomplete="off" placeholder="Optional"></textarea></label>
     <p class="hint" id="tfH" style="margin:0"></p>
     <div id="tfErr" class="err" role="alert"></div>
   </div>
@@ -1000,12 +1087,36 @@ dialog{overscroll-behavior:contain}
   </div>
 </dialog>
 
+<dialog id="prd"><form id="prF" novalidate>
+  <div class="dh"><h2 id="prT" tabindex="-1" autofocus></h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody"><label class="fl">Party name<textarea rows="1" class="inp grow" id="prN" maxlength="80" autocomplete="off" placeholder="As it is on their bill"></textarea></label><div id="prS"></div><div id="prB" class="ptc"></div><label class="fl">Phone number, optional<input class="inp" id="prPh" type="tel" inputmode="tel" maxlength="24" autocomplete="off" placeholder="10 digits"></label><p class="pnote" id="prPhM" style="margin:0">Only you and your partners see it.</p><div id="prZ"></div><div id="prE" class="err" role="alert"></div></div>
+  <div class="df"><button type="submit" value="next" class="btn" id="prNx" hidden>Save and fill the next one</button><button type="submit" value="ok" class="btn pri" id="prOk">Save</button></div>
+</form></dialog>
+<dialog id="pwd2"><div class="dh"><h2 id="pwT" tabindex="-1" autofocus></h2><button type="button" class="ib" data-close>Close</button></div><div class="dbody" id="pwB"></div></dialog>
+<dialog id="jnd"><form id="jnF" novalidate><div class="dh"><h2 id="jnT" tabindex="-1" autofocus>Join two names</h2><button type="button" class="ib" data-close>Close</button></div><div class="dbody" id="jnB"></div>
+  <div class="df" id="jnD"><button type="button" class="btn left" id="jnNo">Not the same party</button><button type="submit" class="btn pri">Join them</button></div></form></dialog>
+
+<dialog id="nbd"><form id="nbF" novalidate><div class="dh"><h2 id="nbT" tabindex="-1" autofocus>New business</h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dbody"><label class="fl" id="nbNl">Business name<textarea rows="1" class="inp grow" id="nbN" maxlength="60" autocomplete="off" placeholder="For example, one of your companies"></textarea></label>
+  <label class="fl">GST number, optional<input class="inp ptn" id="nbG" maxlength="15" autocomplete="off" autocapitalize="characters" placeholder="15 characters"></label>
+  <label class="fl">PAN, optional<input class="inp ptn" id="nbP" maxlength="10" autocomplete="off" autocapitalize="characters" placeholder="10 characters"></label>
+  <div id="nbM"></div><p class="pnote" id="nbH"></p><div id="nbE" class="err" role="alert"></div></div>
+  <div class="df"><button type="submit" class="btn pri" id="nbOk">Create</button></div></form></dialog>
+<dialog id="cod"><form id="coF" novalidate><div class="dh"><h2 tabindex="-1" autofocus>Correct this entry</h2><button type="button" class="ib" data-close>Close</button></div><div class="dbody" id="coB"></div>
+  <div class="df"><button type="submit" class="btn pri" id="coOk">Save</button></div></form></dialog>
+
+<dialog id="bld"><form id="blF" novalidate><div class="dh"><h2 id="blT" tabindex="-1" autofocus></h2><button type="button" class="ib" data-close>Close</button></div><div class="dbody" id="blB"></div>
+  <div class="df"><button type="submit" class="btn pri" id="blOk">Blacklist</button></div></form></dialog>
+<dialog id="ctd"><div class="dh"><h2 id="ctT" tabindex="-1" autofocus></h2><button type="button" class="ib" data-close>Close</button></div><div class="dbody" id="ctB"></div></dialog>
+
+<dialog id="pkd"><div class="dh"><h2 id="pkT" tabindex="-1" autofocus></h2><button type="button" class="ib" data-close>Close</button></div><div class="dbody"><div id="pkL" class="pkl"></div></div></dialog>
+
 <dialog id="sd">
-  <div class="dh"><h2 tabindex="-1" autofocus>Settings</h2><button type="button" class="ib" data-close>Close</button></div>
+  <div class="dh"><h2 tabindex="-1" autofocus>Settings</h2><button type="button" class="ib" data-close>Close</button><label class="spick"><select id="sSel" class="inp" aria-label="Settings"></select></label></div>
   <div class="dbody">
     <div class="stabs seg2" id="sTabs"><button data-s="acct" aria-pressed="false" id="acctTab" hidden>Account</button><button data-s="cats" aria-pressed="true">Categories</button><button data-s="modes" aria-pressed="false">Payment modes</button><button data-s="parties" aria-pressed="false">Parties</button><button data-s="backup" aria-pressed="false">Backup</button><button data-s="look" aria-pressed="false">Display</button><button data-s="install" aria-pressed="false">Install</button></div>
     <div id="sBody"></div>
-    <p class="sver" id="sVer">Rezgari version 1.48</p>
+    <p class="sver" id="sVer">Rezgari version 1.49</p>
   </div>
 </dialog>
 
