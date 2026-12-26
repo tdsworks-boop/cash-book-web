@@ -132,7 +132,7 @@ const x148=e=>{const t=e.tx||null,d=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v:null,
     gov:e.gov==='gst'||e.gov==='tds'?e.gov:null,cx:b(e.cx),held:b(e.held),ext:b(e.ext),lint:b(e.lint),hand:b(e.hand),gx:b(e.gx),up:b(e.up),exp:b(e.exp),later:b(e.later),
     was:d(e.was),mvd:+e.mvd>0?Math.round(+e.mvd):null,due:d(e.due),bill:s(e.bill,120),obk:s(e.obk,120),frm:s(e.frm,80),gm:d(e.gm),...(e.xbk?{xbk:s(e.xbk,120)}:{}),...x150(e)}};
 /* 1.50: one pair of bill boxes for every entry; the GST that waits (gw) and its release (rel); capital taken back (cr) */
-const x150=e=>{const g=e.gw||null,s=(v,n)=>v?String(v).slice(0,n):null,d=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v:null;return {inv:s(e.inv||g&&g.inv,30),invd:d(e.invd||g&&g.invd),gw_g:g?r2(+g.g||0):null,gw_gp:g?+g.gp||0:null,rel:Array.isArray(e.rel)&&e.rel.length?e.rel.map(x=>({e:String(x.e),g:r2(+x.g)})):null,cr:e.cr?true:null}};
+let x150=e=>{const g=e.gw||null,s=(v,n)=>v?String(v).slice(0,n):null,d=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v:null;return {inv:s(e.inv||g&&g.inv,30),invd:d(e.invd||g&&g.invd),gw_g:g?r2(+g.g||0):null,gw_gp:g?+g.gp||0:null,rel:Array.isArray(e.rel)&&e.rel.length?e.rel.map(x=>({e:String(x.e),g:r2(+x.g)})):null,cr:e.cr?true:null}};
 const f148=r=>{const o={};if(!('mode2' in r))return o;if(r.inv)o.inv=String(r.inv);if(r.invd)o.invd=r.invd;if(r.gw_g!=null)o.gw={g:+r.gw_g,gp:+r.gw_gp||0,inv:r.inv||'',invd:r.invd||r.date};if(Array.isArray(r.rel))o.rel=r.rel.map(x=>({e:x.e,g:+x.g}));if(r.cr)o.cr=true;if(r.as)o.vas=r.as;if(r.mode2)o.mode2=r.mode2;if(r.tx_b!=null||r.tx_g!=null||r.tx_t!=null)o.tx={b:+r.tx_b||0,g:+r.tx_g||0,t:+r.tx_t||0,gp:r.tx_gp!=null?+r.tx_gp:0,tp:r.tx_tp!=null?+r.tx_tp:0,k:r.tx_k||''};
   if(r.gov)o.gov=r.gov;for(const k of ['cx','held','ext','lint','hand','gx','up','exp','later'])if(r[k])o[k]=true;for(const k of ['was','due','bill','obk','frm','gm','xbk'])if(r[k])o[k]=String(r[k]).slice(0,120);if(+r.mvd>0)o.mvd=+r.mvd;return o};
 const fromB=(r,prev)=>({id:r.id,name:r.name,created:+r.created||0,owner:r.user_id,cby:r.created_by||(prev&&prev.cby)||'',closed:r.closed!==undefined?(r.closed||null):(prev&&prev.closed||null),biz:r.business!==undefined?(r.business||''):(prev&&prev.biz||''),tin:(r.recv_target!==undefined&&SV.tgtTable!==true)?(r.recv_target==null?null:+r.recv_target):(prev?prev.tin:null),tout:(r.exp_budget!==undefined&&SV.tgtTable!==true)?(r.exp_budget==null?null:+r.exp_budget):(prev?prev.tout:null)});
@@ -2190,8 +2190,8 @@ async function pullParties(){if(SV.noParties)return;const me=myId(),own=S.settin
   const seen=new Set();
   for(const r of data||[]){const bl={};for(const [z,b] of Object.entries(r.bl||{}))bl[z]={by:b.by||'',at:Date.parse(b.at)||0,why:b.why||''};
     const d={name:r.name,st:r.st||'',reg:!!r.reg,gst:r.gst||'',pan:r.pan||'',also:r.also||[],bz:r.biz||[],by:r.created_by||'',at:Date.parse(r.created_at)||0,upd:Date.parse(r.changed_at)||0,bl,own:r.owner,run:!!r.runs,
-      ...(r.st==='later'&&r.later_at?{lat:{by:r.later_by||'',at:Date.parse(r.later_at)}}:{}),...(r.runs?{ph:r.phone||'',phx:r.phones_more||[]}:{})};
-    if(r.owner===me){seen.add(r.pkey);const l=own[r.pkey];if(!l||!(l.pend||l.p9)){own[r.pkey]={...d,...(l&&l.why?{why:l.why}:{})};ch=true}}
+      ...(r.st==='later'&&r.later_at?{lat:{by:r.later_by||'',at:Date.parse(r.later_at)}}:{}),...(r.runs?{ph:r.phone||'',phx:'phones_more' in r?(r.phones_more||[]):((own[r.pkey]||x[r.pkey]||{}).phx||[])}:{})};
+    if(r.owner===me){seen.add(r.pkey);const l=own[r.pkey];if(!l||!(l.pend||l.p9)){own[r.pkey]={...d,...(l&&l.why?{why:l.why}:{}),...(l&&l.phw?{phw:1}:{})};ch=true}}
     else if(!x[r.pkey]||x[r.pkey].upd<d.upd)x[r.pkey]=d}
   /* a party deleted, renamed or joined on another device */
   for(const k of Object.keys(own))if(!seen.has(k)&&!own[k].pend&&!own[k].p9){delete own[k];ch=true}
@@ -5336,8 +5336,17 @@ document.addEventListener('click',ev=>{const t=s=>ev.target.closest(s);let q;
   if(e&&e.type==='out'&&e.gw&&!e.gov&&ED&&ED.id===e.id&&!ED.gp){ED.gp=+e.gw.gp||0;ED.gl=true;try{drawTx();drawPt()}catch(_){}}return r}}
 
 
+/* ---- 1.50 on a server still on 1.49 (the app is installed before the SQL is run): the 1.49 server has no columns for bill
+   numbers, GST that waits, its release or capital taken back. Entries without them go as before; entries with them wait on this
+   device and go once the server has 1.50. Nothing is dropped. */
+const n150e=e=>!!e&&!!(e.gw||e.rel||e.cr||e.inv||e.invd);
+{const p0=push;push=async function(){if(SV.v150===undefined&&SV.user&&SV.sb){const {error}=await SV.sb.rpc('cb_party_more_list');if(!error)SV.v150=true;else if(no149(error))SV.v150=false}
+  if(SV.v150!==false)return p0.apply(this,arguments);
+  const keep={};for(const [k,o] of Object.entries(SV.out))if(o.k==='e'&&n150e(S.entries.get(o.id)||o.row)){keep[k]=o;delete SV.out[k]}
+  try{return await p0.apply(this,arguments)}finally{Object.assign(SV.out,keep);saveOut()}}}
+const x150a=x150;x150=e=>SV.v150===false?{}:x150a(e);
 /* ---- 1.50: is the server on 1.50? Asked once before parties go up, so a party's other numbers aren't sent to a server that can't take them */
-{const u0=pushParties;pushParties=async function(){if(SV.v150===undefined&&SV.user&&SV.sb){const {error}=await SV.sb.rpc('cb_party_more_list');if(!error)SV.v150=true;else if(no149(error))SV.v150=false}return u0.apply(this,arguments)}}
+{const u0=pushParties;pushParties=async function(){if(SV.v150===undefined&&SV.user&&SV.sb){const {error}=await SV.sb.rpc('cb_party_more_list');if(!error)SV.v150=true;else if(no149(error))SV.v150=false}const P=S.settings.pdet||{};for(const d of Object.values(P)){if(!d)continue;if(SV.v150===false&&d.phx&&d.phx.length)d.phw=1;else if(SV.v150===true&&d.phw){d.p9=1;delete d.phw}}return u0.apply(this,arguments)}}
 
 /* ---------- website: tip, back swipe, keyboard, offline copy ---------- */
 if(WEB){
