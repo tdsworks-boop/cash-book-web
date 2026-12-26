@@ -174,12 +174,12 @@ async function push(){
       if(cur.length&&cur.length+x.length>400){out.push(cur);cur=[]}cur=cur.concat(x)}
     if(cur.length)out.push(cur);return out};
   const clean=r=>{let x=r;if(SV.noKind){const {kind,link,...y}=x;x=y}if(SV.noRev){const {rev,...y}=x;x=y}return x};
-  const REVS=new Map();
+  const REVS=new Map(),missed=new Set();
   const upE=async part0=>{let part=part0.map(clean);const go=()=>{const q=SV.sb.from('cb_entries').upsert(part,{onConflict:'user_id,id'});return typeof q.select==='function'?q.select(SV.noRev?'user_id,id':'user_id,id,rev'):q};
     let {data,error}=await go();
     if(error&&/kind|link/.test(error.message||'')&&!SV.noKind){SV.noKind=true;part=part0.map(clean);({data,error}=await go())}
     if(error&&/\brev\b/.test(error.message||'')&&!SV.noRev){SV.noRev=true;part=part0.map(clean);({data,error}=await go())}
-    if(!error&&Array.isArray(data))for(const r of data)if(+r.rev>0)REVS.set(r.user_id+'|'+r.id,+r.rev);
+    if(!error&&Array.isArray(data)){const got=new Set(data.map(r=>r.user_id+'|'+r.id));for(const r of part)if(!r.deleted&&!got.has(r.user_id+'|'+r.id))missed.add(r.user_id+'|'+r.id);for(const r of data)if(+r.rev>0)REVS.set(r.user_id+'|'+r.id,+r.rev)}
     return error||null};
   /* a refusal is the server's answer about these entries; anything else (no connection, an expired sign-in) is tried again later */
   const refusal=er=>!!(er&&er.code)&&!/^PGRST3|^08|^57|^53/.test(er.code)&&!/fetch|network|timeout|JWT/i.test(er.message||'');
@@ -226,8 +226,8 @@ async function push(){
     if(error&&/balance_sheets/.test(error.message||'')&&!SV.noBs){SV.noBs=true;({error}=await SV.sb.from('cb_settings').upsert({user_id:myId(),cats:s.cats,modes:s.modes,parties:s.parties,...(SV.noBiz?{}:{businesses:bizAll()})},{onConflict:'user_id'}))}
     if(error&&/businesses/.test(error.message||'')&&!SV.noBiz){SV.noBiz=true;({error}=await SV.sb.from('cb_settings').upsert({user_id:myId(),cats:s.cats,modes:s.modes,parties:s.parties},{onConflict:'user_id'}))}
     if(error)throw error}
-  for(const [e,ow] of done){if(failed.has(ow+'|'+e.id))continue;delete e.ans;if(sgMap().delete(e.id))sgSave();e.srv={o:ow,b:e.book,i:e.id};const rv=REVS.get(ow+'|'+e.id);if(rv)e.rev=rv;if(!e.by)e.by=myId()}
-  for(const [key,o] of items)if(SV.out[key]&&SV.out[key].v===o.v)delete SV.out[key];
+  for(const [e,ow] of done){if(failed.has(ow+'|'+e.id)||missed.has(ow+'|'+e.id))continue;delete e.ans;if(sgMap().delete(e.id))sgSave();e.srv={o:ow,b:e.book,i:e.id};const rv=REVS.get(ow+'|'+e.id);if(rv)e.rev=rv;if(!e.by)e.by=myId()}
+  const mis=new Set([...missed].map(x=>'e:'+x.slice(x.indexOf('|')+1)));for(const [key,o] of items)if(SV.out[key]&&SV.out[key].v===o.v&&!mis.has(key))delete SV.out[key];
   if(done.length)saveLocal();
   saveOut()}
 function applyRow(k,r){const map=k==='b'?S.books:S.entries,l=map.get(r.id);if(k==='b'&&r&&!r.deleted)SV.noClosed=!('closed' in r);
@@ -4759,10 +4759,10 @@ async function pzSeat(z,u,k){if(!u||!k)return;const c=pzRec(z);await pzPut(z,{R:
 /* ---- handing the business over: to a connected partner with a share, and only when they accept ---- */
 const pzHandTo=z=>{const M=pzModel(z),A=pzAccess(z).filter(x=>!x.own);return M.now?A.map(a=>{const p=[...M.P.values()].find(p=>p.u===a.u),s=p&&pzShareOf(M.now,p.k);return s&&s!=='0%'?{u:a.u,n:p.n,s}:null}).filter(Boolean):[]};
 async function pzHand(){const z=bizGet(PZ.z),L=pzHandTo(z);if(!L.length){toast('First connect a partner who has a share.');return}
-  const r=await ask({title:'Hand '+z.name+' over',text:'The partner you pick becomes its creator. Only they can delete it then, and it counts in their plan, not in yours.\n\nYou stay a partner with your share until the ratio is changed. Nothing changes until they accept.',select:L.map(x=>({v:x.u,t:x.n+', '+x.s})),ok:'Ask them'});if(!r||!r.s)return;
+  const r=await ask({title:'Hand '+z.name+' over',text:'The partner you pick becomes its creator. Only they can delete it then'+(window.__plans?', and it counts in their plan, not in yours':'')+'.\n\nYou stay a partner with your share until the ratio is changed. Nothing changes until they accept.',select:L.map(x=>({v:x.u,t:x.n+', '+x.s})),ok:'Ask them'});if(!r||!r.s)return;
   await pzPut(z,{H:{to:r.s,by:myId()||'',at:Date.now()}},'Asked '+pzAcc(z,r.s)+' to take '+z.name+' over');PZ.v='';render();toast('Sent to '+pzAcc(z,r.s))}
 function pzHandH(M){const z=M.z,h=M.rec.H,me=myId()||'';if(!h||!pzAccess(z).some(x=>x.u===h.to))return '';const p=[...M.P.values()].find(p=>p.u===h.to),s=p&&M.now?pzShareOf(M.now,p.k):'';
-  return h.to===me?'<section class="pyc due"><h2>'+esc(nameOf(h.by))+' wants to hand '+esc(z.name)+' over to you</h2><p class="pnote">You become its creator. Only you can delete it then, and it counts in your own plan. Your share stays '+s+'.</p>'+hb(['data-pzhy','Take it over','pri'],['data-pzhn','Not now'])+'</section>'
+  return h.to===me?'<section class="pyc due"><h2>'+esc(nameOf(h.by))+' wants to hand '+esc(z.name)+' over to you</h2><p class="pnote">You become its creator. Only you can delete it then'+(window.__plans?', and it counts in your own plan':'')+'. Your share stays '+s+'.</p>'+hb(['data-pzhy','Take it over','pri'],['data-pzhn','Not now'])+'</section>'
    :'<section class="pyc due"><h2>Waiting for '+esc(pzAcc(z,h.to))+' to take it over</h2><p class="pnote">Until then you are its creator, and nothing changes.</p>'+(h.by===me?hb(['data-pzhb','Take it back']):'')+'</section>'}
 /* ---- paying out profit to all partners in one go ---- */
 function openPo(){const z=bizGet(PZ.z),M=pzModel(z),B=bizBooks(z.id).filter(bookWritable).sort((a,b)=>isMother(b)-isMother(a)||a.name.localeCompare(b.name));if(!B.length||!M.now)return;PO1={z,B,bk:(B.find(b=>ledger(b.id).end>0)||B[0]).id,amt:'',how:'ratio',mode:allModes().find(isBank)||allModes()[0]||'',date:today(),ed:{}};$('#poE').textContent='';drawPo();$('#pod').showModal()}
@@ -5317,9 +5317,16 @@ const pzCall=async(fn,a)=>{const {data,error}=await SV.sb.rpc(fn,a);if(error)thr
 {const s0=pzSeat;pzSeat=async function(z,u,k){if(!SV.user||!SV.sb||PZS.on===false)return s0.apply(this,arguments);if(!u||!k)return;const x=pzRec(z).R.flatMap(r=>r.p).find(q=>pk(q.n)===k||pk(q.n)===pk(k));
    try{await pzCall('cb_pz_seat',{p_owner:pzOwnerOf(z),p_biz:zBid(z),p_name:x?x.n:k,p_user:u})}catch(e){toast(srvMsg(e))}await pullPz()}}
 /* a business this person handed over: what this device still has to send goes to the new creator, never to the old copy */
-async function handedOver(){if(!SV.user||!SV.sb)return;const {data,error}=await SV.sb.from('cb_settings').select('businesses').eq('user_id',myId()).maybeSingle();if(error||!data)return;
-  for(const z of data.businesses||[]){if(!z||!z.del||!z.to)continue;let n=0;for(const b of S.books.values())if(mine(b)&&(b.biz===z.id||b.id==='mb-'+z.id)){b.owner=z.to;n++}
-    if(n){S.settings.biz=mergeBiz(bizAll(),[{...(bizAll().find(x=>x.id===z.id)||z),del:true,to:z.to,upd:Date.now()}]);saveLocal()}}}
+async function handedOver(){if(!SV.user||!SV.sb)return;const {data,error}=await SV.sb.rpc('cb_hand_moved');if(error||!data||!data.length)return;const me=myId();
+  const to=new Map(),bz=new Map();for(const r of data){to.set(r.old_+'|'+r.book,r.now_);bz.set(r.old_+'|'+r.biz,r.now_)}let n=0;
+  const nx=(o,bk,z)=>to.get(o+'|'+bk)||(z&&bz.get(o+'|'+z));
+  for(const b of S.books.values()){const o=ownerOf(b),w=nx(o,b.id,b.biz);if(!w||w===o)continue;if(w===me)delete b.owner;else b.owner=w;n++;
+    for(const e of S.entries.values())if(e.book===b.id&&e.srv&&e.srv.o===o)e.srv.o=w}
+  for(const x of Object.values(SV.out)){const r=x.row;if(r&&r.srv&&r.srv.o){const w=nx(r.srv.o,r.srv.b||r.book);if(w&&w!==r.srv.o){r.srv.o=w;n++}}}
+  if(!n)return;
+  {const {data:bm,error:e2}=await SV.sb.from('cb_biz_members').select('*');if(!e2&&bm){S.bizMem=bm;try{localStorage.setItem(uk('bmem'),JSON.stringify(bm))}catch(e){}}}
+  const st=await SV.sb.from('cb_settings').select('businesses').eq('user_id',me).maybeSingle();
+  if(st.data)S.settings.biz=mergeBiz(bizAll(),(st.data.businesses||[]));saveLocal();saveOut()}
 {const p0=push;push=async function(){if(Object.keys(SV.out).length)await handedOver().catch(()=>{});return p0.apply(this,arguments)}}
 
 
