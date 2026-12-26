@@ -234,7 +234,7 @@ function applyRow(k,r){const map=k==='b'?S.books:S.entries,l=map.get(r.id);if(k=
   if(SV.out[k+':'+r.id])return false;
   if(k==='e'&&heldMap().has(r.id)){const x=heldMap().get(r.id);x.sv={rev:+r.rev||0,del:!!r.deleted};saveHeld();if(x.code==='srv148'||!x.e)return false}
   const lo=l?(k==='b'?ownerOf(l):(l.srv&&l.srv.o)):null;
-  if(r.deleted){if(l&&(!lo||lo===r.user_id)){if(k==='b')dropBookLocal(r.id);else map.delete(r.id);return true}return false}
+  if(r.deleted){if(l&&(!lo||lo===r.user_id||(k==='e'&&S.books.has(l.book)&&ownerOf(S.books.get(l.book))===r.user_id))){if(k==='b')dropBookLocal(r.id);else map.delete(r.id);return true}return false}
   if(k==='e'&&l&&l.srv&&l.srv.o&&l.srv.o!==r.user_id&&S.books.has(l.book)&&ownerOf(S.books.get(l.book))===l.srv.o)return false;
   map.set(r.id,k==='b'?fromB(r,l):fromE(r));return true}
 function dropBookLocal(id){S.books.delete(id);for(const [eid,e] of [...S.entries])if(e.book===id){S.entries.delete(eid);delete SV.out['e:'+eid]}delete SV.out['b:'+id];for(const k of [...S.ptg.keys()])if(k.startsWith(id+'|')){S.ptg.delete(k);delete SV.out['p:'+k]}}
