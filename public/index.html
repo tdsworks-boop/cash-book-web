@@ -886,6 +886,33 @@ body[data-page=prt] .layout,body[data-page=prt] .dock{display:none}#pzB{display:
 #ed .ptw{margin-top:10px}#ed .ptw+.ptw{margin-top:10px}#ptB>.ptw:first-child{margin-top:0}#crN{margin-top:8px}#crN:empty{display:none}
 .spl .li.kk{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}.spl .li.kk .nm{flex:1;min-width:0}.spl .li.kk .kc{flex:none}
 .phr{align-items:flex-start}.phr>div{padding-top:3px}.phr b{line-height:38px}.phr button{min-height:44px;align-self:flex-start}
+.cfn{border-radius:12px;padding:12px 14px;margin:6px 0 4px;line-height:1.45;font-size:14px;border:1px solid}
+.cfn.ok{background:color-mix(in srgb,#22c55e 14%,transparent);border-color:color-mix(in srgb,#22c55e 55%,transparent)}
+.cfn.warn{background:color-mix(in srgb,#f59e0b 14%,transparent);border-color:color-mix(in srgb,#f59e0b 60%,transparent)}
+.cfb{margin-top:14px}.cfh{margin-top:12px;font-size:13.5px;line-height:1.45}.cfh summary{font-weight:600;cursor:pointer}.cfh ul{margin:8px 0 0 18px;padding:0}.cfh li{margin:4px 0}
+.gwh .tt.neg b,.gwh .neg{color:var(--bad,#c62828)} #eAv.bad{color:var(--bad,#c62828);font-weight:600} #gkG{margin:6px 0 0}
+.rsrow{display:flex;align-items:center;gap:10px;justify-content:space-between}.rsrow .nm{display:flex;flex-direction:column;min-width:0}.rsrow .nm small{color:var(--muted,#5d6b62);white-space:normal}.rcadd{width:100%;margin-top:12px}.rcb{margin-top:14px}.rcbk{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.drw{margin-top:10px}.drw p{margin:4px 0 0}
+.cvtop{margin:0 0 10px}.cvw span{opacity:.85}
+dialog.sgk .df{display:none}
+
+.vsw{margin:0 0 14px}.vsw small{display:block;margin-top:6px}
+.vdetb{display:block;margin-top:10px}.vsimple .vdetb{display:block}.vfull .vdetb{display:none}
+.vsimple:not(.vdet) .hero .hgrid>div:nth-child(2),.vsimple:not(.vdet) #mdBox,.vsimple:not(.vdet) #tdH,.vsimple:not(.vdet) .hero #rangeLbl{display:none!important}
+.vsimple:not(.vdet) #list .ent .chip:not(.vk),.vsimple:not(.vdet) #list .ent .rm{display:none!important}
+.vearly{width:100%;margin:12px 0}
+.vsimple #ef:not(.vmore) .seg,.vsimple #ef:not(.vmore) label:has(#eNote),.vsimple #ef:not(.vmore) label:has(#eCat),.vsimple #ef:not(.vmore) .fl:has(#eFile),.vsimple #ef:not(.vmore) label:has(#eTime){display:none!important}
+.vsimple #ef:not(.vmore) .row2{grid-template-columns:1fr}
+.vsimple #ef .dbody{display:flex;flex-direction:column}
+.vsimple #ef .dbody>*{order:5}
+.vsimple #ef .dbody>.seg,.vsimple #ef .dbody>#toTr,.vsimple #ef .dbody>.hint,.vsimple #ef .dbody>#opHint,.vsimple #ef .dbody>#capHint,.vsimple #ef .dbody>#gvH,.vsimple #ef .dbody>#wdHint{order:0}
+.vsimple #ef .dbody>label:has(#eAmt),.vsimple #ef .dbody>.calcl,.vsimple #ef .dbody>#calc,.vsimple #ef .dbody>#eAv{order:1}
+.vsimple #ef .dbody>label:has(#eParty),.vsimple #ef .dbody>#vPr,.vsimple #ef .dbody>.sugl[data-for=eParty],.vsimple #ef .dbody>#vSame,.vsimple #ef .dbody>#ptPn,.vsimple #ef .dbody>#ptB{order:2}
+.vsimple #ef .dbody>.fl:has(#eModes),.vsimple #ef .dbody>#txB,.vsimple #ef .dbody>#eBud{order:3}
+.vsimple #ef .dbody>.row2,.vsimple #ef .dbody>#eUp,.vsimple #ef .dbody>#eDueL,.vsimple #ef .dbody>#eBookL{order:4}
+.vsimple #ef .dbody>#vMore{order:6}.vsimple #ef .dbody>#eErr,.vsimple #ef .dbody>#eWho,.vsimple #ef .dbody>#eEd{order:8}
+.vfull #vMore,.vfull #vPr{display:none}.vmoreb{margin:4px 0 10px;align-self:flex-start}.vpr{margin:-4px 0 8px}.vsame{margin:-4px 0 8px}
+
 /* ---------- website: iPhone Safari ---------- */
 .wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 @media(min-width:720px){.wrap{padding-left:max(24px,env(safe-area-inset-left));padding-right:max(24px,env(safe-area-inset-right))}}
@@ -1076,7 +1103,7 @@ dialog{overscroll-behavior:contain}
     <div class="pcb" id="pcOwn"><button type="button" class="btn" id="pcEd">Set principal work value</button><button type="button" class="btn" id="pcWa">+ Add work</button></div>
     <form id="pcF" novalidate hidden>
       <div class="seg" id="pcK"><button type="button" data-k="pay" class="out">I pay them</button><button type="button" data-k="get" class="in">They pay me</button></div>
-      <label class="fl">Principal work value<input id="pcA" class="inp" inputmode="decimal" autocomplete="off" placeholder="For example 250000"></label>
+      <label class="fl">Principal work value, before GST<input id="pcA" class="inp" inputmode="decimal" autocomplete="off" placeholder="For example 250000"></label>
       <div id="pcNote" class="hint" style="margin:0"></div>
       <div id="pcErr" class="err" role="alert"></div>
       <div class="pcb"><button type="submit" class="btn pri">Save</button><button type="button" class="btn" data-pccancel>Cancel</button></div>
@@ -1277,7 +1304,7 @@ dialog{overscroll-behavior:contain}
   <div class="dbody">
     <div class="stabs seg2" id="sTabs"><button data-s="acct" aria-pressed="false" id="acctTab" hidden>Account</button><button data-s="cats" aria-pressed="true">Categories</button><button data-s="modes" aria-pressed="false">Payment modes</button><button data-s="parties" aria-pressed="false">Parties</button><button data-s="backup" aria-pressed="false">Backup</button><button data-s="look" aria-pressed="false">Display</button><button data-s="install" aria-pressed="false">Install</button></div>
     <div id="sBody"></div>
-    <p class="sver" id="sVer">Rezgari version 1.51</p>
+    <p class="sver" id="sVer">Rezgari version 1.52</p>
   </div>
 </dialog>
 

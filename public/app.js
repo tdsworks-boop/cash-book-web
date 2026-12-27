@@ -124,7 +124,7 @@ const myId=()=>SV.user&&SV.user.id;
 const ownerOf=b=>(b&&b.owner)||myId();
 const mine=b=>!b||!b.owner||b.owner===myId();
 const bRow=(b,del)=>{const r={user_id:ownerOf(b),id:String(b.id),name:String(bStore(b)||'Book').slice(0,60),created:Math.round(+b.created)||null,deleted:!!del};if(!SV.noBiz)r.business=b.biz?String(b.biz).slice(0,40):null;if(!SV.noClosed&&b.closed)r.closed=b.closed;else if(!SV.noClosed)r.closed=null;if(!SV.noTargets&&SV.tgtTable!==true){r.recv_target=+b.tin>0?r2(+b.tin):null;r.exp_budget=+b.tout>0?r2(+b.tout):null}return r};
-const KINDS=['wd','lg','lr','rp','rr','ct','ci','cp','mi','mo','mm'];
+const KINDS=['wd','lg','lr','rp','rr','ct','ci','cp','mi','mo','mm','cv','wo','tc','tr'];
 const eRow=(e,del,owner)=>({...(SV.noKind?{}:{kind:KINDS.includes(e.type)&&(SV.n148||!['cp','mi','mo','mm'].includes(e.type))?e.type:'',link:String(e.link||'')}),user_id:owner,id:String(e.id),book:String(e.book||''),type:isIn(e.type)?'in':'out',amt:Math.max(0,r2(+e.amt||0)),date:/^\d{4}-\d{2}-\d{2}$/.test(e.date)?e.date:ymd(new Date()),time:String(e.time||''),party:String(e.party||'').slice(0,80),note:String(e.note||'').slice(0,200),cat:String(e.cat||'').slice(0,80),mode:String(e.mode||'').slice(0,80),att:String(e.att||''),att_type:String(e.attType||''),created:Math.round(+e.created)||null,updated:Math.round(+e.updated)||null,deleted:!!del,...(SV.noRev?{}:{rev:+e.rev>0?Math.round(+e.rev):null}),...(SV.n148?x148(e):{})});
 /* 1.48: the new fields, all optional on the server; empty ones are sent as null so a field can be cleared */
 const x148=e=>{const t=e.tx||null,d=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v:null,s=(v,n)=>v?String(v).slice(0,n):null,b=v=>v?true:null;
@@ -133,10 +133,10 @@ const x148=e=>{const t=e.tx||null,d=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v:null,
     was:d(e.was),mvd:+e.mvd>0?Math.round(+e.mvd):null,due:d(e.due),bill:s(e.bill,120),obk:s(e.obk,120),frm:s(e.frm,80),gm:d(e.gm),...(e.xbk?{xbk:s(e.xbk,120)}:{}),...x150(e)}};
 /* 1.50: one pair of bill boxes for every entry; the GST that waits (gw) and its release (rel); capital taken back (cr) */
 let x150=e=>{const g=e.gw||null,s=(v,n)=>v?String(v).slice(0,n):null,d=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v:null;return {inv:s(e.inv||g&&g.inv,30),invd:d(e.invd||g&&g.invd),gw_g:g?r2(+g.g||0):null,gw_gp:g?+g.gp||0:null,rel:Array.isArray(e.rel)&&e.rel.length?e.rel.map(x=>({e:String(x.e),g:r2(+x.g)})):null,cr:e.cr?true:null}};
-const f148=r=>{const o={};if(!('mode2' in r))return o;if(r.inv)o.inv=String(r.inv);if(r.invd)o.invd=r.invd;if(r.gw_g!=null)o.gw={g:+r.gw_g,gp:+r.gw_gp||0,inv:r.inv||'',invd:r.invd||r.date};if(Array.isArray(r.rel))o.rel=r.rel.map(x=>({e:x.e,g:+x.g}));if(r.cr)o.cr=true;if(r.as)o.vas=r.as;if(r.mode2)o.mode2=r.mode2;if(r.tx_b!=null||r.tx_g!=null||r.tx_t!=null)o.tx={b:+r.tx_b||0,g:+r.tx_g||0,t:+r.tx_t||0,gp:r.tx_gp!=null?+r.tx_gp:0,tp:r.tx_tp!=null?+r.tx_tp:0,k:r.tx_k||''};
+const f148=r=>{const o={};if(r.x&&typeof r.x==='object'&&!Array.isArray(r.x))o.x=r.x;if(!('mode2' in r))return o;if(r.inv)o.inv=String(r.inv);if(r.invd)o.invd=r.invd;if(r.gw_g!=null)o.gw={g:+r.gw_g,gp:+r.gw_gp||0,inv:r.inv||'',invd:r.invd||r.date};if(Array.isArray(r.rel))o.rel=r.rel.map(x=>({e:x.e,g:+x.g}));if(r.cr)o.cr=true;if(r.as)o.vas=r.as;if(r.mode2)o.mode2=r.mode2;if(r.tx_b!=null||r.tx_g!=null||r.tx_t!=null)o.tx={b:+r.tx_b||0,g:+r.tx_g||0,t:+r.tx_t||0,gp:r.tx_gp!=null?+r.tx_gp:0,tp:r.tx_tp!=null?+r.tx_tp:0,k:r.tx_k||''};
   if(r.gov)o.gov=r.gov;for(const k of ['cx','held','ext','lint','hand','gx','up','exp','later'])if(r[k])o[k]=true;for(const k of ['was','due','bill','obk','frm','gm','xbk'])if(r[k])o[k]=String(r[k]).slice(0,120);if(+r.mvd>0)o.mvd=+r.mvd;return o};
 const fromB=(r,prev)=>({id:r.id,name:r.name,created:+r.created||0,owner:r.user_id,cby:r.created_by||(prev&&prev.cby)||'',closed:r.closed!==undefined?(r.closed||null):(prev&&prev.closed||null),biz:r.business!==undefined?(r.business||''):(prev&&prev.biz||''),tin:(r.recv_target!==undefined&&SV.tgtTable!==true)?(r.recv_target==null?null:+r.recv_target):(prev?prev.tin:null),tout:(r.exp_budget!==undefined&&SV.tgtTable!==true)?(r.exp_budget==null?null:+r.exp_budget):(prev?prev.tout:null)});
-const fromE=r=>({...f148(r),id:r.id,book:r.book,type:['wd','lg','rp','ct','mo','mm'].includes(r.kind)&&r.type==='out'||['lr','rr','ci','cp','mi'].includes(r.kind)&&r.type==='in'?r.kind:r.type,link:r.link||'',amt:+r.amt,date:r.date,time:r.time||'',party:r.party||'',note:r.note||'',cat:r.cat||'',mode:r.mode||'',att:r.att||'',attType:r.att_type||'',created:+r.created||0,updated:+r.updated||0,rev:+r.rev||0,by:r.created_by||r.user_id||'',srv:{o:r.user_id,b:r.book,i:r.id}});
+const fromE=r=>({...f148(r),id:r.id,book:r.book,type:['wd','lg','rp','ct','mo','mm','wo'].includes(r.kind)&&r.type==='out'||['lr','rr','ci','cp','mi','cv','tc','tr'].includes(r.kind)&&r.type==='in'?r.kind:r.type,link:r.link||'',amt:+r.amt,date:r.date,time:r.time||'',party:r.party||'',note:r.note||'',cat:r.cat||'',mode:r.mode||'',att:r.att||'',attType:r.att_type||'',created:+r.created||0,updated:+r.updated||0,rev:+r.rev||0,by:r.created_by||r.user_id||'',srv:{o:r.user_id,b:r.book,i:r.id}});
 function entryOwner(e){const b=S.books.get(e.book);if(b)return ownerOf(b);return (e.srv&&e.srv.i===e.id&&e.srv.o)||myId()}
 const cleanAdds=a=>(Array.isArray(a)?a:[]).filter(x=>x&&+x.amt>0).slice(0,300).map(x=>({id:String(x.id||newId()).slice(0,40),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:'',amt:r2(+x.amt),note:String(x.note||'').slice(0,120)}));
 const needs148=e=>!!e&&(!!(e.gw||e.rel||e.cr||e.inv||e.invd)||['cp','mi','mo','mm'].includes(e.type)||!!(e.mode2||e.tx||e.gov||e.cx||e.held||e.ext||e.lint||e.hand||e.gx||e.up||e.exp||e.later||e.due||e.bill));
@@ -300,7 +300,9 @@ function negText(bad,what){if(!bad.length)return '';const x=bad[0],b=x.b;
   return (what?what+' would take ':'This would take ')+b.name+' below \u20b90'+(x.at?' on '+shortDay(x.at):'')+': it would be short by '+money(x.short)+'. Nothing was saved.'+(bad.length>1?' '+bad.slice(1).map(y=>y.b.name).join(', ')+' would go below \u20b90 too.':'')}
 /* planned expense budget (user, Dec 25, changed 2:50 PM): never refuse, only show how far over the plan a cash out goes */
 function budOver(bookId,amtNew,oldE){const b=S.books.get(bookId);if(!b||!(+b.tout>0))return 0;
-  const sp=r2((byBook().get(bookId)||[]).reduce((t,e)=>t+(e.type==='out'&&!isUp(e)&&!(oldE&&e.id===oldE.id)?eamt(e):0),0));return r2(sp+amtNew-+b.tout)}
+  return r2(budSpent(bookId,oldE)+amtNew-+b.tout)}
+/* what the book page counts as spent: the basic amount of each cash out, payments to the government left out (txSum's bo) */
+function budSpent(bookId,oldE){return r2((byBook().get(bookId)||[]).reduce((t,e)=>t+(e.type==='out'&&!e.gov&&!isUp(e)&&!(oldE&&e.id===oldE.id)?(e.cx?-1:1)*(e.tx?+e.tx.b:+e.amt):0),0))}
 /* editing, moving or deleting a receipt whose GST is already used */
 /* an entry added, corrected or deleted in a month whose GST is already paid */
 async function gstPaidAsk(b,ch){const z=b&&bizOf(b);if(!b||(z?!canRunZ(z):!mine(b)))return true;const g=e=>e&&e.tx&&!isUp(e)&&!e.later?e.tx.g:0,cur=today().slice(0,7),mo=[...new Set(ch.flatMap(c=>[c.o,c.n]).filter(g).map(e=>e.date.slice(0,7)))].filter(m=>m<cur).sort();if(!mo.length)return true;
@@ -594,7 +596,7 @@ async function svStart(){
   const c=svCfg();if(!c)return false;
   try{await lib('lib/supabase.js')}catch(e){return false}
   if(!window.supabase||!window.supabase.createClient)return false;
-  SV.sb=window.supabase.createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'implicit',storageKey:'cb.auth'},global:{headers:{'x-cb-ver':'1.51'}}});
+  SV.sb=window.supabase.createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'implicit',storageKey:'cb.auth'},global:{headers:{'x-cb-ver':'1.52'}}});
   SV.sb.auth.onAuthStateChange((ev,ses)=>{
     if(ev==='SIGNED_OUT'&&SV.user&&!SV.manualOut){SV.err='You were signed out. Sign in again to keep syncing.';drawSync()}
     if(ev==='USER_UPDATED'&&ses&&SV.user){SV.user.name=(ses.user.user_metadata&&ses.user.user_metadata.full_name)||SV.user.name;drawSync()}});
@@ -626,7 +628,7 @@ async function signUp(name,email,pw){
   if(!t.error&&t.data&&t.data.user){SV.manualOut=false;SV.err='';await useUser(t.data.user);return 'in'}
   const m=String(t.error&&t.error.message||'');
   if(/invalid login/i.test(m))return 'exists';
-  return 'confirm'}
+  cfSent(email);const at=data&&data.user&&Date.parse(data.user.created_at||'');return at&&Date.now()-at>120000?'again':'confirm'}
 async function signOut(){
   if(pending())await sync();
   const n=pending();
@@ -651,7 +653,7 @@ function drawAcct(el){
       '<form id="authF" class="dbody" style="padding:0">'+(up?'<label class="fl">Your name<input id="auN" class="inp" autocomplete="name" maxlength="60" required></label>':'')+
       '<label class="fl">Email<input id="auE" class="inp" type="email" autocomplete="email" required></label>'+
       '<label class="fl">Password'+(up?' (at least 6 characters)':'')+'<input id="auP" class="inp" type="password" autocomplete="'+(up?'new-password':'current-password')+'" minlength="6" required></label>'+
-      '<div id="auM" class="err" role="alert"></div><div class="btns"><button class="btn pri" id="auGo">'+(up?'Create account':'Sign in')+'</button>'+(up?'':'<button type="button" class="tglink" id="auForgot" style="margin:0">Forgot password?</button>')+'</div></form>'+
+      '<div id="auM" class="err" role="alert"></div>'+(up?'':cfNote())+'<div class="btns"><button class="btn pri" id="auGo">'+(up?'Create account':'Sign in')+'</button>'+(up?'':'<button type="button" class="tglink" id="auForgot" style="margin:0">Forgot password?</button>')+'</div>'+(up?'':cfBox())+'</form>'+
       (BAKED?'':'<p style="margin-top:16px">Server: '+esc(c.url.replace(/^https:\/\//,''))+' · <button type="button" class="btn sm" id="srvEdit">Change server</button></p>')+'</div>';return}
   const u=SV.user,n=pending(),ini=(u.name||u.email||'?').trim().charAt(0).toUpperCase();
   const st=SV.busy?'Syncing now…':SV.err?(SV.err==='offline'?'Offline, will retry':'Problem: '+SV.err.slice(0,80)):n?plural(n,'change')+' waiting':'All synced';
@@ -661,6 +663,7 @@ function drawAcct(el){
     '<p style="margin-top:14px">Your books, entries and lists are saved on your server and on this '+DEV+', so the app still works offline. '+(WEB?'Bill photos stay in this browser only, so keep the originals.':'Bill photos stay on the phone where you took them.')+'</p></div>'}
 function authMsg(e){const m=String(e&&e.message||e||'');
   if(/invalid login/i.test(m))return 'That email and password do not match. Check them and try again.';
+  if(/only request this after|security purposes|over_email_send_rate_limit|email rate limit|too many emails|rate limit/i.test(m+' '+(e&&e.code||'')))return 'Too many emails were sent to this address. Wait a minute, then try again.';
   if(/not confirmed/i.test(m))return 'This email is not confirmed yet on your server. Open the confirmation email, or ask the server owner to confirm it, then sign in again.';
   if(/already registered|already been registered/i.test(m))return 'That email already has an account. Use Sign in instead.';
   if(/fetch|network/i.test(m))return 'Could not reach the server. Check your internet connection.';
@@ -719,10 +722,10 @@ function wireAcct(){
     if(f.id==='authF'){ev.preventDefault();const up=S.acctMode==='up',m=$('#auM'),go=$('#auGo');m.className='err';m.textContent='';go.disabled=true;
       const em=$('#auE').value.trim(),pw=$('#auP').value;
       try{if(up){const r=await signUp($('#auN').value.trim(),em,pw);if(r==='exists'){S.acctMode='in';drawSettings();const m3=$('#auM');m3.className='err';m3.textContent='This email already has an account. Type its password and tap Sign in.';$('#auE').value=em;return}
-        if(r==='confirm'){S.acctMode='in';drawSettings();const m2=$('#auM');m2.className='ok';m2.textContent='Your account is made, but your server wants the email confirmed first. Open the email sent to '+em+', then sign in here.';$('#auE').value=em;return}}
-        else await signIn(em,pw);
+        if(r==='confirm'||r==='again'){S.acctMode='in';S.cf={e:em,k:r};drawSettings();$('#auE').value=em;$('#auP').value=pw;return}}
+        else await signIn(em,pw);S.cf=null;
         toast('Signed in as '+(SV.user&&(SV.user.name||SV.user.email)));drawSettings()}
-      catch(e){m.textContent=authMsg(e)}finally{const g=$('#auGo');if(g)g.disabled=false}}});
+      catch(e){if(/not confirmed/i.test(String(e&&e.message||e))){S.cf={e:em,k:'not'};drawSettings();$('#auE').value=em;$('#auP').value=pw;return}m.textContent=authMsg(e)}finally{const g=$('#auGo');if(g)g.disabled=false}}});
   body.addEventListener('input',ev=>{if(ev.target.closest('#authF')){const m=$('#auM');if(m&&m.textContent){m.textContent='';m.className='err'}}});
   body.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;const sd=$('#sd');
     if(b.dataset.am){S.acctMode=b.dataset.am;drawSettings();return}
@@ -840,8 +843,9 @@ function bsFigures(zid,asOn){const ids=new Set(bizBooks(zid).map(b=>b.id)),links
     if(!String(e.mode||'').trim()||/cash/i.test(e.mode))cash+=sg;else bank+=sg;
     if(isLoan(e.type)){const pair=(links.get(e.link)||[]).filter(x=>x.book!==e.book);if(pair.length&&pair.every(x=>ids.has(x.book)))continue;
       if(e.type==='lg')lg+=a;else if(e.type==='rr')lg-=a;else if(e.type==='lr')lt+=a;else if(e.type==='rp')lt-=a}
+    else if(e.type==='cv'){if(cvSt(e)==='ok'){const q=cvD(e)==='c2l'?-1:1;cap+=q*a;lt-=q*a}}else if(e.type==='wo'){const L0=(links.get(loanOf(e.link))||[]).find(x=>x.book===e.book);if(L0&&L0.type==='lg')lg-=a;else lt-=a}else if(e.type==='tc'||e.type==='tr'){}
     else if(isCap(e.type))cap+=a;else if(isNeu(e.type)){}else if(e.type==='in')inn+=a;else if(e.type==='wd'){if(e.cr)cap-=a;else wd+=a}else out+=a}
-  const X=txSum(TXA);return {inn:X.bi,out:X.bo,gst:X.gst,tdsR:X.ti,tdsP:X.tds,wd:r2(wd),cash:r2(cash),bank:r2(bank),lg:r2(lg),lt:r2(lt),cap:r2(cap),n}}
+  const X=txSum(TXA);return {inn:X.bi,out:X.bo,gst:X.gst,tdsR:r2(X.ti-(X.tc||0)),tdsP:X.tds,wd:r2(wd),cash:r2(cash),bank:r2(bank),lg:r2(lg),lt:r2(lt),cap:r2(cap),n}}
 /* amounts parties still owe or are owed, from party work values: only a suggestion, the user confirms it */
 function bsSuggest(zid){let get=0,pay=0;for(const b of bizBooks(zid))for(const g of partyGroups(b.id))if(g.left>0){if(g.kind==='pay')pay+=g.left;else if(g.kind==='get')get+=g.left}return {get:r2(get),pay:r2(pay)}}
 function bsModel(zid,rec){const z=bizGet(zid)||{name:'Business'},asOn=rec.asOn||ymd(new Date()),saved=rec.k==='s',F=saved&&rec.F&&rec.F.n!=null?rec.F:bsFigures(zid,asOn),f=BS_FORMS[rec.form||'']||BS_FORMS[''];
@@ -898,8 +902,9 @@ function hCalc(zid,asOn){const bs=bizBooks(zid),ids=new Set(bs.map(b=>b.id)),lk=
     put(e.mode,bval(e));
     if(isLoan(e.type)){const pair=(lk.get(e.link)||[]).filter(x=>x.book!==e.book&&isLoan(x.type));if(pair.length&&pair.every(x=>ids.has(x.book)))continue;
       const x=e.ext?'x':'';if(e.type==='lg')hAdd(F,'lg'+x,a);else if(e.type==='rr')hAdd(F,'lg'+x,-a);else if(e.type==='lr')hAdd(F,'lt'+x,a);else hAdd(F,'lt'+x,-a)}
+    else if(e.type==='cv'){if(cvSt(e)==='ok'){const q=cvD(e)==='c2l'?-1:1;hAdd(F,'cap',q*a);hAdd(F,'ltx',-q*a)}}else if(e.type==='wo'){const L0=(lk.get(loanOf(e.link))||[]).find(x=>x.book===e.book&&(x.type==='lg'||x.type==='lr'))||{};hAdd(F,(L0.type==='lg'?'lg':'lt')+(L0.ext?'x':''),-a)}else if(e.type==='tc'||e.type==='tr'){}
     else if(isCap(e.type))hAdd(F,'cap',a);else if(e.type==='wd'){if(e.cr)hAdd(F,'cap',-a);else hAdd(F,'wd',a)}}
-  const X=txSum(TX);const GS=gstSheet(shBooks(bs[0],asOn));Object.assign(F,{gst:r2(X.gst),gstP:r2(GS.L.reduce((t,m)=>t+m.sh.reduce((a,x)=>a+x.left,0),0)),gstC:r2(GS.credit+[...GS.extra.values()].reduce((t,v)=>t+v,0)),tdsP:r2(X.tds),tdsR:r2(X.ti),inn:r2(X.bi),out:r2(X.bo),bal});
+  const X=txSum(TX);const GS=gstSheet(shBooks(bs[0],asOn));Object.assign(F,{gst:r2(X.gst),gstP:r2(GS.L.reduce((t,m)=>t+m.sh.reduce((a,x)=>a+x.left,0),0)),gstC:r2(GS.credit+[...GS.extra.values()].reduce((t,v)=>t+v,0)),tdsP:r2(X.tds),tdsR:r2(X.ti-(X.tc||0)),inn:r2(X.bi),out:r2(X.bo),bal});
   F.free=r2(F.cash+F.bank+F.none-F.gstP-Math.max(F.tdsP,0)-F.lt-F.ltx);F.oth=r2(F.lg+F.lgx+F.tdsR+F.gstC+Math.max(-F.tdsP,0));
   F.worth=r2(F.free+F.oth);F.profit=r2(F.inn-F.out);F.built=r2(F.cap+F.profit-F.wd);
   /* work values and budgets have no history, so these are always as they stand now. Work values are compared with the basic amount. */
@@ -1269,13 +1274,13 @@ async function moveHere(){const z=bizGet(S.bizId);if(!z||!canRunZ(z))return;cons
   const b=S.books.get(r.s);if(!isLoose(b))return;if(z.shared)return giveBook(b,z);if(!await moveLoansOK(b,z.id))return;b.biz=z.id;try{await store.putBook(b)}catch(e){}toast('Added '+b.name+' to '+z.name);render()}
 const isTr=t=>t==='mo'||t==='mi',isCap=t=>t==='cp',isMM=t=>t==='mm',isNeu=t=>isClose(t)||isTr(t)||isCap(t)||isMM(t);
 /* what an entry does to the balance: a move between modes nothing, a cancelling entry the opposite of its kind */
-let val=e=>isMM(e.type)||e.hand||e.gov==='tds'?0:(isIn(e.type)!==!!e.cx?1:-1)*((+e.amt||0)+(e.type==='out'&&e.tx?+e.tx.t||0:0));
+let val=e=>isMM(e.type)||e.hand||e.gov==='tds'||e.type==='cv'||e.type==='wo'||e.type==='tc'?0:(isIn(e.type)!==!!e.cx?1:-1)*((+e.amt||0)+(e.type==='out'&&e.tx?+e.tx.t||0:0));
 /* bval: what moved in the bank or the cash box. held: how the entry changes the TDS still to pay */
-const bval=e=>isMM(e.type)||e.held||e.hand?0:(isIn(e.type)!==!!e.cx?1:-1)*(+e.amt||0),heldOf=e=>e.held?(e.type==='ct'?1:-1)*e.amt:e.gov==='tds'?(e.cx?1:-1)*e.amt:e.type==='out'&&e.tx?(e.cx?-1:1)*(+e.tx.t||0):0;
+const bval=e=>e.type==='cv'||e.type==='wo'||e.type==='tc'?0:isMM(e.type)||e.held||e.hand?0:(isIn(e.type)!==!!e.cx?1:-1)*(+e.amt||0),heldOf=e=>e.held?(e.type==='ct'?1:-1)*e.amt:e.gov==='tds'?(e.cx?1:-1)*e.amt:e.type==='out'&&e.tx?(e.cx?-1:1)*(+e.tx.t||0):0;
 const heldSum=a=>r2(a.reduce((t,e)=>t+heldOf(e),0));const eamt=e=>e.cx?-e.amt:+e.amt;
 /* 16: an entry dated after today, or one whose day came while the book was short, waits in Upcoming and is not counted */
 const today=()=>ymd(new Date()),isUp=e=>!!e.later||!!e.up||!!e.exp;
-const isClose=t=>t==='ct'||t==='ci';const isIn=t=>t==='in'||t==='lr'||t==='rr'||t==='ci'||t==='cp'||t==='mi',isLoan=t=>t==='lg'||t==='lr'||t==='rp'||t==='rr',isLoanOut=t=>t==='lg'||t==='rp';
+const isClose=t=>t==='ct'||t==='ci';const isIn=t=>t==='in'||t==='lr'||t==='rr'||t==='ci'||t==='cp'||t==='mi'||t==='cv'||t==='tc'||t==='tr',isLoan=t=>t==='lg'||t==='lr'||t==='rp'||t==='rr',isLoanOut=t=>t==='lg'||t==='rp';
 function ledger(bookId){lcOk();const hit=LC.led.get(bookId);if(hit)return hit;const r=ledger0(bookId);LC.led.set(bookId,r);return r}
 const entOrder=(a,b)=>((a.date||'')+(a.time||'')).localeCompare((b.date||'')+(b.time||''))||(a.created||0)-(b.created||0)||(String(a.id)<String(b.id)?-1:String(a.id)>String(b.id)?1:0);
 /* what is left of a bill: the bill less every payment of it, head by head */
@@ -1314,7 +1319,7 @@ const sumIOW=arr=>{let i=0,o=0,w=0,lg=0,lr=0,c=0,k=0,ti=0,to=0;for(const e of ar
    <book>", and for paybacks "Loan repaid to <book>" and "Repayment received from <book>". */
 const lnPhrase=t=>t==='lg'?'Loan given to':t==='lr'?'Loan received from':t==='rp'?'Loan repaid to':t==='rr'?'Repayment received from':'';
 const lnLabel=e=>mbTx(lnLabel0(e)),lnLabel0=e=>e.xbk?(e.type==='in'?'Bill to ':'Bill from ')+e.party:e.hand?(e.type==='lr'?'Loan from '+e.party+', taken over from '+e.frm:'Loan from '+e.party+', passed to '+e.frm):isMM(e.type)?(e.mode||'')+' to '+(e.mode2||''):isCap(e.type)?'Capital from '+(e.party||'the owner'):isTr(e.type)?(e.type==='mo'?'Transfer to ':'Transfer from ')+(e.party||'another book'):isClose(e.type)?closeLabel(e):isLoan(e.type)?(e.party?lnPhrase(e.type)+' '+e.party:tyName(e.type)):(e.type==='in'||e.type==='out')&&!e.gov?mainName(e.party):(e.party||'');
-const tyName=t=>t==='cp'?'Capital put in':t==='mo'||t==='mi'?'Transfer':t==='mm'?'Move between modes':t==='ct'?'Closing transfer':t==='ci'?'Closing transfer':t==='in'?'Cash in':t==='wd'?'Profit share':t==='lg'?'Loan given':t==='lr'?'Loan received':t==='rp'?'Loan repaid':t==='rr'?'Repayment received':t==='loan'?'Loans':'Cash out',tyCls=t=>isNeu(t)?'cl':t==='in'?'in':t==='wd'?'wd':isLoan(t)?'ln':'out',tySign=t=>isIn(t)?'+':'−';
+const tyName=t=>t==='cv'?'Loan and capital change':t==='wo'?'Loan written off':t==='tc'?'TDS claimed':t==='tr'?'TDS refund received':t==='cp'?'Capital put in':t==='mo'||t==='mi'?'Transfer':t==='mm'?'Move between modes':t==='ct'?'Closing transfer':t==='ci'?'Closing transfer':t==='in'?'Cash in':t==='wd'?'Profit share':t==='lg'?'Loan given':t==='lr'?'Loan received':t==='rp'?'Loan repaid':t==='rr'?'Repayment received':t==='loan'?'Loans':'Cash out',tyCls=t=>isNeu(t)?'cl':t==='in'?'in':t==='wd'?'wd':isLoan(t)?'ln':'out',tySign=t=>isIn(t)?'+':'−';
 /* one line for each payment mode, with every kind of entry in it; loans and closings saved before modes were asked keep their
    own line until their mode is set. loans: the same loans added up as a note, not a second time in the total. */
 function modeRows(F){const m=new Map(),row=k=>{let r=m.get(k);if(!r)m.set(k,r={i:0,o:0});return r},ln={i:0,o:0,n:0};
@@ -1457,7 +1462,7 @@ function draw(){
   if(!book){list.innerHTML=bizList().length?'<div class="empty"><h2>Add a book inside a business</h2><p>Open one of your businesses and tap + New book.</p><button type="button" class="btn pri" data-gohome>Your businesses</button></div>':'<div class="empty"><h2>Start with your first business</h2><p>Every book belongs to a business, such as one of your companies. Create the business, then add its books inside it.</p><form id="firstBook" class="fbf"><label class="fl">Business name<input id="fbBiz" maxlength="60" placeholder="e.g. Trijya Design Studio" aria-label="Business name"></label><button class="btn pri">+ New business</button></form></div>';drawReport(F);return}
   if(G){drawGlobal(list);drawReport(F);return}
   if(!F.length&&!L.up.length){list.innerHTML=L.arr.length?'<div class="empty"><h2>No entries match</h2><p>Try another date range or clear the filters.</p><button class="btn pri" data-clear>Clear filters</button></div>':'<div class="empty"><h2>No entries yet</h2><p>Tap Cash in or Cash out below to record your first transaction.</p></div>';drawReport(F);return}
-  const desc=F.slice().reverse(),shown=desc.slice(0,S.limit);
+  const desc=F.slice().reverse(),cmo=today().slice(0,7),early=VSm()&&!S.allM&&!filtersOn()?desc.filter(e=>e.date.slice(0,7)<cmo).length:0,shown=(early&&desc.length>early?desc.filter(e=>e.date.slice(0,7)>=cmo):early?desc.slice(0,Math.min(desc.length,8)):desc).slice(0,S.limit);S.early=early&&desc.length>early?early:early>8?early-8:0;
   const dt=new Map();for(const e of F){const o=dt.get(e.date)||{i:0,o:0,w:0,l:0,x:0};const a=eamt(e);if(isMM(e.type)||e.hand){}else e.type==='in'?o.i+=a:e.type==='wd'?o.w+=a:isLoan(e.type)?(isIn(e.type)?o.l+=a:o.l-=a):isNeu(e.type)?(isIn(e.type)?o.x+=a:o.x-=a):o.o+=a;dt.set(e.date,o)}
   const RV=new Set(L.arr.filter(e=>e.cx).map(e=>e.link)),EDN=editCounts();
   let h=zeroBar(book)+laterBox(book,L)+upBox(book,L),cur=null;
@@ -1468,7 +1473,7 @@ function draw(){
     const sel=S.sel.has(e.id);
     const title=(e.cx?'Cancels: ':'')+(isLoan(e.type)||isNeu(e.type)?lnLabel(e):e.party||e.cat||tyName(e.type)),gone=RV.has('rv'+e.id);
     h+='<button class="ent '+tyCls(e.type)+(sel?' sel':'')+'" data-id="'+esc(e.id)+'"><span class="dot">'+(S.selecting?(sel?'✓':''):isMM(e.type)||e.hand?'⇄':val(e)>0?'+':'−')+'</span><span><span class="t1'+(isLoan(e.type)||isNeu(e.type)||e.cx?' t1w':'')+(gone?' gone':'')+'">'+esc(title)+'</span><span class="chips">'+
-      (e.type==='wd'?'<span class="chip wd">'+(e.cr?'Capital taken back':'Profit share')+'</span>':'')+(isClose(e.type)?'<span class="chip cl">Book closed</span>':'')+(isCap(e.type)?'<span class="chip cl">Capital</span>':isTr(e.type)?'<span class="chip cl">Transfer</span>':isMM(e.type)?'<span class="chip cl">Moved inside this book</span>':'')+(gone?'<span class="chip cl">Cancelled</span>':'')+(SV.err==='offline'&&SV.out['e:'+e.id]?'<span class="chip cl">Waiting for internet</span>':'')+(e.bill?'<span class="chip cl">'+billTag(e)+'</span>':'')+(e.cx?'<span class="chip cl">Cancellation</span>':'')+(EDN.get(e.id)?'<span class="chip cl">Edited</span>':'')+(isLoan(e.type)?'<span class="chip ln">'+(e.type==='rp'||e.type==='rr'?'Repayment':'Loan')+'</span>':'')+(e.mode&&!isMM(e.type)?'<span class="chip m">'+esc(e.mode)+'</span>':'')+(e.cat&&e.party&&!(isLoan(e.type)&&e.cat==='Loan')?'<span class="chip">'+esc(e.cat)+'</span>':'')+PH.chip(e)+(shared&&e.by?'<span class="chip">by '+esc(PP.get(e.by)||'someone')+'</span>':'')+(heldMap().has(e.id)?'<span class="chip hld">Your change isn’t saved</span>':'')+'</span>'+
+      (e.type==='wd'?'<span class="chip wd">'+(e.cr?'Capital taken back':'Profit share')+'</span>':'')+(isClose(e.type)?'<span class="chip cl">Book closed</span>':'')+(isCap(e.type)?'<span class="chip cl">Capital</span>':isTr(e.type)?'<span class="chip cl">Transfer</span>':isMM(e.type)?'<span class="chip cl">Moved inside this book</span>':'')+(gone?'<span class="chip cl">Cancelled</span>':'')+(SV.err==='offline'&&SV.out['e:'+e.id]?'<span class="chip cl">Waiting for internet</span>':'')+(e.bill?'<span class="chip cl">'+billTag(e)+'</span>':'')+(e.cx?'<span class="chip cl">Cancellation</span>':'')+(EDN.get(e.id)?'<span class="chip cl">Edited</span>':'')+(isLoan(e.type)?'<span class="chip ln">'+(e.type==='rp'||e.type==='rr'?'Repayment':'Loan')+'</span>':'')+(e.mode&&!isMM(e.type)?'<span class="chip m">'+esc(e.mode)+'</span>':'')+(e.cat&&e.party&&!(isLoan(e.type)&&e.cat==='Loan')?'<span class="chip">'+esc(e.cat)+'</span>':'')+PH.chip(e)+drChip(e)+(shared&&e.by?'<span class="chip">by '+esc(PP.get(e.by)||'someone')+'</span>':'')+(heldMap().has(e.id)?'<span class="chip hld">Your change isn’t saved</span>':'')+'</span>'+
       (e.tx?'<span class="rm txl"><i>Basic '+money(e.tx.b)+'</i>'+(e.tx.g?'<i>GST '+(e.type==='in'?'received ':'paid ')+money(e.tx.g)+'</i>':'')+(e.tx.t?'<i>TDS '+(e.type==='in'?'deducted by client ':'deducted from vendor ')+money(e.tx.t).replace(/ /g,' ')+'</i>':'')+'</span>':'')+(e.gov?'<span class="rm txl">'+(e.gov==='gst'?'This book’s share of the GST filed. Not an expense.':'Clears TDS deducted from vendors. The balance stays the same.')+'</span>':'')+(e.note?'<span class="rm">'+esc(e.note)+'</span>':'')+'</span><span class="amt"><b>'+(isMM(e.type)||e.hand?'':val(e)>0?'+':'−')+money(e.amt)+'</b><small class="rbal">'+(e.hand?'No money moved. ':'')+'Balance '+money(L.bal.get(e.id))+'</small>'+(e.time?'<small>'+esc(t12(e.time))+'</small>':'')+'</span></button>';
   }
   if(cur!==null)h+='</div>';
@@ -1570,11 +1575,11 @@ const isXo=e=>!!e&&String(e.link||'').startsWith('xo'),xoLocked=e=>isXo(e)&&!loa
 function loanPair(e){if(!e||!e.link)return null;let f=null;for(const x of linkIndex().get(e.link)||[])if(x.link===e.link&&x.id!==e.id&&x.book!==e.book&&isLoan(x.type)&&isIn(x.type)!==isIn(e.type)){if(!isClosed(S.books.get(x.book)))return x;f=f||x}return f}
 /* the loan an entry belongs to, from the side that holds it: amount, paid so far, still due */
 function loanInfo(e){const lk=loanOf(e&&e.link);if(!lk)return null;for(const x of linkIndex().get(lk)||[]){if((x.type==='lg'||x.type==='lr')&&x.link===lk){const st=loanStatement(x.book).loans.find(l=>l.loan.link===lk);if(st)return st}}return null}
-function loanStatement(bookId){const es=(byBook().get(bookId)||[]).filter(e=>isLoan(e.type));
-  const loans=es.filter(e=>(e.type==='lg'||e.type==='lr')&&e.link&&!e.link.includes(':')).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
-  const out=loans.map(l=>{const reps=es.filter(e=>(e.type==='rp'||e.type==='rr')&&loanOf(e.link)===l.link&&e.link!==l.link).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+function loanStatement(bookId){const es=(byBook().get(bookId)||[]).filter(e=>isLoan(e.type)||e.type==='wo'||e.type==='cv'&&cvSt(e)==='ok');
+  const loans=es.filter(e=>(e.type==='lg'||e.type==='lr'||e.type==='cv'&&cvD(e)==='c2l')&&e.link&&!e.link.includes(':')).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  const out=loans.map(l=>{const reps=es.filter(e=>(e.type==='rp'||e.type==='rr'||e.type==='wo'||e.type==='cv'&&cvD(e)==='l2c')&&loanOf(e.link)===l.link&&e.link!==l.link).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
     const paid=r2(reps.reduce((s,e)=>s+ +e.amt,0)),due=r2(+l.amt-paid);return {loan:l,given:l.type==='lg',other:mbTx(l.party)||'Another book',reps,paid,due}});
-  const orphan=es.filter(e=>(e.type==='rp'||e.type==='rr')&&!loans.some(l=>l.link===loanOf(e.link)));
+  const orphan=es.filter(e=>(e.type==='rp'||e.type==='rr'||e.type==='wo'||e.type==='cv'&&cvD(e)==='l2c')&&!loans.some(l=>l.link===loanOf(e.link)));
   return {loans:out,orphan}}
 /* who may lend to whom (1.32, user's rule Dec 24): any two books of the same business, the main book included; an ordinary
    book to an ordinary book of any other business ('cross'); main book to main book between businesses ('b2b'); a mother
@@ -1641,7 +1646,7 @@ async function closeOnServer(b){
   if(pend||hb){await ask({title:b.name+' can\u2019t be closed yet',text:(hb?'Some entries in '+b.name+(M0?' or '+M0.name:'')+' are marked \u201cNot saved on the server\u201d. Fix or remove them first, then close the book.':'Some changes in '+b.name+(M0?' or '+M0.name:'')+' haven\u2019t reached the server yet. Wait for them to upload, then close the book again.')+' Nothing changed.',ok:'OK',info:true});return}
   const owner=ownerOf(b),at=Date.now(),d=ymd(new Date(at)),tm=hm(new Date(at)),C=closingChanges(b,{date:d,time:tm,created:at}),M=C.M;
   const rows=C.ch.filter(c=>!c.o).map(c=>eRow({...c.n,by:myId()},false,owner)),moves=C.ch.filter(c=>c.o).map(c=>({id:c.n.id,frm:c.n.frm||'',obk:c.n.obk||''}));
-  let {data,error}=SV.n148?await SV.sb.rpc('cb_close_book2',{p_owner:owner,p_book:b.id,p_rows:rows,p_moves:moves,p_at:at}):{data:null,error:{message:'cb_close_book2 does not exist',code:'42883'}};
+  await probe148().catch(()=>{});let {data,error}=SV.n148?await SV.sb.rpc('cb_close_book2',{p_owner:owner,p_book:b.id,p_rows:rows,p_moves:moves,p_at:at}):{data:null,error:{message:'cb_close_book2 does not exist',code:'42883'}};
   if(error){const m=(error.message||'')+(error.code||'');
     if(/cb_close_book|PGRST202|schema cache|42883/i.test(m)){await ask({title:'One more server step',text:'Your server needs the 1.48 update before a book can be closed. Run it once in your Supabase SQL Editor, then try again. Nothing changed.',ok:'OK',info:true});return}
     if(/fetch|network|Failed/i.test(m)){await ask(closeOffline(b));return}
@@ -1721,22 +1726,28 @@ function openStop(o){SP={...o,step:o.step||(o.why==='pay'?'ask':'src'),src:'',na
 function spBooks(){const b=SP.x.b,M=motherOf(b),z=bizOf(b);return [...S.books.values()].filter(x=>x.id!==b.id&&canRun(x)&&bookWritable(x)).map(x=>({x,own:M&&x.id===M.id||isMother(b)&&bizOf(x)&&zBid(bizOf(x))===zBid(z),near:!!z&&!!bizOf(x)&&zBid(bizOf(x))===zBid(z),can:lowFrom(x.id,SP.at)})).filter(q=>q.can>0.004).sort((p,q)=>(q.can>=SP.x.short-0.004)-(p.can>=SP.x.short-0.004)||!!q.own-!!p.own||q.near-p.near||q.can-p.can)}
 const spLi=(k,t,x,on,dis)=>'<button type="button" class="li kk'+(on?' spon':'')+'" data-sp="'+esc(k)+'"'+(dis?' disabled':'')+'><span class="nm">'+esc(t)+(x?'<small>'+esc(x)+'</small>':'')+'</span><span class="kc">'+(on?'✓':'›')+'</span></button>';
 function drawSp(){const {x,o,n,why,step}=SP,b=x.b,need=x.short,e=n||o,later=step==='later';let h='',ok='',t='';
-  if(step==='ask'){const tk=n.tx?+n.tx.t||0:0;t=x.was?b.name+' is already below ₹0':b.name+' is short by '+money(need);
+  if(step==='ask'&&x.gst){const fr=r2(n.amt-need),kp=gkNow(b).kept,part=fr>0.004&&SP.late&&!n.gw&&!n.rel&&!n.bill;
+    t=x.was?b.name+' has used GST money':b.name+' can’t pay '+money(n.amt);
+    h=x.was?'<div class="txc">'+txRow('Balance',money(ledger0(b.id).end))+txRow('GST kept for the government',money(kp))+txRow('Free to spend',money(r2(ledger0(b.id).end-kp)),'tt')+'</div><p class="spq">It can take only entries that bring money in, so this payment isn’t saved.</p><div class="spl">'+spLi('src','Bring in the money','From another book, a loan, or the owner. Saved together with this payment.')+'</div>'
+     :'<div class="txc">'+txRow(SP.at===today()?'Free to spend today':'Free to spend, '+shortDay(SP.at),money(fr))+txRow('This payment','− '+money(n.amt))+txRow('Short by',money(need),'tt')+'</div><p class="pnote">'+esc(b.name)+' has '+money(kp)+' more, but it is GST kept for the government.</p><p class="spq">So the payment isn’t saved. What would you like to do?</p><div class="spl">'+spLi('src','Bring in the money','From another book, a loan, or the owner. Saved together with this payment.')+(SP.late?spLi('later','Keep the bill as To pay later','It stays out of the balance until you pay it.'):'')+(part?spLi('part','Pay '+money(fr)+' now','Change the amount. The rest stays as a bill to pay later.'):'')+'</div>'}
+  else if(step==='ask'){const tk=n.tx?+n.tx.t||0:0;t=x.was?b.name+' is already below ₹0':b.name+' is short by '+money(need);
     if(!x.was)h='<div class="txc">'+txRow(SP.at===today()?'Balance today':'Lowest balance, '+shortDay(SP.at),money(r2(n.amt+tk-need)))+txRow('This payment','− '+money(n.amt))+(tk?txRow('TDS deducted from vendor','− '+money(tk)):'')+txRow('Short by',money(need),'tt')+'</div>';
     h+='<p class="spq">'+(x.was?'It can take only entries that raise its balance, so this payment isn’t saved.':'So the payment isn’t saved yet. What would you like to do?')+'</p><div class="spl">'+(x.was?spLi('zq','Say where its money came from','Then it can pay again.'):spLi('src','Bring in the money','From another book, a loan, or the owner. Saved together with this payment.'))+(SP.late?spLi('later','Keep the bill as To pay later','It stays out of the balance until you pay it.'):'')+'</div>'+(x.was?'':'<p class="pnote">'+(SP.at===today()?'Money that comes in later today counts too. Enter it, then save this again.':'Anything received by the end of that day counts.')+'</p>')}
-  else if(later){const X=txNow(),ov=budOver(b.id,n.amt,null),bl=ledger(b.id).later.reduce((a,q)=>a+q.b,0),ov2=r2(ov+bl);t='To pay later';ok='Keep the bill';
+  else if(later){const X=txNow(),ov=budOver(b.id,n.tx?+n.tx.b:n.amt,null),bl=ledger(b.id).later.reduce((a,q)=>a+q.b,0),ov2=r2(ov+bl);t='To pay later';ok='Keep the bill';
     h='<div class="txc"><b class="txh">'+esc(n.party||'Bill')+'</b>'+(X?txRow('Basic amount',money(X.b))+(X.g?txRow('GST','+ '+money(X.g)):'')+(X.t?txRow('TDS to deduct','− '+money(X.t)):''):'')+txRow('To pay',money(n.amt),'tt')+'</div><label class="fl">Pay by (optional)<input id="spDue" class="inp" type="date" value="'+esc(SP.due)+'"></label><p class="pnote">'+(X&&(X.g||X.t)?'The balance, budget, GST and TDS change only when you pay it.':'The balance and the budget change only when you pay it.')+'</p>'+(ov2>0.004&&+b.tout>0?'<p class="hint bud">With this bill, '+esc(b.name)+' goes '+money(ov2)+' over its budget.</p>':'')}
   else{const L=spBooks(),ins=/^(xl|cp)$/.test(SP.src);t=why==='pay'?'Bring in '+money(need):why==='old'?'Money from another book':money(need)+' would be missing';ok=why==='old'?'Save':why==='del'?'Next':'Save both';
     if(why==='fix'||why==='del')h='<div class="txc">'+(why==='del'?txRow('Receipt to delete',money(o.amt)):o.amt!==n.amt?txRow('Saved now',money(o.amt))+txRow('Corrected to',money(n.amt)):txRow(shortDay(o.date)+' to '+shortDay(n.date),money(n.amt)))+txRow('Lowest balance after that, '+shortDay(SP.at),'−'+money(need))+txRow('Missing money',money(need),'tt')+'</div>';
     h+='<p class="spq">'+(why==='pay'?'Where does it come from?':why==='old'?'Which book gave it?':'The money was spent, so where did it come from?')+'</p><div class="spl">'
-      +(SP.all?L:L.slice(0,3)).map(q=>{const no=q.can<need-0.004;return spLi(q.x.id,q.x.name,(q.own?'Transfer':'Loan')+(no?'. Has only ':'. Can give up to ')+money(q.can),SP.src===q.x.id,no)}).join('')+(!SP.all&&L.length>3?'<button type="button" class="tglink" data-sp="all">Show '+(L.length-3)+' more '+(L.length>4?'books':'book')+'</button>':'')
-      +(why==='old'?'':spLi('xl','Loan from a bank or person','',SP.src==='xl')+spLi('cp','Owner or partner puts it in','Saved as capital, not income.',SP.src==='cp'))+'</div>'
-      +(ins?'<label class="fl">'+(SP.src==='xl'?'Bank or person':'Partner or owner')+'<input id="spN" class="inp" maxlength="60" autocomplete="off" value="'+esc(SP.name)+'" placeholder="Name"></label>':'')
-      +(SP.src?'<div class="fl"><span>How the money came</span><div class="modes" id="spM"></div></div>':'')
+      +(SP.src&&!SP.open?(()=>{const q=L.find(y=>y.x.id===SP.src);return q?spLi(q.x.id,q.x.name,(q.own?'Transfer':'Loan')+'. Can give up to '+money(q.can),true):SP.src==='xl'?spLi('xl','Loan from a bank or person','',true):spLi('cp','Owner or partner puts it in','Saved as capital, not income.',true)})()+'</div><button type="button" class="tglink" data-sp="chg">Change</button><div>'
+      :(SP.all?L:L.slice(0,3)).map(q=>{const no=q.can<need-0.004;return spLi(q.x.id,q.x.name,(q.own?'Transfer':'Loan')+(no?'. Has only ':'. Can give up to ')+money(q.can),SP.src===q.x.id,no)}).join('')+(!SP.all&&L.length>3?'<button type="button" class="tglink" data-sp="all">Show '+(L.length-3)+' more '+(L.length>4?'books':'book')+'</button>':'')
+      +(why==='old'?'':spLi('xl','Loan from a bank or person','',SP.src==='xl')+spLi('cp','Owner or partner puts it in','Saved as capital, not income.',SP.src==='cp')))+'</div>'
+      +(SP.src==='cp'&&!SP.open?spPeople(b):'')
+      +(ins&&!SP.open?'<label class="fl">'+(SP.src==='xl'?'Bank or person':spPeopleL(b).length?'Or type a name':'Partner or owner')+'<input id="spN" class="inp" maxlength="60" autocomplete="off" value="'+esc(SP.name)+'" placeholder="Name"></label>':'')
+      +(SP.src&&!SP.open?'<div class="fl"><span>How the money came</span><div class="modes" id="spM"></div></div>':'')
       +'<p class="pnote">Dated '+esc(shortDay(SP.at))+(why==='pay'?'. The money and the payment are saved together, or not at all.':why==='old'?', the day '+esc(b.name)+' first went below ₹0.':', the day it was needed. '+(why==='del'?'The deletion':'The correction')+' and the money are saved together, or not at all.')+'</p>'}
   $('#spT').textContent=t;$('#spB').innerHTML=h;$('#spD').hidden=!ok;$('#spOk').textContent=ok;if($('#spM'))chipsFor('#spM',SP.mode)}
 $('#spB').addEventListener('click',ev=>{const t=ev.target.closest('[data-sp],[data-m]');if(!t||t.disabled)return;$('#spE').textContent='';if($('#spN'))SP.name=$('#spN').value;
-  if(t.dataset.m){SP.mode=t.dataset.m;drawSp();return}const k=t.dataset.sp;if(k==='zq'){$('#spd').close();if($('#ed').open)$('#ed').close();openZq(SP.x.b);return}if(k==='all')SP.all=true;else if(k==='src'||k==='later')SP.step=k;else SP.src=k;drawSp()});
+  if(t.dataset.m){SP.mode=t.dataset.m;drawSp();return}const k=t.dataset.sp;if(k==='part'){spPart();return}if(k==='zq'){$('#spd').close();if($('#ed').open)$('#ed').close();openZq(SP.x.b);return}if(k==='all')SP.all=true;else if(k==='chg')SP.open=true;else if(k.startsWith('pp:')){SP.name=k.slice(3)}else if(k==='src'||k==='later')SP.step=k;else{SP.src=k;SP.open=false}drawSp();if(SP.src&&!SP.open&&k!=='chg'){const x=$('#spM')||$('#spN');if(x)x.scrollIntoView({block:'center'})}});
 $('#spB').addEventListener('input',ev=>{if(ev.target.id==='spDue')SP.due=ev.target.value;if(ev.target.id==='spN')SP.name=ev.target.value});
 function spCover(){const b=SP.x.b,now=Date.now(),e=SP.n||SP.o||{},base={amt:SP.x.short,date:SP.at,time:SP.at===e.date&&SP.why==='pay'?e.time||'':'',note:'',mode:SP.mode,att:'',attType:'',created:now-9,updated:now,by:myId()||''},nm=SP.name.trim();
   if(SP.src==='xl')return [{...base,id:newId(),book:b.id,type:'lr',party:nm,cat:'Loan',link:'xl'+newId(),ext:true}];
@@ -1932,10 +1943,10 @@ function drawLoans(book){const el=$('#lnlist'),tabB=$('#loanTab');if(!book){el.i
   let h='<div class="tgrid psum"><div class="tc l"><span>Others owe this book</span><b class="cln">'+money(r2(lent))+'</b></div><div class="tc l"><span>This book owes others</span><b class="cln">'+money(r2(borrowed))+'</b></div></div>';
   const card=x=>{const l=x.loan,clear=x.due<=0,it=l.ext?r2((byBook().get(book.id)||[]).filter(q=>q.lint&&loanOf(q.link)===l.link).reduce((t,q)=>t+ +q.amt,0)):0;
     return '<div class="lncard'+(clear?' clear':'')+'"><div class="lnh"><b>'+(x.given?'Loan given to ':'Loan received from ')+esc(x.other)+'</b><span class="badge2'+(clear?' ok':'')+'">'+(clear?'Cleared':'Due '+money(x.due))+'</span></div>'+
-      '<div class="lnr"><span>'+esc(shortDay(l.date))+' · '+(l.hand?'No money moved':l.mode?esc(l.mode):'<b class="nomd">No payment mode yet</b>')+(l.note?' · '+esc(l.note):'')+'</span><b>'+money(l.amt)+'</b></div>'+(xoLocked(l)?'<p class="bznote">This loan is with a book of another person. A partner in both businesses records its repayments.</p>':l.ext?(l.hand?'<p class="bznote">Taken over from '+esc(mbTx(l.frm))+' when it closed.</p>':''):mine(book)&&!loanPair(l)?'<p class="bznote">'+esc(x.other)+' was deleted. '+(!x.given&&guessMother(x,book)?'Repayments go to '+esc(guessMother(x,book).name)+'.':'This book keeps its side of the loan.')+'</p>':'')+
-      x.reps.map(r=>'<button type="button" class="lnr rep" data-id="'+esc(r.id)+'"><span>'+esc(shortDay(r.date))+' · '+(r.hand?'Passed to '+esc(mbTx(r.frm))+' when this book closed':x.given?'Repaid by '+esc(x.other):'Repaid to '+esc(x.other))+(l.ext&&!r.hand&&lintOf(r)?' · plus '+money(lintOf(r).amt)+' interest':'')+(r.note?' · '+esc(r.note):'')+'</span><b>−'+money(r.amt)+'</b></button>').join('')+
+      '<div class="lnr"><span>'+esc(shortDay(l.date))+' · '+(l.hand?'No money moved':l.mode?esc(l.mode):'<b class="nomd">No payment mode yet</b>')+(l.note?' · '+esc(l.note):'')+'</span><b>'+money(l.amt)+'</b></div>'+(xoLocked(l)?'<p class="bznote">This loan is with a book of another person. A partner in both businesses records its repayments.</p>':l.ext?(l.hand?'<p class="bznote">Taken over from '+esc(mbTx(l.frm))+' when it closed.</p>':''):!mine(book)&&!loanPair(l)&&!l.ext?'<p class="bznote">This loan is with a book you can’t open. Someone in both businesses records its repayments.</p>':mine(book)&&!loanPair(l)?'<p class="bznote">'+esc(x.other)+' was deleted. '+(!x.given&&guessMother(x,book)?'Repayments go to '+esc(guessMother(x,book).name)+'.':'This book keeps its side of the loan.')+'</p>':'')+
+      x.reps.map(r=>'<button type="button" class="lnr rep" data-id="'+esc(r.id)+'"><span>'+esc(shortDay(r.date))+' · '+(r.type==='cv'?'Changed to capital, no money moved':r.type==='wo'?'Written off, no money moved'+(r.x&&r.x.wo&&r.x.wo.note?' · '+esc(r.x.wo.note):''):r.hand?'Passed to '+esc(mbTx(r.frm))+' when this book closed':x.given?'Repaid by '+esc(x.other):'Repaid to '+esc(x.other))+(l.ext&&!r.hand&&lintOf(r)?' · plus '+money(lintOf(r).amt)+' interest':'')+(r.note?' · '+esc(r.note):'')+'</span><b>−'+money(r.amt)+'</b></button>').join('')+
       (it?'<div class="lnr"><span>Interest and charges so far</span><b>'+money(it)+'</b></div>':'')+'<div class="lnr lsum"><span>'+(x.due<0?'Repaid more than the loan by':'Still due')+'</span><b>'+money(Math.abs(x.due))+'</b></div>'+
-      '<div class="pcb"><button type="button" class="btn sm" data-lopen="'+esc(l.id)+'">Loan details</button>'+(clear||xoLocked(l)?'':'<button type="button" class="btn sm pri" data-repay="'+esc(l.id)+'">Record repayment</button>')+'</div></div>'};
+      '<div class="pcb"><button type="button" class="btn sm" data-lopen="'+esc(l.id)+'">Loan details</button>'+(clear||xoLocked(l)||(!mine(book)&&!loanPair(l)&&!l.ext)?'':'<button type="button" class="btn sm pri" data-repay="'+esc(l.id)+'">Record repayment</button>')+cvBtns(x,book)+'</div>'+cvWaitRows(l,book)+'</div>'};
   {const all=st.loans.slice().reverse(),xt=all.filter(x=>x.loan.ext),bk=all.filter(x=>!x.loan.ext);h+=(xt.length?'<h3 class="pch">Banks and people</h3>'+xt.map(card).join(''):'')+(xt.length&&bk.length?'<h3 class="pch">Other books</h3>':'')+bk.map(card).join('')}
   if(st.orphan.length)h+='<p class="hint">'+plural(st.orphan.length,'repayment')+' here '+(isMother(book)?(st.orphan.length===1?'is':'are')+' for a loan of a book that was closed or deleted.':'belong to a loan that is no longer in this book.')+'</p>';
   if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}
@@ -2102,7 +2113,7 @@ function drawPt(){drawPn();const el=$('#ptB'),nm=$('#eParty').value.trim(),on=!!
   el.className='txc ptc';el.innerHTML='<b class="txh">How is '+esc(nm)+' registered?</b><p class="pnote">Asked once for each party.</p>'+ptFields(ED.pt,nm)+(stop?'<div class="ptw no">'+stop+hb(['data-ptcash','Pay in cash','pri'])+'</div>':'')+(out&&ED.tp&&ED.pt.st==='later'?'<p class="ptw">Without a PAN, TDS is usually 20%. Ask your CA before you pay.</p>':'')+(ED.pt.st&&ED.pt.st!=='gst'?noGstWarn({reg:false}):'')+tax}
 $('#ptB').addEventListener('input',ev=>{if(ev.target.id==='ptG')ED.pt.gst=cl(ev.target.value);else ED.pt.pan=cl(ev.target.value);/**/$('#ptGm').innerHTML=ptMsg(ED.pt,$('#eParty').value);$('#eErr').textContent=''});
 $('#ptB').addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t)return;if('ownyes' in t.dataset){$('#eParty').value=ownHit($('#eParty').value,S.books.get(ED.book||S.cur)).n;drawPt()}else if('ownno' in t.dataset){(S.settings.ownok=S.settings.ownok||[]).push(pk0($('#eParty').value));drawPt()}else if(t.dataset.ownfix){$('#ed').close();openFix(t.dataset.ownfix)}else if('owntr' in t.dataset||'ownln' in t.dataset||'ownob' in t.dataset){ownGo('owntr' in t.dataset?'tr':'ownln' in t.dataset?'ln':'ob')}else if(t.dataset.pst){ED.pt.st=t.dataset.pst;drawPt()}else if(t.dataset.ptuse){$('#eParty').value=t.dataset.ptuse;drawPt()}else if(t.dataset.ptjoin){openJoin(pk(t.dataset.ptjoin),pk($('#eParty').value),$('#eParty').value.trim())}else if('ptcash' in t.dataset){ED.mode=allModes().find(isCashM)||'Cash';modeChips();drawTx();drawPt()}else if('ptedit' in t.dataset){ED.ptEdit=true;ED.ptFor='';drawPt()}});
-$('#eParty').addEventListener('input',()=>drawPt());
+$('#eParty').addEventListener('input',()=>{if(document.activeElement===$('#eParty')&&!ED.ptNow){$('#ptB').hidden=true;drawPn();return}drawPt()});$('#eParty').addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==$('#eParty'))drawPt()},160));$('#eParty').addEventListener('change',()=>drawPt());
 /* returns a message when the numbers are wrong or missing; otherwise keeps them */
 function ptCheck(o,name){const g=cl(o.gst),n=cl(o.pan);
   if(!o.st)return 'Say how '+name+' is registered, or tap Enter later.';
@@ -2442,7 +2453,7 @@ $('#txB').addEventListener('click',ev=>{const t=ev.target.closest('button');if(!
 /* the heads of a set of entries. Money with no breakup counts in full as basic, as it does today. */
 function txSum(arr){const T={gi:0,go:0,ti:0,to:0,pg:0,pt:0,bi:0,bo:0};for(const e of arr){const q=e.cx?-1:1,x=e.tx;if(e.gov){e.gov==='gst'?T.pg+=q*e.amt:T.pt+=q*e.amt;continue}
     if(e.type==='in'){T.bi+=q*(x?x.b:+e.amt);if(x){T.gi+=q*x.g;T.ti+=q*x.t}}else if(e.type==='out'){T.bo+=q*(x?x.b:+e.amt);if(x){T.go+=q*x.g;T.to+=q*x.t}}}
-  for(const k in T)T[k]=r2(T[k]);T.gst=r2(T.gi-T.go-T.pg);T.tds=heldSum(arr);T.hc=r2(T.tds-T.to+T.pt);return T}
+  for(const k in T)T[k]=r2(T[k]);T.tc=r2(arr.reduce((s,e)=>s+(e.type==='tc'||e.type==='tr'?+e.amt:0),0));T.gst=r2(T.gi-T.go-T.pg);T.tds=heldSum(arr);T.hc=r2(T.tds-T.to+T.pt);return T}
 /* the GST of one business, month by month. books: [{id,arr,mother,cl}], cl = when the book was last closed (0 if never, Infinity while it is closed).
    own = GST received less GST paid in a book. file = all of them together, less credit left from the month before.
    The books that owe share what is filed, in proportion to what each owes, to the paisa. A book's payments clear its own shares, oldest first.
@@ -2608,7 +2619,7 @@ function forecast(b,today,o){o=o||{};const t0=dn(today),arr=b.arr,end=r2(o.end!=
   const eset=new Set(F.emi.flatMap(x=>[...x.ids]));
   /* a bill dated ahead replaces the same party's monthly habit, so it isn't counted twice */
   const upO=b.up.filter(e=>val(e)<0&&dn(e.date)-t0<=T.H),upP=new Set();for(const e of upO){const p=pk(e.party);if(!p)continue;const d=ops.filter(x=>val(x)<0&&pk(x.party)===p).map(x=>dn(x.date));if(d.length>1&&(d[d.length-1]-d[0])/(d.length-1)>=20)upP.add(p)}
-  const base=outs.filter(e=>!skip.has(e)&&!eset.has(e)&&!upP.has(pk(e.party)));
+  const base=outs.filter(e=>!skip.has(e)&&!eset.has(e)&&!upP.has(pk(e.party))&&!(b.recC&&b.recC.includes(String(e.cat||'').trim().toLowerCase())));
   const rate=n=>-sum(base.filter(e=>t0-dn(e.date)<Math.min(n,W)),val)/Math.min(n,W);
   const r84=rate(84),r42=rate(42);let pout=age>=70?Math.max(r84,(r84+r42)/2):r84;F.pout=pout;F.tot=tot;F.oneSum=r2(-sum(F.one,val));
   /* same weeks last year, when there is a year of entries: a festival or a rainy season repeats */
@@ -2625,21 +2636,22 @@ function forecast(b,today,o){o=o||{};const t0=dn(today),arr=b.arr,end=r2(o.end!=
     let l=left==null?Infinity:left*(R.ratio||1);for(let d=nx;d<=t0+T.H&&l>0.5;d+=Math.max(7,R.gap)){const m=Math.min(l,R.amt);F.exp.push({k,name:a[a.length-1].party,d,amt:r2(m)});l-=m}}
     /* payers with no habit yet, taken together: only when there are 3 or more payments, and never on the strength of a single large one */
     if(rest.length>=3){const v=rest.map(val),mx=Math.max(...v),t=sum(v,x=>x);F.pin=(mx>t*.5?t-mx:t)/W}F.rest=rest.length}
-  F.learn=F.steady||F.exp.length>0||F.pin>0||[...byP.values()].every(a=>!a.length)&&age>=70;F.come=r2(sum((b.parties||[]).filter(p=>p.kind==='get'&&p.left>0),p=>p.left));
+  F.steady=false;F.exp=[];F.pin=0;F.rest=0;F.learn=true;F.come=r2(sum((b.parties||[]).filter(p=>p.kind==='get'&&p.left>0),p=>p.left));
   /* money that must leave: tax on its due date, and entries dated ahead */
   const tx=o.tax||tax(arr,today);F.tax=tx;const ev=[];
   if(tx.gstPrev>0.5)ev.push({d:Math.max(t0+1,dn(tx.gstDue)),amt:-tx.gstPrev,t:'gst'});
   const gn=tx.gstNow;if(gn>0.5)ev.push({d:dn(gstDue(today)),amt:-gn,t:'gst'});
   for(const e of b.up){const q=dn(e.date),ask=val(e)>0&&q<=t0;if(ask&&t0-q>T.ASK)continue;const d=ask?t0+7:Math.max(t0,q);if(d-t0<=T.H&&val(e))ev.push({d,amt:val(e),t:'up',e,ask})}
+  for(const x of b.rec||[])if(x.d<=t0+T.H&&x.amt<0)ev.push({d:Math.max(t0,x.d),amt:x.amt,t:'rec',x});
   for(const x of F.emi){let l=x.l.due;for(let d=Math.max(t0+1,x.next);d<=t0+T.H&&l>0.5;d+=x.gap){ev.push({d,amt:-x.amt,t:'emi',x});l-=x.amt}}
-  for(const x of F.exp)ev.push({d:x.d,amt:x.amt,t:'exp',x});const by=(p,q)=>p.d-q.d||p.amt-q.amt;ev.sort(by);F.ev=ev;F.evL=ev.map(e=>e.t==='exp'||e.t==='up'&&e.amt>0?{...e,d:e.d+T.LATE}:e).sort(by);F.ev7=ev.map(e=>e.t==='exp'?{...e,d:Math.max(t0+1,e.d-7)}:e).sort(by);
+  for(const x of F.exp)ev.push({d:x.d,amt:x.amt,t:'exp',x});const by=(p,q)=>p.d-q.d||p.amt-q.amt;ev.sort(by);F.ev=ev;F.evL=ev;F.ev7=ev.map(e=>e.t==='exp'?{...e,d:Math.max(t0+1,e.d-7)}:e).sort(by);
   /* a planned budget caps what is still to be spent */
   const X=txSum(arr);F.X=X;const cap=b.tout>0&&X.bo<b.tout*.98?(b.tout-X.bo)*1.12:Infinity;
   const walk=(ko,ki,noexp,sh7)=>{const ev=sh7===2?F.evL:sh7?F.ev7:F.ev;let bal=end,spent=0,i=0,sh=null,low=end,lowAt=t0,why=null,shb=0;for(let d=t0;d<=t0+T.H;d++){if(d>t0){let x=F.ready?pout*F.seasonO*ko:0;if(spent+x>cap)x=Math.max(0,cap-spent);spent+=x;bal+=(F.ready?F.pin*F.season*ki:0)-x}
       let hit=null;while(i<ev.length&&ev[i].d<=d){if(!(noexp&&ev[i].t==='exp')&&(F.ready||ev[i].t!=='exp')){bal+=ev[i].amt;if(ev[i].amt<0)hit=ev[i]}i++}
       if(bal<low-0.005){low=bal;lowAt=d}if(sh===null&&bal<-0.5){sh=d;why=hit;shb=r2(bal)}}return {sh,shb,low:r2(low),lowAt,end:r2(bal),why}};
   const m=walk(1,1),easy=walk(.8,1.1,false,true);F.mid=m;F.easy=easy;F.latew=walk(1,1,false,2);F.lateLow=F.latew.low;F.none=walk(1,0,true);/* what it can lend: with payments 15% higher, money in lower, its clients 10 days late, and a week's payments kept back */
-  F.spare=Math.max(0,Math.floor((Math.min(walk(1.15,.85,false,2).low,end)-(F.ready?pout*7:0))/1000)*1000);return F}
+  F.spare=Math.max(0,Math.floor((Math.min(walk(1.15,0,true,false).low,end)-(F.ready?pout*7:0))/1000)*1000);return F}
 /* how often, how much and when someone pays; payments within 3 days are one */
 function rhythm(a,t0,plain){const d=[],v=[],val=plain?(e=>+e.amt):E.val;for(const e of a){const x=dn(e.date);if(t0-x>400)continue;if(d.length&&x-d[d.length-1]<=3){v[v.length-1]+=val(e);d[d.length-1]=x}else{d.push(x);v.push(val(e))}}
   const g=[];for(let i=1;i<d.length;i++)g.push(d[i]-d[i-1]);const bs=sum(a,e=>e.tx?e.tx.b:val(e)),vs=sum(a,val);/* drifting: the last two gaps against the habit before them, once there are 5 or more payments */
@@ -2650,7 +2662,7 @@ const hStep=v=>v>=10000?1000:v>=1000?100:1,up1000=n=>{const k=hStep(n);return Ma
 function run(D){const seen=k=>!!(D.seen&&D.seen[k]);const today=D.today,t0=dn(today),out=[],wait=[],books=D.books.filter(b=>!b.closed),F=new Map();const GS=D.full||D.solo?gstSheet(D.books.map(b=>({id:b.id,arr:b.arr,mother:b.mother,cl:b.closed?Infinity:b.cl||0}))):null,ex=GS?r2(sum([...GS.extra.values()],v=>v)):0,share0=id=>GS?gstDueOf(GS,id,today.slice(0,7)):null,
     /* paid extra in one book covers what another still shows: the government has the money, so nothing is due */
     cov=ex>0.5&&sum(books,b=>share0(b.id).prev)<=ex+0.5,share=id=>{const x=share0(id);return x&&cov?{...x,prev:0,mo:0,old:''}:x};for(const b of books){b.up=b.up||[];F.set(b.id,forecast(b,today,{tax:tax(b.arr,today,share(b.id))}))}
-  const add=(lv,k,id,o)=>out.push({lv,k,id,key:k+'|'+(id||'biz')+(o.sub?'|'+o.sub:''),...o});
+  const add=(lv,k,id,o)=>out.push({lv,k,id,key:k+'|'+(id||'biz')+(o.sub?'|'+o.sub:''),...o}),nil=()=>0;
   for(const b of books){const f=F.get(b.id);if(f.why&&!b.mother)wait.push({id:b.id,name:b.name,why:f.why,last:f.last,days:Math.max(0,T.MINDAYS-f.age),need:Math.max(0,T.MINOPS-f.nop),age:f.age,nop:f.nop})}
   /* the whole business, with what only moves between its own books left out */
   let Z=null;const ids=new Set(books.map(b=>b.id));
@@ -2658,13 +2670,13 @@ function run(D){const seen=k=>!!(D.seen&&D.seen[k]);const today=D.today,t0=dn(to
     const P=new Map();for(const b of books)for(const p of b.parties||[])if(p.kind==='get'&&p.left!=null){const q=P.get(p.key);if(q)q.left=r2(q.left+p.left);else P.set(p.key,{...p})}
     const tx=tax(arr,today,books.map(b=>share(b.id)).reduce((t,x)=>({prev:r2(t.prev+x.prev),now:r2(t.now+x.now),mo:Math.max(t.mo,x.mo),old:!t.old||x.old&&x.old<t.old?x.old:t.old}),{prev:0,now:0,mo:0,old:''}));
     const to=books.every(b=>b.mother||b.tout>0)&&books.some(b=>b.tout>0)&&books.filter(b=>b.mother).every(b=>!b.arr.some(e=>e.type==='out'))?sum(books,b=>+b.tout||0):0;
-    Z={b:{id:'',name:D.biz.name,arr,up:books.flatMap(b=>b.up).filter(e=>!inside(e)),parties:[...P.values()],tout:to},f:null};Z.f=forecast(Z.b,today,{end:sum(books,b=>F.get(b.id).end),tax:tx})}
+    Z={b:{id:'',name:D.biz.name,rec:books.flatMap(b=>b.rec||[]),recC:[...new Set(books.flatMap(b=>b.recC||[]))],arr,up:books.flatMap(b=>b.up).filter(e=>!inside(e)),parties:[...P.values()],tout:to},f:null};Z.f=forecast(Z.b,today,{end:sum(books,b=>F.get(b.id).end),tax:tx})}
   /* 1. money runs short */
   const level=f=>{const m=f.mid;if(f.ready&&f.learn&&f.exp.length&&(m.sh===null||m.sh-t0>T.NEED)&&f.latew.sh!==null&&f.latew.sh-t0<=T.NEED&&(m.sh===null||f.easy.sh===null)){f.dep=true;return 1}if(m.sh===null)return 0;const dy=m.sh-t0,e=f.easy.sh,sure=e!==null&&e-t0<=T.H;
     if(!f.ready)return m.why?(dy<=T.ACT?2:1):0;/* only dated entries and tax: exact, needs no history */
     if(!f.learn)return dy<=T.NEED?1:0;/* no habit of being paid yet: say what has to come in, and by when */
     if(!sure&&dy<=T.NEED&&f.exp.length){f.dep=true;f.latew=m;return m.why&&dy<=T.DATED?2:1}/* short on the usual dates, fine if a client pays a week early */
-    return dy<=T.ACT&&sure&&e-t0<=T.ACT+10?2:sure?1:0};
+    return dy<=T.ACT&&sure&&e-t0<=T.ACT+10?2:1};
   const shorts=[],habit=b=>b.arr.filter(e=>(e.type==='mi'||e.type==='lr')&&t0-dn(e.date)<=120&&!e.cx).length>=3;
   const spareOf=b=>{const f=F.get(b.id);if(f.ready)return f.spare;/* pace not known: keep back what went out in the last 60 days */return Math.max(0,Math.floor((Math.min(f.mid.low,f.end)+sum(b.arr.filter(e=>t0-dn(e.date)<60&&val(e)<0&&!isLoan(e.type)&&!isTr(e.type)),val))/1000)*1000)};
   for(const b of books){const f=F.get(b.id),lv=level(f);if(lv)shorts.push({b,f,lv})}
@@ -2685,7 +2697,7 @@ function run(D){const seen=k=>!!(D.seen&&D.seen[k]);const today=D.today,t0=dn(to
       add(lv,k,D.full?'':L[0].b.id,{bks:L,amt:r2(sum(L,q=>q.amt)),bal:L[0].bal,mo:Math.max(...L.map(q=>q.mo||1)),at,b:L[0].b,f:F.get(L[0].b.id)})}}
   /* 3. a client slower than their own habit, with money still to come */
   for(const b of books)for(const p of b.parties||[]){if(p.kind!=='get'||!(p.left>0.5))continue;const a=(F.get(b.id).pay.get(p.key)||[]);if(!a.length)continue;const R=rhythm(a,t0);if(R.n<3||b.up.some(e=>val(e)>0&&pk(e.party)===p.key&&!e.was))continue;
-    const gone=t0-R.last,lim=Math.max(R.gap*1.5,R.gap+7,R.maxGap+3);if(R.drift&&!(gone>lim))add(1,'slow',b.id,{sub:p.key,party:p.name,drift:true,was:R.was,gap:R.gap,gone,amt:r2(p.left),b,f:F.get(b.id)});else if(gone>lim&&gone<=365){const heavy=shortId.has(b.id)||(zl>0);add(heavy?2:1,'slow',b.id,{sub:p.key,party:p.name,gap:R.gap,gone,amt:r2(p.left),b,f:F.get(b.id)})}}
+    const gone=t0-R.last,lim=Math.max(R.gap*1.5,R.gap+7,R.maxGap+3);if(R.drift&&!(gone>lim))nil(1,'slow',b.id,{sub:p.key,party:p.name,drift:true,was:R.was,gap:R.gap,gone,amt:r2(p.left),b,f:F.get(b.id)});else if(gone>lim&&gone<=365){const heavy=shortId.has(b.id)||(zl>0);nil(heavy?2:1,'slow',b.id,{sub:p.key,party:p.name,gap:R.gap,gone,amt:r2(p.left),b,f:F.get(b.id)})}}
   /* 4. work going faster than the money for it, or already past what it will bring */
   for(const b of books){const f=F.get(b.id),X=f.X;if(b.mother)continue;if(!(b.tout>0))continue;const sp=X.bo/b.tout;
     if(b.tin>0&&X.bo>b.tin+0.5)add(2,'loss',b.id,{amt:r2(X.bo-b.tin),b,f});
@@ -2725,7 +2737,7 @@ if(false)module.exports=HW;else g.HW=HW})(typeof window!=='undefined'?window:glo
 const HWX=HW({r2,pk,val,heldOf,eamt,txSum,gtVal,heldSum,isLoan,isTr,isCap,isMM,isClose,isIn,entOrder});
 /* put off or known: kept with the person's own settings, so it never hides a warning from a partner */
 const hwPut=()=>S.settings.hw&&typeof S.settings.hw==='object'?S.settings.hw:{},hwSeen={};
-const hwBook=b=>({id:b.id,name:b.name,mother:isMother(b),closed:isClosed(b),cl:shBooks(b).find(x=>x.id===b.id).cl,tin:+b.tin||0,tout:+b.tout||0,arr:ledger(b.id).arr,up:ledger(b.id).up,parties:partyGroups(b.id).map(g=>({key:g.key,name:g.name,kind:g.kind,left:g.left})),
+const hwBook=b=>({...recHw(b),id:b.id,name:b.name,mother:isMother(b),closed:isClosed(b),cl:shBooks(b).find(x=>x.id===b.id).cl,tin:+b.tin||0,tout:+b.tout||0,arr:ledger(b.id).arr,up:ledger(b.id).up,parties:partyGroups(b.id).map(g=>({key:g.key,name:g.name,kind:g.kind,left:g.left})),
   loans:loanStatement(b.id).loans.map(x=>({id:x.loan.id,link:x.loan.link,given:x.given,ext:!!x.loan.ext,due:x.due,date:x.loan.date,other:x.other,reps:x.reps.length}))});
 /* who sees it: a creator or partner sees the whole business. Someone with one whole book sees that book only, with no word of the others.
    Someone who sees only some parties sees nothing, because every figure here is made from all the entries. */
@@ -2736,16 +2748,17 @@ function hwRun(zid,bid){const b0=bid&&S.books.get(bid),z=zid?bizGet(zid):b0?bizO
 const hD=n=>{const d=new Date(n*864e5);return d.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]},hM=v=>money(Math.round(v)).replace(/\.00$/,''),hN=v=>{const k=HWX.hStep(v);return Math.round(v/k)*k},hR=v=>v>0&&v<0.5?'less than ₹1':hM(hN(v)),wks=n=>n>=21?plural(Math.round(n/7),'week'):plural(n,'day');
 /* the words: t the line in the list, s what it rests on, h how it was worked out, c the choices */
 function hwWords(x,r){const f=x.f,n=x.b.name,today0=HWX.dn(r.today),wk=f?f.pout*7:0,L=[],C=[],row=(t,v,c)=>L.push([t,v,c||'']);const bid=x.id;
-  if(x.k==='short'){const w=x.dep?f.latew:f.mid,why=w.why&&(!f.ready||w.why.t==='up'||w.why.t==='emi')?w.why:null,nx=f.exp[0];
+  if(x.k==='short'){const w=x.dep?f.latew:f.mid,why=w.why&&(!f.ready||w.why.t==='up'||w.why.t==='emi'||w.why.t==='rec')?w.why:null,nx=f.exp[0];
     if(x.dep){x.t=n+' needs '+nx.name+' to pay by '+hD(x.at);x.s='Its usual day is about '+hD(nx.d)+'. '+(f.latew===f.mid?'Until then ':'If it comes 10 days late, ')+n+' is about '+hR(x.amt)+' short.'}
     else if(why&&why.t==='up'){x.t=n+' can’t cover '+(why.e.party||'a payment')+' on '+hD(x.at);x.s=hM(-why.amt)+' is due then, and about '+hR(Math.max(0,w.shb-why.amt))+' will be there.'}
+    else if(why&&why.t==='rec'){const same=(x.dep?f.evL:f.ev).filter(e=>e.t==='rec'&&e.d===why.d),tot=-same.reduce((a,e)=>a+e.amt,0);x.t=n+' may run short on '+hD(x.at);x.s=recNames(same.map(e=>e.x.name))+', '+hM(tot)+', '+(same.length>1?'go':'goes')+' that day. About '+hR(x.amt)+' short.'}
     else if(why&&why.t==='emi'){x.t=n+' may not cover the '+why.x.l.other+' instalment on '+hD(x.at);x.s=hM(why.x.amt)+' usually goes that day.'}
     else if(!f.learn){x.t=n+' needs new money by about '+hD(x.at);x.s='It has '+hM(f.end)+' and pays out about '+hR(wk)+' a week.'}
     else{x.t=n+' may run short about '+hD(x.at);x.s='About '+hR(x.amt)+' short. It has '+hM(f.end)+' and pays out about '+hR(wk)+' a week.'}
     row('In '+(bid?'the book':'all its books')+' today',hM(f.end));
     if(f.ready){row('Usual payments, about '+hR(wk)+' a week for '+wks(x.at-today0),'− '+hR(f.pout*f.seasonO*(x.at-today0)));if(f.oneSum)L.push(['n','One large payment is left out of the usual pace: '+f.one.map(e=>(e.party||'no name')+', '+hM(-val(e))+' on '+hD(HWX.dn(e.date))).join('; ')+'.'])}
     if(f.ready&&f.pin>0)row('Usual money in, about '+hR(f.pin*7)+' a week','+ '+hR(f.pin*f.season*(x.at-today0)));
-    for(const e of (x.dep&&f.latew!==f.mid?f.evL:f.ev).filter(e=>e.d<=x.at)){if(e.t==='exp')row(e.x.name+', usually pays about every '+e.x.gap+' days: '+hD(e.d),'+ '+hR(e.amt));else if(e.t==='gst')row('GST for the government on '+hD(e.d),'− '+hM(-e.amt));else if(e.t==='emi')row(e.x.l.other+' instalment, about '+hD(e.d),'− '+hM(-e.amt));else row((e.e.party||'Upcoming entry')+(e.ask?', if it comes by ':', upcoming on ')+hD(e.d),(e.amt>0?'+ ':'− ')+hM(Math.abs(e.amt)))}
+    for(const e of (x.dep&&f.latew!==f.mid?f.evL:f.ev).filter(e=>e.d<=x.at)){if(e.t==='exp')row(e.x.name+', usually pays about every '+e.x.gap+' days: '+hD(e.d),'+ '+hR(e.amt));else if(e.t==='gst')row('GST for the government on '+hD(e.d),'− '+hM(-e.amt));else if(e.t==='emi')row(e.x.l.other+' instalment, about '+hD(e.d),'− '+hM(-e.amt));else if(e.t==='rec')row(e.x.name+' on '+hD(e.d)+(e.x.how?', '+e.x.how:''),'− '+hM(-e.amt));else row((e.e.party||'Upcoming entry')+(e.ask?', if it comes by ':', upcoming on ')+hD(e.d),(e.amt>0?'+ ':'− ')+hM(Math.abs(e.amt)))}
     {const rn=hN,k=x.at-today0;let b=Math.round(f.end);if(f.ready)b+=(f.pin>0?rn(f.pin*f.season*k):0)-rn(f.pout*f.seasonO*k);for(const e of (x.dep&&f.latew!==f.mid?f.evL:f.ev))if(e.d<=x.at)b+=e.t==='exp'?rn(e.amt):Math.round(e.amt);row('Left on '+hD(x.at),(b<0?'−':'')+hM(Math.abs(b)),'tt')}
     if(x.over)L.push(['n','It is also '+hM(x.over.amt)+' over its budget.']);
     if(x.ahead)L.push(['n',Math.round(x.ahead.sp*100)+'% of its budget is spent, and '+Math.round(x.ahead.rc*100)+'% of its money has come in.']);
@@ -2753,7 +2766,8 @@ function hwWords(x,r){const f=x.f,n=x.b.name,today0=HWX.dn(r.today),wk=f?f.pout*
     for(const c of x.from||[]){const v=Math.min(x.cover,c.spare),mo=c.b.mother||x.b.mother;C.push({t:(mo?'Move ':'Lend ')+hM(v)+' from '+c.b.name,s:c.b.name+' can spare about '+hM(c.spare)+' and still cover its own usual payments.'+(v<x.amt?' It covers part of the gap.':x.cover>x.amt&&v>=x.cover&&nx?' This covers the gap even if '+nx.name+' pays 10 days late.':''),a:mo?'tf':'ln',from:c.b.id,to:bid,amt:v,b:mo?'Open the transfer':'Open the loan'})}
     for(const c of (x.came||[]).slice(0,1))C.unshift({t:'Say if '+(c.party?posS(c.party)+' ':'the money of ')+hM(c.amt)+' came',s:'It was expected '+hD(c.at)+', and isn’t in the balance yet.',a:'came',id:c.sub,b:'Answer'});
     const sl=(x.slow||[])[0],get=(x.b.parties||[]).filter(p=>p.kind==='get'&&p.left>0).sort((a,b)=>b.left-a.left)[0];
-    if(sl)C.unshift({t:'Ask '+sl.party+' for the payment',s:sl.party+' usually pays every '+sl.gap+' days, and it has been '+sl.gone+'. '+hM(sl.amt)+' of the work value is left.',a:'pc',bk:sl.id,p:sl.sub,b:'Open '+sl.party});else if(get)C[x.dep?'unshift':'push']({t:x.dep?'Ask '+get.name+' to pay '+(f.latew===f.mid?'by '+hD(x.at):'on time'):'Ask '+get.name+' to pay sooner',s:hM(get.left)+' of the work value is still to come, before GST.',a:'pc',bk:bid||(r.books.find(b=>(b.parties||[]).some(p=>p.key===get.key))||{}).id,p:get.key,b:'Open '+get.name});
+    if(get&&!sl)C.unshift({t:'Enter the money you expect from '+get.name,s:'Add it as Cash in dated ahead, on the day you expect it. '+hM(get.left)+' of the work value is still to come, before GST.',a:'expin',bk:bid||(r.books.find(b=>(b.parties||[]).some(p=>p.key===get.key))||{}).id,p:get.name,b:'Open the form'});
+    if(sl)C.unshift({t:'Ask '+sl.party+' for the payment',s:sl.party+' usually pays every '+sl.gap+' days, and it has been '+sl.gone+'. '+hM(sl.amt)+' of the work value is left.',a:'pc',bk:sl.id,p:sl.sub,b:'Open '+sl.party});else if(get)C.push({t:x.dep?'Ask '+get.name+' to pay '+(f.latew===f.mid?'by '+hD(x.at):'on time'):'Ask '+get.name+' to pay sooner',s:hM(get.left)+' of the work value is still to come, before GST.',a:'pc',bk:bid||(r.books.find(b=>(b.parties||[]).some(p=>p.key===get.key))||{}).id,p:get.key,b:'Open '+get.name});
     const up=x.b.up.filter(e=>val(e)<0&&HWX.dn(e.date)<=x.at+3).sort((a,b)=>val(a)-val(b))[0];if(up){const to=nx&&nx.d>x.at?nx.d+3:x.at+14;C.splice(2,0,{t:'Pay '+(up.party||'the upcoming bill')+' later',s:'Agree a new date first, for example '+hD(to)+'.',a:'up',id:up.id,date:HWX.ds(to),b:'Open the entry'})}
     if(!bid&&C.length<3)C.push({t:'Put in capital',s:'About '+hM(x.cover)+' covers the gap. It isn’t counted as income.',a:'cp',amt:x.cover,b:'Open the form'})}
   else if(x.k==='slow'){x.t=x.party+(x.drift?' is paying later than before':' is slower than usual');x.s=n+': '+(x.drift?'about every '+x.gap+' days now, '+x.was+' before. ':x.gone+' days since the last payment, usually every '+x.gap+'. ')+hM(x.amt)+' still to come.';
@@ -2831,6 +2845,11 @@ function hwDo(c){for(const d of document.querySelectorAll('dialog[open]'))d.clos
   else if(c.a==='pc'){go(c.bk);S.tab='parties';draw();openParty(c.p)}
   else if(c.a==='up'){const e=S.entries.get(c.id);if(!e)return;go(e.book);openEntry(e);$('#eDate').value=c.date;showUp()}
   else if(c.a==='cp'){const m=HWV.r.books.find(b=>b.mother)||HWV.r.books[0];go(c.bk||m.id);openEntry(null,'cp');$('#eAmt').value=String(c.amt);showCalc()}
+  else if(c.a==='dr'){const q=DRS().find(x=>x.id===c.id);const e=q&&S.entries.get(q.entries[0]);if(e)drOpen({v:'ans',e,r:q})}
+  else if(c.a==='pc'||c.a==='pcrec'){const e=S.entries.get(c.id);if(e)drOpen({v:c.a==='pc'?'pc':'rec',e,left:c.left})}
+  else if(c.a==='cv'){const e=S.entries.get(c.id);if(e)cvAnswer(e)}
+  else if(c.a==='ent'){const e=S.entries.get(c.id);if(e){go(e.book);openEntry(e)}}
+  else if(c.a==='expin'){go(c.bk);openEntry(null,'in');setTimeout(()=>{const q=$('#eParty');if(q){q.value=c.p||'';q.dispatchEvent(new Event('input',{bubbles:true}))}const d=$('#eDate');if(d){d.value=HWX.ds(HWX.dn(today())+7);d.dispatchEvent(new Event('change',{bubbles:true}))}},30)}
   else if(c.a==='gst'||c.a==='tds'){go(c.bk);S.gtAll=undefined;openGov(c.a)}
   else if(c.a==='tg'){go(c.bk);const t=document.createElement('button');t.id='tgEdit';document.body.appendChild(t);t.click();t.remove()}
   else if(c.a==='cat'){go(c.bk);S.tab='reports';S.rep='cat';draw()}
@@ -2877,7 +2896,7 @@ function showAv(){const el=$('#eAv');if(!el)return;const old=ED.id&&S.entries.ge
   const av=availAt(bk,d,$('#eTime').value||'',old&&old.book===bk?old:null,old&&old.book===bk?old.created:null),later=d<ymd(new Date())||(byBook().get(bk)||[]).some(e=>e.date>d);
   el.hidden=false;el.textContent='Available in '+b.name+(later?' on '+shortDay(d):'')+': '+money(av)+(old&&old.book===bk?(isIn(old.type)?', without this entry\u2019s cash in':', with this entry added back'):'')+'.'}
 function showBud(){showAv();const el=$('#eBud');if(!el)return;const x=r2(calc($('#eAmt').value)),old=ED.id&&S.entries.get(ED.id),bk=(old&&!$('#eBookL').hidden&&$('#eBook').value)||ED.book||S.cur,b=S.books.get(bk);
-  const ov=ED.type==='out'&&isFinite(x)&&x>0?budOver(bk,x,old):0;el.hidden=!(ov>0.004);if(ov>0.004)el.textContent=money(ov)+' over the planned expense budget of '+money(+b.tout)+' for '+b.name+'. You can still save it.'}
+  const ov=ED.type==='out'&&!ED.gov&&isFinite(x)&&x>0?budOver(bk,(txNow()||{b:x}).b,old):0;el.hidden=!(ov>0.004);if(ov>0.004)el.textContent=money(ov)+' over the planned expense budget of '+money(+b.tout)+' for '+b.name+'. You can still save it.'}
 function logMove(old,e){const fb=S.books.get(old.book),tb=S.books.get(e.book),zf=fb&&bizOf(fb),zt=tb&&bizOf(tb);
   S.mloc=S.mloc||[];S.mloc.push({id:'l'+newId(),entry_id:e.id,entry_kind:e.type,amt:e.amt,entry_date:e.date,party:e.party||'',from_book:old.book,from_name:fb?fb.name:'',from_biz:zf?zf.name:'',to_book:e.book,to_name:tb?tb.name:'',to_biz:zt?zt.name:'',moved_at:new Date().toISOString(),moved_by:myId()||'',local:true});
   if(S.mloc.length>2000)S.mloc=S.mloc.slice(-2000);saveLocal()}
@@ -2958,7 +2977,7 @@ async function saveEntry(again){
     if(lc&&!ED.id&&d0&&d0<=lc){const n=new Date();{const nt=$('#eNote').value.trim();$('#eNote').value=('For '+shortDay(d0)+(nt?': '+nt:'')).slice(0,200)}$('#eDate').value=ymd(n);$('#eTime').value=hm(n);toast('Saved today, with '+shortDay(d0)+' in the remark, because the book was closed on '+shortDay(lc)+'.')}}
   const date=$('#eDate').value;if(!date){$('#eErr').textContent='Pick a date.';return}
   if(!ED.later){const old0=ED.id&&S.entries.get(ED.id),tb=(old0&&!$('#eBookL').hidden&&$('#eBook').value)||ED.book||S.cur;
-    const n={...(old0||{}),id:ED.id||'_new',book:tb,type:ED.type,amt,tx:X?{t:X.t}:undefined,gw:X&&X.gw||undefined,gov:ED.gov||'',date,time:$('#eTime').value||'',party:$('#eParty').value.trim(),mode:ED.mode,created:ED.created||Date.now(),up:date>today()&&!cmIn({type:ED.type})&&!ED.later?1:undefined,exp:date>today()&&cmIn({type:ED.type})?1:undefined},ch=[{o:old0,n},...(ED.cover||[]).map(c=>({o:null,n:c}))],bad=negCheck(ch);
+    const n={...(old0||{}),id:ED.id||'_new',book:tb,type:ED.type,amt,tx:X?{b:X.b,g:X.g,t:X.t}:undefined,gw:X&&X.gw||undefined,gov:ED.gov||'',date,time:$('#eTime').value||'',party:$('#eParty').value.trim(),mode:ED.mode,created:ED.created||Date.now(),up:date>today()&&!cmIn({type:ED.type})&&!ED.later?1:undefined,exp:date>today()&&cmIn({type:ED.type})?1:undefined},ch=[{o:old0,n},...(ED.cover||[]).map(c=>({o:null,n:c}))],bad=negCheck(ch);
     const b0=S.books.get(tb),lc=reopenedOn(b0),M=motherOfBook(b0),lce=lc&&lastClose(b0),afterClose=e=>!!e&&(e.date>lc||(e.date===lc&&(+e.created||0)>(+lce.created||0)));
     if(bad.length&&!ED.cover&&lc&&M&&date>=lc&&(!old0||(afterClose(old0)&&old0.book===tb))&&bad.length===1&&bad[0].b.id===tb&&!bad[0].was){
       const diff=bad[0].short,now=Date.now(),t=new Date(now),link='cl'+newId(),base={amt:diff,date:ymd(t),time:hm(t),cat:'',mode:ED.mode||'',att:'',attType:'',created:now-9,updated:now,link,note:'Sent back for a correction after closing',by:myId()||''},
@@ -2984,7 +3003,7 @@ async function saveEntry(again){
       const sf=SV.user?bookMembers(from).length:0,st=SV.user?bookMembers(to).length:0,zf=bizOf(from),zt=bizOf(to);
       const r=await ask({title:'Move this entry to '+to.name+'?',text:'From '+from.name+(zf?' ('+zf.name+')':'')+' to '+to.name+(zt?' ('+zt.name+')':'')+'. Its date, amount, party, category, remark and bill stay the same.'+(sf?' People '+from.name+' is shared with will no longer see it.':'')+(st?' People '+to.name+' is shared with will see it.':''),ok:'Move entry'});
       if(!r||!(await sure('The '+money(+old.amt||0)+' entry of '+shortDay(old.date)+' moves from '+from.name+' to '+to.name+'. It will be kept in the Moved entries log, with your name.','Yes, move',true))){if(!$('#ed').open)$('#ed').showModal();return}}}
-  const e={...(old?{by:old.by,srv:old.srv}:{}),id:ED.id||newId(),book:mv?mv.id:(ED.book||S.cur),type:ED.type,amt,date,time:$('#eTime').value||'',party,note:$('#eNote').value.trim().slice(0,200),cat,...(X?{tx:{b:X.b,g:X.g,t:X.t,gp:X.gp,tp:X.tp,k:X.k}}:{}),...(X&&X.gw?{gw:X.gw}:{}),...(X&&billNow().inv?{inv:billNow().inv}:{}),...(X&&billNow().invd?{invd:billNow().invd}:{}),...(X&&X.gl?{gw:X.gl}:{}),...(X&&X.glr?{rel:X.glr}:{}),...(ED.gov?{gov:ED.gov}:{}),...(ED.later?{later:true,due:(old&&old.later?$('#eDue').value:ED.due)||''}:{}),...(ED.type==='wd'&&ED.cr?{cr:true}:{}),...(old&&old.bill?{bill:old.bill}:{}),mode:ED.mode||'',att:ED.att||'',attType:ED.attType||'',created:ED.created||Date.now(),updated:Date.now()};
+  const e={...(old?{by:old.by,srv:old.srv}:{}),id:ED.id||newId(),book:mv?mv.id:(ED.book||S.cur),type:ED.type,amt,date,time:$('#eTime').value||'',party,note:$('#eNote').value.trim().slice(0,200),cat,...(X?{tx:{b:X.b,g:X.g,t:X.t,gp:X.gp,tp:X.tp,k:X.k}}:{}),...(X&&X.gw?{gw:X.gw}:{}),...(X&&billNow().inv?{inv:billNow().inv}:{}),...(X&&billNow().invd?{invd:billNow().invd}:{}),...(X&&X.gl?{gw:X.gl}:{}),...(X&&X.glr?{rel:X.glr}:{}),...(ED.gov?{gov:ED.gov}:{}),...((old&&old.x)||ED.rm?{x:{...((old&&old.x)||{}),...(ED.rm?{rm:ED.rm}:{})}}:{}),...(ED.later?{later:true,due:(old&&old.later?$('#eDue').value:ED.due)||''}:{}),...(ED.type==='wd'&&ED.cr?{cr:true}:{}),...(old&&old.bill?{bill:old.bill}:{}),mode:ED.mode||'',att:ED.att||'',attType:ED.attType||'',created:ED.created||Date.now(),updated:Date.now()};
   if(!cmIn(e)&&!e.later&&!isLoan(e.type)&&!isNeu(e.type)&&date>today())e.up=1;
   if(cmIn(e)&&date>today()){e.exp=1;if(old&&old.exp){const w=old.was||old.date;if(w!==date){e.was=w;e.mvd=(old.mvd||0)+(old.date!==date?1:0)}}}
   if(!old&&cmIn(e)&&!e.exp&&!ED.notExp){const x=cmLike(e);if(x){cmSame(x,e);return}}
@@ -3092,12 +3111,12 @@ function drawSettings(){{const q=$('#sSel'),B=[...document.querySelectorAll('#sT
   }else if(WEB){el.innerHTML='<div class="sec"><h3>'+(IOS&&HOME?'Rezgari is on your Home Screen':'Add it to your iPhone Home Screen')+'</h3>'+
       (IOS&&HOME?'<p>You are using it now. Sign in under Account to see the same books on your other devices.</p>':
       '<ol class="steps"><li>Open this page in Safari.</li><li>Tap the Share button. If you don’t see it, tap ••• first.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Rezgari from its new icon and sign in once more.</li></ol>')+
-      '<p>Rezgari website, version 1.51</p></div>'}
-  else if(DESK){el.innerHTML='<div class="sec"><h3>Rezgari for Windows</h3><p>You are using the Windows app, version 1.51. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
+      '<p>Rezgari website, version 1.52</p></div>'}
+  else if(DESK){el.innerHTML='<div class="sec"><h3>Rezgari for Windows</h3><p>You are using the Windows app, version 1.52. Sign in under Account to see the same books as on your phone. Shared books: open Books, then Share.</p></div>'}
   else if(AND){const P=alPref(),st=AND.alertState?AND.alertState():'on',sw=(k,on,t,s)=>'<label class="li alsw"><span class="nm">'+t+'<small>'+s+'</small></span><input type="checkbox" data-al="'+k+'"'+(on?' checked':'')+(k!=='on'&&!P.on?' disabled':'')+'></label>';
     el.innerHTML=(AND.planAlerts?'<div class="sec"><h3>Health watch alerts</h3><div class="list">'+sw('on',P.on,'Alerts on this phone','At 9 AM, for red ones and any book that may run short. “Did it come?” at 6 PM.')+sw('or',P.or,'Other orange ones too',P.or?'On: they come at 9 AM too.':'Off: they wait in the app.')+sw('amt',P.amt,'Show amounts',P.amt?'On: anyone who sees your phone’s screen can read them.':'Off: amounts stay inside the app.')+'</div>'
       +(P.on&&st!=='on'?'<p class="pnote">Notifications are off for Rezgari on this phone, so no alert will show. <button type="button" class="tglink" id="alAsk">Turn them on</button></p>':'')
-      +'<p class="pnote">An alert uses the entries this phone had when you last opened Rezgari. A partner’s newer entries count once you open it.</p></div>':'')+'<div class="sec"><h3>Rezgari for Android</h3><p>You are using the installed Android app, version 1.51. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>';
+      +'<p class="pnote">An alert uses the entries this phone had when you last opened Rezgari. A partner’s newer entries count once you open it.</p></div>':'')+'<div class="sec"><h3>Rezgari for Android</h3><p>You are using the installed Android app, version 1.52. Shared books: open Books, then Share, to add people by their account email. Sign in under Account to use the same books on another phone. To move entries to the web version, download a backup here and restore it there.</p></div>';
     for(const c of el.querySelectorAll('[data-al]'))c.onchange=()=>alSet({[c.dataset.al]:c.checked});if($('#alAsk'))$('#alAsk').onclick=()=>{AND.askAlerts();setTimeout(drawSettings,1500)}}
   else{
     const d=S.desktop;
@@ -3517,14 +3536,23 @@ $('#shF').onsubmit=ev=>{ev.preventDefault();shareAdd($('#shE').value.trim())};
 /* 1.26: suggestions for party and category are drawn as a solid list inside the form, not the phone's own popup,
    which some Android phones draw see-through over the page. Typing a new name still works. */
 /* bring a just-opened list fully into view, above a form's sticky footer */
-function showWhole(el){if(el.hidden)return;const sc=el.closest('dialog')||document.scrollingElement,ft=sc.querySelector&&sc.querySelector('.df'),r=el.getBoundingClientRect();
-  const limit=Math.min(innerHeight,ft?ft.getBoundingClientRect().top:innerHeight)-8;if(r.bottom>limit)sc.scrollTop+=Math.min(r.bottom-limit,r.top-60)}
+function showWhole(el){if(el.hidden)return;const dg=el.closest('dialog'),sc=dg||document.scrollingElement,ft=dg&&dg.querySelector('.df'),hd=dg&&dg.querySelector('.dh');
+  const vh=window.visualViewport?Math.min(innerHeight,visualViewport.height+visualViewport.offsetTop):innerHeight,top=Math.max(hd?hd.getBoundingClientRect().bottom:0,window.visualViewport?visualViewport.offsetTop:0)+8;
+  if(dg)dg.classList.toggle('sgk',vh<520);const limit=Math.min(vh,ft&&!dg.classList.contains('sgk')?ft.getBoundingClientRect().top:vh)-8,inp=el._inp?(el._inp.closest('label')||el._inp):null;
+  const sgs=el.querySelector('.sgs');if(sgs){sgs.style.maxHeight='';fitList(el)}
+  let r=el.getBoundingClientRect();
+  /* the room from the name box's top (kept just under the header) to the buttons or the keyboard */
+  const anchor=inp?inp.getBoundingClientRect().top:r.top,canUp=Math.max(0,anchor-top);
+  if(r.bottom>limit){const by=Math.min(r.bottom-limit,canUp);if(by>0)sc.scrollTop+=by}
+  if(anchor<top&&dg)sc.scrollTop-=top-anchor;
+  r=el.getBoundingClientRect();
+  if(sgs&&r.bottom>limit+1){const m=el.querySelector('.sgm'),mh=m&&!m.hidden?m.offsetHeight:30,room=Math.max(46,limit-r.top-mh-4);sgs.style.maxHeight=room+'px';sgs.style.overflow='auto';fitList(el)}}
 /* a scrolling list ends at a whole row, and says how many rows are above and below */
 function fitList(box,w='name'){const sc=box.querySelector('.sgs'),m=box.querySelector('.sgm');if(!sc||!m)return;const rows=[...sc.children].filter(r=>!r.hidden&&!r.classList.contains('sghd')),n=rows.length,H=parseFloat(getComputedStyle(sc).maxHeight)||264;
   const run=()=>{const top=sc.scrollTop,f=Math.max(0,rows.findIndex(r=>r.offsetTop+r.offsetHeight/2>top+(rows[0]?rows[0].offsetTop:0)));let h=0,k=f;while(k<n&&h+rows[k].offsetHeight<=H)h+=rows[k++].offsetHeight;if(n&&h&&k<n)sc.style.height=h+'px';else sc.style.height='';listMore(m,f,n-k,w)};
   run();sc.onscroll=()=>{clearTimeout(sc._t);sc._t=setTimeout(run,90)}}
 function listMore(m,up,dn,w){m.hidden=!(up||dn);m.innerHTML='<span>'+(dn?'↓ '+dn+' more '+(dn===1?w:w==='party'?'parties':w+'s')+' below':'End of the list')+'</span>'+(up?'<span>↑ '+up+' above</span>':'')}
-function suggestFor(inp,src){const host=inp.closest('label')||inp,box=document.createElement('div');box.className='sugl';box.hidden=true;box.setAttribute('role','listbox');host.after(box);
+function suggestFor(inp,src){const host=inp.closest('label')||inp,box=document.createElement('div');box.className='sugl';box.hidden=true;box.setAttribute('role','listbox');box._inp=inp;box.dataset.for=inp.id||'';host.after(box);
   const draw=()=>{if(inp.readOnly||document.activeElement!==inp){box.hidden=true;return}const q=inp.value.trim().toLowerCase();let L=src().filter(v=>!q||v.toLowerCase().includes(q));
     L.sort((a,b)=>(b.toLowerCase().startsWith(q)?1:0)-(a.toLowerCase().startsWith(q)?1:0));if(L.length===1&&L[0].toLowerCase()===q)L=[];
     box.innerHTML='<div class="sgs">'+L.slice(0,200).map((v,i)=>(src.hd&&!q&&(i===0||i===src.at)?'<div class="sghd">'+src.hd[i?1:0]+'</div>':'')+'<button type="button" role="option" data-v="'+esc(v)+'">'+esc(v)+(src.sub?src.sub(v):'')+'</button>').join('')+'</div><div class="sgm" hidden></div>';box.hidden=!L.length;if(L.length){fitList(box);setTimeout(()=>showWhole(box),60)}};
@@ -4101,8 +4129,8 @@ document.addEventListener('click',async ev=>{const t=s=>ev.target.closest(s);let
 {const e0=entryParties;entryParties=function(bid){const m=e0(bid);for(const p of S.ptg.values())if(p.book===bid&&(+p.total>0||fzOf(p))&&!m.has(pk(p.party)))m.set(pk(p.party),String(p.party).trim());return m}}
 
 /* ---------- a vendor's GST: paid in a second part, and kept in a reserve until then (samples) ----------
-   User, Dec 26: "make gst payment to the vendor only when he has deposited his gst and sent us the confirmation ... in two parts" and
-   "keep that gst amount of his in my reserves so that I don't spend it".
+   User, Dec 26: pay a vendor's GST only once the vendor has deposited it and sent the confirmation, in two parts, and keep that
+   GST in the reserve meanwhile so that it isn't spent.
    First part: an ordinary cash out of basic - TDS, with e.gw={g,gp,inv,invd}: the GST that waits. Its tx has g 0, so the GST credit doesn't count yet.
    Second part: a cash out of the GST alone, tx {b:0,g}, with e.rel=[{e,g}]: so profit, budget and work value don't move, and the credit counts on that day.
    The reserve is never stored: it is every e.gw less every e.rel. The balance doesn't change by it. Only "Free to spend" does. */
@@ -4136,13 +4164,15 @@ const plus=(d,n)=>HWX.ds(HWX.dn(d)+n);
 function gwBy(e){const d=pdOf(e.party)||{},m=d.msme==='yes'?plus(e.gw.invd,d.agr==='no'?15:45):'';return {d180:plus(e.gw.invd,180),ms:m}}
 const GST_T={wait:['To be confirmed',''],sent:['Check their confirmation','nwt'],ready:['Ready to release','nwt'],back:['Sent back',''],done:['Released','']};
 /* ---- the owner's side: under the balance, on the cards, and the list */
+const gkBox=(K,o)=>'<div class="tdh gwh">'+vkv('GST kept for the government<small>'+esc(o||(K.R>0.004?money(K.R)+' of it is vendors’ GST waiting for proof':'Not yours to spend'))+'</small>',money(K.kept))+vkv('Free to spend',money(r2(K.bal-K.kept)),'tt'+(K.bal-K.kept<-0.004?' neg':''))+'</div>';
+const gkSum=L=>{const o={kept:0,bal:0,R:0};for(const b of L){const k=gkNow(b);o.kept+=k.kept;o.bal+=k.bal;o.R+=k.R}o.kept=r2(o.kept);o.bal=r2(o.bal);o.R=r2(o.R);return o};
 const gwBox=(R,bal,o)=>'<div class="tdh gwh">'+vkv('GST reserve<small>'+esc(o||'Kept for vendors, not yours to spend')+'</small>',money(R))+vkv('Free to spend',money(r2(bal-R)),'tt')+'</div>';
 {const dr=draw;draw=function(){dr();const b=S.books.get(S.cur);let x=$('#gwH');if(!x){x=document.createElement('div');x.id='gwH';$('#tdH').after(x)}
-   const on=S.page==='book'&&b&&!vwOf(b)&&!filtersOn(),R=on?resv(b.id):0,L=on?gwOpen(b.id):[],q=L.filter(l=>l.st==='sent').length,y=L.filter(l=>l.st==='ready').length;x.innerHTML=R>0.004?gwBox(R,ledger(b.id).end)+(canRun(b)?'<button type="button" class="btn sm" data-gwl>'+(q?'Check '+plural(q,'confirmation'):y?'Release GST':'See the GST to release')+'</button>':''):'';
+   const on=S.page==='book'&&b&&!vwOf(b)&&!filtersOn(),R=on?resv(b.id):0,L=on?gwOpen(b.id):[],q=L.filter(l=>l.st==='sent').length,y=L.filter(l=>l.st==='ready').length;const K=on?gkNow(b):null;if(on)gkDay(b);x.innerHTML=K&&K.kept>0.004?gkBox(K)+(gkGrace(b)&&K.free<-0.004?'<p class="pnote bad" id="gkG">'+esc(b.name)+' has used '+money(-K.free)+' of GST money. Until '+esc(new Date(gkGrace(b)+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'long'}))+' payments that use more still save, after a warning. After that it takes only entries that bring money in.</p>':'')+(R>0.004&&canRun(b)?'<button type="button" class="btn sm" data-gwl>'+(q?'Check '+plural(q,'confirmation'):y?'Release GST':'See the GST to release')+'</button>':''):'';
    {const m=$('#mdBox'),o=$('#mdG');if(o)o.remove();if(R>0.004&&m&&!m.hidden){const M=modeRows(ledger(b.id).arr),bk=r2(M.rows.filter(r=>isBank(r.name)&&!/^(Loans|Book closing|No mode set)$/.test(r.name)).reduce((t,r)=>t+r.l,0));m.insertAdjacentHTML('beforeend','<p id="mdG" class="pnote'+(bk<R-0.004?' bad':'')+'">'+(bk<R-0.004?'Your bank modes have '+money(r2(R-bk))+' less than the GST reserve. Put some cash in the bank before you release it.':money(R)+' of the money in your bank modes is GST reserve.')+'</p>')}}
-   for(const c of document.querySelectorAll('#bizCards [data-biz],#sharedSec [data-biz]')){const bs=bizBooks(c.dataset.biz),r=r2(bs.reduce((t,q)=>t+resv(q.id),0));if(r>0.004&&!c.querySelector('.gwc'))c.querySelector('b').insertAdjacentHTML('afterend','<span class="gwc">'+vkv('GST reserve',money(r))+vkv('Free to spend',money(r2(bizTotals(c.dataset.biz).bal-r)))+'</span>')}
-   {const o=$('#bzMb+.gwh');if(o)o.remove()}if(S.page==='biz'){const bs=bizBooks(S.bizId),r=r2(bs.reduce((t,q)=>t+resv(q.id),0));if(r>0.004&&!$('#bzMb+.gwh'))$('#bzMb').insertAdjacentHTML('afterend',gwBox(r,bizTotals(S.bizId).bal,'In '+plural(bs.filter(q=>resv(q.id)>0.004).length,'book')+', kept for vendors'));
-     for(const c of document.querySelectorAll('#bizBooks [data-openb]')){const v=resv(c.dataset.openb);if(v>0.004&&!c.querySelector('.gwc'))c.querySelector('b').insertAdjacentHTML('afterend','<span class="gwc">'+vkv('GST reserve',money(v))+vkv('Free to spend',money(r2(ledger(c.dataset.openb).end-v)))+'</span>')}}}}
+   for(const c of document.querySelectorAll('#bizCards [data-biz],#sharedSec [data-biz]')){const bs=bizBooks(c.dataset.biz),K=gkSum(bs);if(K.kept>0.004&&!c.querySelector('.gwc'))c.querySelector('b').insertAdjacentHTML('afterend','<span class="gwc">'+vkv('GST kept aside',money(K.kept))+vkv('Free to spend',money(r2(bizTotals(c.dataset.biz).bal-K.kept)))+'</span>')}
+   {const o=$('#bzMb+.gwh');if(o)o.remove()}if(S.page==='biz'){const bs=bizBooks(S.bizId),K=gkSum(bs);if(K.kept>0.004&&!$('#bzMb+.gwh'))$('#bzMb').insertAdjacentHTML('afterend',gkBox({...K,bal:bizTotals(S.bizId).bal},'In '+plural(bs.filter(q=>gkNow(q).kept>0.004).length,'book')));
+     for(const c of document.querySelectorAll('#bizBooks [data-openb]')){const qb=S.books.get(c.dataset.openb),v=qb?gkNow(qb).kept:0;if(v>0.004&&!c.querySelector('.gwc'))c.querySelector('b').insertAdjacentHTML('afterend','<span class="gwc">'+vkv('GST kept aside',money(v))+vkv('Free to spend',money(r2(ledger(c.dataset.openb).end-v)))+'</span>')}}}}
 const gwDays=e=>{const G=gwBy(e),n=d=>HWX.dn(d)-HWX.dn(today()),f=(d,t)=>'<small'+(n(d)<=30?' class="soon"':'')+'>'+t+' '+esc(shortDay(d))+(n(d)<0?', which has passed':n(d)<=30?', in '+plural(n(d),'day'):'')+'</small>';return (G.ms?f(G.ms,'Micro or small business: '+((pdOf(e.party)||{}).agr==='no'?'15':'45')+' days end on'):'')+f(G.d180,'180 days from the bill end on')};
 function drawGl(){const b=S.books.get(S.cur),A=gwList(b.id),L=A.filter(x=>x.st!=='done'),D=A.filter(x=>x.st==='done'),by=new Map();for(const x of L)by.set(pk(x.e.party),[...(by.get(pk(x.e.party))||[]),x]);
   $('#vwd').innerHTML=vHead('GST to release')+'<div class="dbody"><div class="vwc hi"><span class="vl">GST reserve in '+esc(b.name)+'</span><b class="vb">'+money(resv(b.id))+'</b><span class="vs">Pay it after the vendor confirms they deposited it</span></div>'
@@ -4208,9 +4238,8 @@ document.addEventListener('click',async ev=>{const t=s=>ev.target.closest(s),E=m
 /* a payment whose GST is already released can't be deleted or made smaller before the release is */
 
 /* ---------- a party fills in their own details (samples) ----------
-   User, Dec 26, 5:13 AM: "When I have shared part access to my party, he should be able to fill his details for gst on his own and once he has filled,
-   editing in the registration form should happen only after approval from owner of book, at vendor's end it should show that approval pending and once
-   confirmed by owner of book, it should update the record, an uneditable log of such entry should be available in vendor registration dashboard in that vendor's card".
+   User, Dec 26, 5:13 AM: a party with part access fills in their own GST details; after that, changes to them wait for the book owner's
+   approval, the vendor sees "approval pending" until then, and the vendor's card keeps a log of each change that can't be edited.
    One record per owner and party, as in the 1.49 list: all of that owner's books share it.
    S.preg=[{id,owner,k,party,by,at,to:{st,gst,pan,ph},was:{...},st:'new'|'wait'|'ok'|'no'|'back',why,by2,at2,seen}]: first fills and requests, never deleted.
    S.vdet[owner|k]={st,gst,pan,ph,by,at}: what the server gives this person of their own record. The owner's side reads the 1.49 list (pdOf). */
@@ -5085,7 +5114,7 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-ogl],[da
 {const d0=drawSp;drawSp=function(){d0();const n=SP.n;if(!n||n.gov!=='gst'||SP.step!=='ask')return;const b=SP.x.b,R=resv(b.id);if(R<0.004)return;const c=$('#spB .txc');if(!c)return;
   c.insertAdjacentHTML('afterend','<div class="vq al"><b>GST to the government can’t use the vendors’ GST reserve</b><br>'+esc(b.name)+' needs '+money(SP.x.short)+' more of other money to pay it. The '+money(R)+' in the reserve stays kept for vendors.</div>')}}
 
-/* answer 57: a blacklisted vendor's GST already kept for him can be released, only for bills from before the blacklist */
+/* answer 57: a blacklisted vendor's GST already kept for that vendor can be released, only for bills from before the blacklist */
 const gwBlk=(e,b)=>{const x=blOf(e.party,b||S.books.get(e.book));return !!x&&e.date>=blDay(x)};
 {const l0=gwList;gwList=(bid,k)=>l0(bid,k).map(x=>x.st==='ready'&&gwBlk(x.e)?{...x,st:'blk'}:x)}
 GST_T.blk=['Can’t be released: from the blacklist day on',''];
@@ -5130,7 +5159,7 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-usecopy]
 
 /* 55: Capital taken back. A profit share entry marked cr: the partner's capital goes down, profit share doesn't, and it can't be more than
    what that partner put in, less what they took back before. The book's own below-zero check still applies */
-const capOf=(name,zid,skip)=>{let c=0;for(const e of S.entries.values()){if(e.id===skip||isUp(e)||pk(e.party)!==pk(name))continue;const b=S.books.get(e.book),z=b&&bizOf(b);if(!z||z.id!==zid)continue;const v=(e.cx?-1:1)*(+e.amt||0);if(e.type==='cp')c+=v;else if(e.type==='wd'&&e.cr)c-=v}return r2(c)};
+const capOf=(name,zid,skip)=>{let c=0;for(const e of S.entries.values()){if(e.id===skip||isUp(e)||pk(e.party)!==pk(name))continue;const b=S.books.get(e.book),z=b&&bizOf(b);if(!z||z.id!==zid)continue;const v=(e.cx?-1:1)*(+e.amt||0);if(e.type==='cp')c+=v;else if(e.type==='wd'&&e.cr)c-=v;else if(e.type==='cv'&&cvSt(e)==='ok')c+=cvD(e)==='l2c'?v:-v}return r2(c)};
 {const d0=setType;setType=function(t){d0(t);let el=$('#crB');if(!el){el=document.createElement('div');el.id='crB';$('#txB').before(el)}el.hidden=t!=='wd';if(t!=='wd'){ED.cr=false;return}
    el.innerHTML='<div class="fl"><span>What is this money?</span><div class="modes"><button type="button" data-cr="0" class="'+(ED.cr?'':'on')+'">Profit share</button><button type="button" data-cr="1" class="'+(ED.cr?'on':'')+'">Capital taken back</button></div></div><p class="pnote" id="crN">'+(ED.cr?'It lowers this partner’s capital in the business. It isn’t profit taken.':'')+'</p>'}}
 document.addEventListener('click',ev=>{const t=ev.target.closest('[data-cr]');if(!t)return;ED.cr=t.dataset.cr==='1';const c=$('#eCat');if(ED.cr&&(!c.value.trim()||c.value==='Profit share'))c.value='Capital taken back';else if(!ED.cr&&c.value==='Capital taken back')c.value='Profit share';setType('wd');setTimeout(showBud)});
@@ -5242,7 +5271,7 @@ document.addEventListener('click',async ev=>{if(!SV.user||!SV.sb||!ev.target.clo
 {const c0=ckDone;ckDone=async function(same){if(!SV.user||!SV.sb)return c0.apply(this,arguments);const s=CK.s,b=S.books.get(s.book),own=ownerOf(b);let put=null;const p0=store.putEntry;
    if(same){const dup=ckSame();try{await s150('cb_accept_sent',{p_owner:own,p_book:b.id,p_id:s.id,p_entry:{},p_same:dup?dup.id:null})}catch(e){return}S.vin=S.vin.filter(x=>x.id!==s.id);$('#vwd').close();render();toast('Matched. Nothing was added.');return}
    store.putEntry=async e=>{put=e};try{await c0.apply(this,arguments)}finally{store.putEntry=p0}if(!put)return;
-   const row=eRow(put,false,own);try{await s150('cb_accept_sent',{p_owner:own,p_book:b.id,p_id:s.id,p_entry:row})}catch(e){if(/already answered/i.test(String(e&&e.message)))S.vin=S.vin.filter(x=>x.id!==s.id);render();return}
+   await probe148().catch(()=>{});const row=eRow(put,false,own);try{await s150('cb_accept_sent',{p_owner:own,p_book:b.id,p_id:s.id,p_entry:row})}catch(e){if(/already answered/i.test(String(e&&e.message)))S.vin=S.vin.filter(x=>x.id!==s.id);render();return}
    S.entries.set(put.id,{...put,by:myId(),srv:{i:put.id,o:own,b:put.book}});DV++;saveLocal();render()}}
 /* the vendor's confirmation, and the owner's when they heard of it another way */
 {const p0=gcf;}
@@ -5303,14 +5332,14 @@ const pzCall=async(fn,a)=>{const {data,error}=await SV.sb.rpc(fn,a);if(error)thr
    try{
     if(ch.own&&ch.own!=='p'&&(ch.own!==o.own||ch.cs!==o.cs)){const n=ch.own==='o'&&ch.R&&ch.R[0]&&ch.R[0].p[0]?ch.R[0].p[0].n:'';await pzCall('cb_pz_own',{...A,p_own:ch.own,p_cs:ch.own==='c'?+ch.cs:null,p_name:n})}
     else if(ch.R){const ids=new Set(o.R.map(r=>r.id)),nw=ch.R.filter(r=>!ids.has(r.id)),gone=o.R.filter(r=>!ch.R.some(q=>q.id===r.id));
-      if(nw.length){const r=nw[0];await pzCall('cb_pz_ratio',{...A,p_id:r.id,p_from:r.from||null,p_kd:r.kd,p_p:r.p.map(x=>({n:x.n,...(x.u?{u:x.u}:{}),w:x.w})),p_own:ch.own==='p'?'p':null})}
+      if(nw.length){const r=nw[0],lv=pzLastLeave(o);if(lv&&(!r.from||r.from<lv)){await ask({title:'Start the ratio on '+shortDay(lv)+' or later',text:'A partner has left. Their share up to the day they left stays theirs, so a new ratio can start only from '+shortDay(lv)+', the day after the last leaving. “From the start” isn’t possible now.',ok:'OK',info:true});await pullPz();render();return}await pzCall('cb_pz_ratio',{...A,p_id:r.id,p_from:r.from||null,p_kd:r.kd,p_p:r.p.map(x=>({n:x.n,...(x.u?{u:x.u}:{}),w:x.w})),p_own:ch.own==='p'?'p':null})}
       else if(gone.length&&gone[0].st==='wait')await pzCall('cb_pz_back',{...A,p_id:gone[0].id});
       else{const r=ch.R.find(q=>{const x=o.R.find(y=>y.id===q.id);return x&&q.a&&q.a[me]&&!(x.a&&x.a[me])});
         if(r){const v=r.a[me];await pzCall('cb_pz_answer',{...A,p_id:r.id,p_yes:!!v.y,p_why:v.why||''})}
         else{S.settings.prt={...(S.settings.prt||{}),[bz]:{...o,R:ch.R}};DV++;return}}}   /* only "seen": this device alone */
     else if(ch.F){const add=ch.F.find(f=>!o.F.some(x=>x.to===f.to)),del=o.F.find(f=>!ch.F.some(x=>x.to===f.to));
       if(add)await pzCall('cb_pz_fix',{...A,p_to:add.to,p_s:add.s,p_t:add.t});else if(del)await pzCall('cb_pz_unfix',{...A,p_to:del.to})}
-    else if('H' in ch){if(ch.H)await pzCall('cb_hand_ask',{p_biz:z.id,p_to:ch.H.to});
+    else if('H' in ch){if(ch.H){if(await hoStop(z))throw new Error('Rezgari: a loan with another business is still open.');await pzCall('cb_hand_ask',{p_biz:z.id,p_to:ch.H.to})}
       else if(o.H&&o.H.to===me&&/^Took /.test(log||'')&&!/back/.test(log||'')){const r=await pzCall('cb_hand_take',{p_owner:ow,p_biz:bz});await sync();toast(z.name+' is yours now: '+plural(r.books,'book')+', '+plural(r.entries,'entry').replace('entrys','entries'));return}
       else await pzCall('cb_hand_stop',{p_owner:ow,p_biz:bz})}
    }catch(e){toast(srvMsg(e));await pullPz();render();throw e}
@@ -5358,6 +5387,447 @@ const x150a=x150;x150=e=>SV.v150===false?{}:x150a(e);
 
 /* 1.51: "Yes, a person" in the ratio window */
 document.addEventListener('click',ev=>{const t=ev.target.closest('[data-peperson]');if(!t)return;const k=pk0(t.dataset.peperson);(S.settings.ppl=S.settings.ppl||[]).includes(k)||S.settings.ppl.push(k);saveLocal();$('#peE').textContent='';peSave()});
+
+/* ---------- 1.52: the confirmation email (user, Dec 27: "Add the button"; pictures approved) ----------
+   The app can't see a bounce: Supabase counts the mail as sent once the mail service accepts it, so no "couldn't be delivered" line.
+   One mail a minute for an address (Supabase's own limit); the button waits out the minute. */
+const cfKey=e=>'cb.cf.'+String(e||'').trim().toLowerCase();
+function cfSent(e){try{localStorage.setItem(cfKey(e),String(Date.now()))}catch(x){}}
+const cfLeft=e=>{let t=0;try{t=+localStorage.getItem(cfKey(e))||0}catch(x){}return Math.max(0,Math.ceil((t+60000-Date.now())/1000))};
+const cfTime=e=>{let t=0;try{t=+localStorage.getItem(cfKey(e))||0}catch(x){}return t?new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}):''};
+function cfNote(){const c=S.cf;if(!c||!c.e)return '';const e=esc(c.e);
+  if(c.k==='sent')return '<div class="cfn ok" id="cfN"><b>Sent again to '+e+' at '+esc(cfTime(c.e))+'.</b><br>It can take a few minutes. Look in Spam too.</div>';
+  if(c.k==='again')return '<div class="cfn warn" id="cfN"><b>This email already has an account, but it isn’t confirmed yet.</b><br>We sent the confirmation email to <b>'+e+'</b> again. Open it and tap the link, then sign in here.</div>';
+  if(c.k==='not')return '<div class="cfn warn" id="cfN"><b>This email isn’t confirmed yet.</b><br>Open the confirmation email sent to <b>'+e+'</b> and tap the link. Then tap <b>Sign in</b> again.</div>';
+  return '<div class="cfn ok" id="cfN"><b>Your account is made.</b><br>We sent a confirmation email to <b>'+e+'</b>. Open it and tap the link, then come back and sign in here.</div>'}
+function cfBox(){const c=S.cf;if(!c||!c.e)return '';const l=cfLeft(c.e);
+  return '<div class="cfb"><button type="button" class="btn'+(l?'':' pri')+'" id="cfGo" style="width:100%"'+(l?' disabled':'')+'>'+(l?'Send again in 0:'+String(l).padStart(2,'0'):'Send the email again')+'</button>'+
+    (c.k==='confirm'||c.k==='again'?'<p class="pnote">You can send it again once a minute.</p>':'<details class="cfh" open><summary>Didn’t get the email?</summary><ul><li>Look in <b>Spam</b> and <b>Promotions</b>.</li><li>Check the email address above for a typing mistake.</li><li>If the mailbox is full, the email can’t arrive. Free some space, then tap <b>Send the email again</b>.</li></ul></details>')+'</div>'}
+let cfT=0;function cfTick(){clearInterval(cfT);cfT=setInterval(()=>{const b=$('#cfGo');if(!b||!S.cf){clearInterval(cfT);return}const l=cfLeft(S.cf.e);b.disabled=!!l;b.classList.toggle('pri',!l);b.textContent=l?'Send again in 0:'+String(l).padStart(2,'0'):'Send the email again';if(!l)clearInterval(cfT)},1000)}
+document.addEventListener('click',async ev=>{const b=ev.target.closest('#cfGo');if(!b||b.disabled||!S.cf)return;const em=S.cf.e,m=$('#auM');b.disabled=true;
+  if(!navigator.onLine){if(m){m.className='err';m.textContent='You are offline. Connect to the internet and try again.'}b.disabled=false;return}
+  try{const {error}=await SV.sb.auth.resend({type:'signup',email:em});if(error)throw error;cfSent(em);S.cf={e:em,k:'sent'};drawSettings();$('#auE').value=em;cfTick()}
+  catch(e){if(m){m.className='err';m.textContent=authMsg(e)}b.disabled=false}});
+document.addEventListener('input',ev=>{if(ev.target.id==='auE'&&S.cf&&ev.target.value.trim().toLowerCase()!==S.cf.e.toLowerCase()){S.cf=null;const n=$('#cfN'),x=document.querySelector('.cfb');if(n)n.remove();if(x)x.remove()}});
+{const d0=drawSettings;drawSettings=function(){d0.apply(this,arguments);if($('#cfGo'))cfTick()}}
+
+
+const cvD=e=>e&&e.x&&e.x.cv?e.x.cv.d:'',cvSt=e=>e&&e.x&&e.x.cv?e.x.cv.st:'';
+
+
+/* ---------- 1.52: GST money kept aside ----------
+   G52.start: the day the 1.52 server SQL ran ('' before it: no GST check, as in 1.51). G52.grace: 'owner|book' -> last day of its 30 days.
+   G52.share: 'owner|book' -> {over,rest} from the server, for people who don't see the whole business (107). */
+const gkD=d=>Math.round(Date.parse(d+'T00:00:00Z')/864e5),gkS=n=>new Date(n*864e5).toISOString().slice(0,10);
+const G52=()=>S.g52||(S.g52={start:'',grace:{},share:{}});
+const g52k=b=>ownerOf(b)+'|'+b.id;
+/* the books of a business as the GST month sheet wants them; arrays can be swapped for a change being checked */
+function gkBooks(b,swap){const z=bizOf(b),L=z?bizBooks(z.id):[b];return L.map(x=>{let a=swap&&swap.has(x.id)?swap.get(x.id):ledger0(x.id).arr,d=0;for(const e of a)if(isClose(e.type)&&!e.cx&&e.created>d)d=e.created;return {id:x.id,arr:a,mother:isMother(x),cl:isMother(x)?0:isClosed(x)?Infinity:d}})}
+/* what one book keeps aside on day d. over: months whose due day has passed (they need money of their own); rest: months not yet due;
+   R: vendors' GST waiting for proof (already out of free money through val). E: what is kept beyond R. */
+function gkAt(b,d,swap,arrR){const z=bizOf(b),full=!z||canRunZ(z);
+  if(!full){const q=G52().share[g52k(b)]||{over:0,rest:0},R=resv(b.id,d);return {over:q.over,rest:q.rest,R,E:r2(q.over+Math.max(0,q.rest-R)),kept:r2(q.over+Math.max(q.rest,R))}}
+  const B=gkBooks(b,swap).map(x=>({...x,arr:x.arr.filter(e=>e.date<=d)})),SH=gstSheet(B);let over=0,rest=0;
+  for(const m of SH.L)for(const x of m.sh)if(x.u===b.id&&x.left>0.004){if(gDue(m.m)<d)over+=x.left;else rest+=x.left}
+  const R=arrR?r2(arrR.reduce((t,e)=>t+(e.date<=d?gwAmt(e):0),0)):resv(b.id,d);over=r2(over);rest=r2(rest);
+  return {over,rest,R,E:r2(over+Math.max(0,rest-R)),kept:r2(over+Math.max(rest,R))}}
+const gkOn=()=>!!G52().start;
+function gkNow(b){const t=today(),k=gkAt(b,t),bal=ledger0(b.id).end;return {...k,bal,free:r2(bal-k.kept)}}
+const gkGrace=b=>{const g=G52().grace[g52k(b)];return g&&today()<=g?g:''};
+/* the check: for each book the change touches, on each day from the later of the start and the change, free money may not fall below min(0, before) */
+function gkCheck(ch){if(!gkOn())return [];const books=new Set();for(const c of ch){if(c.o)books.add(c.o.book);if(c.n)books.add(c.n.book)}
+  const gone=new Set(ch.filter(c=>c.o).map(c=>c.o.id)),bad=[];
+  for(const bid of books){const b=S.books.get(bid);if(!b||isClosed(b)||(SV.user&&partyOnly(b)))continue;
+    const allB=(byBook().get(bid)||[]).filter(e=>!isUp(e)),allA=allB.filter(e=>!gone.has(e.id)).concat(ch.filter(c=>c.n&&c.n.book===bid&&!isUp(c.n)).map(c=>c.n));
+    /* the other books of the business change too when one request touches several */
+    const swapA=new Map();for(const x of books){const a=(byBook().get(x)||[]).filter(e=>!isUp(e)&&!gone.has(e.id)).concat(ch.filter(c=>c.n&&c.n.book===x&&!isUp(c.n)).map(c=>c.n));swapA.set(x,a.slice().sort(entOrder))}
+    const first=ch.map(c=>[c.o&&c.o.book===bid?c.o.date:'',c.n&&c.n.book===bid?c.n.date:'']).flat().filter(Boolean).sort()[0]||today(),from=first<G52().start?G52().start:first;
+    const days=[...new Set(allB.concat(allA).map(e=>e.date).filter(d=>d>=from).concat([from]))].sort();
+    const runB=allB.slice().sort(entOrder),runA=swapA.get(bid);let short=0,at='',was=false;
+    const fb=d=>{FREE++;try{return r2(runB.filter(e=>e.date<=d).reduce((t,e)=>t+val(e),0))}finally{FREE--}},fa=d=>{FREE++;try{return r2(runA.filter(e=>e.date<=d).reduce((t,e)=>t+val(e),0))}finally{FREE--}};
+    for(const d of days){const kB=gkAt(b,d,null,runB),kA=gkAt(b,d,swapA,runA),FB=r2(fb(d)-kB.E),FA=r2(fa(d)-kA.E);
+      if(FA<Math.min(0,FB)-0.004){const s=r2(Math.min(0,FB)-FA);if(!at){at=d;was=FB<-0.004}if(s>short)short=s}}
+    if(short>0.004)bad.push({b,short,at,was,gst:true,warn:!!gkGrace(b)&&was,grace:gkGrace(b)})}
+  /* 111: a book of the same business that this change leaves short of GST money, though it took no payment itself, gets its own 30 days */
+  const t=today(),near=new Set();for(const bid of books){const b=S.books.get(bid),z=b&&bizOf(b);if(z)for(const x of bizBooks(z.id))if(!books.has(x.id))near.add(x.id)}
+  G52().pend=[];for(const id of near){const b=S.books.get(id);if(!b||isClosed(b)||gkGrace(b))continue;const fb=gkNow(b).free;if(fb<-0.004)continue;
+    const sw=new Map([...books].map(x=>[x,((byBook().get(x)||[]).filter(e=>!isUp(e)&&!gone.has(e.id)).concat(ch.filter(c=>c.n&&c.n.book===x&&!isUp(c.n)).map(c=>c.n))).sort(entOrder)]));
+    if(r2(ledger0(id).end-gkAt(b,t,sw).kept)<-0.004)G52().pend.push(g52k(b))}
+  return bad}
+const gkMark=k=>{const t=today();if(!G52().grace[k])G52().grace[k]=gkS(gkD(t)+29);(G52().gnew||(G52().gnew=[])).push(k)};
+/* 94: the book's own GST due date passing (a vendor's kept GST stops counting once) leaves it short with no payment of its own: 30 days from that day */
+function gkDay(b){if(!gkOn()||!b||isClosed(b)||gkGrace(b))return;const t=today(),y=gkS(gkD(t)-1),bt=ledger0(b.id).arr.filter(e=>e.date<=y).reduce((s,e)=>s+val0(e),0);
+  const now=gkNow(b);if(now.free>=-0.004)return;const ky=gkAt(b,y),fy=r2(bt-ky.kept);if(fy>=-0.004&&now.bal>=bt-0.004)gkMark(g52k(b))}
+{const n0=negCheck;negCheck=function(ch,skip){const a=n0.apply(this,arguments);if(a.length)return a;const g=gkCheck(ch).filter(x=>!(skip&&skip.includes(x.b.id)));
+  const hard=g.filter(x=>!x.warn);if(hard.length)return hard;for(const k of G52().pend||[])gkMark(k);G52().pend=[];if(g.length){G52().warned=g;setTimeout(()=>{const x=g[0];toast('This uses '+money(x.short)+' of GST money in '+x.b.name+'. You can still save it until '+shortDay(x.grace)+'.')},50)}return []}}
+{const t0=negText;negText=function(bad,what){if(bad.length&&bad[0].gst){const x=bad[0],b=x.b;
+  if(x.was)return b.name+' has already used GST money, so it can take only entries that bring money in. '+(what||'This')+' would use more. Nothing was saved.';
+  return (what||'This')+' would use '+money(x.short)+' of the GST money kept aside in '+b.name+(x.at&&x.at!==today()?' on '+shortDay(x.at):'')+'. Nothing was saved.'}return t0.apply(this,arguments)}}
+
+
+/* gk-2 "Pay ₹82,000 now": the payment is saved for what is free, the rest stays as a bill to pay later with the same party, GST and TDS in proportion */
+async function spPart(){const n=SP.n,b=SP.x.b,part=r2(n.amt-SP.x.short);if(!(part>0.004))return;const rest=r2(n.amt-part),f=rest/n.amt,now=Date.now();
+  $('#spd').close();$('#eAmt').value=String(part);$('#eAmt').dispatchEvent(new Event('input',{bubbles:true}));
+  await spRun({});if($('#ed').open)return;
+  const R={...n,id:newId(),created:now,updated:now,amt:rest,later:true,due:'',att:'',attType:'',...(n.tx?{tx:{...n.tx,b:r2(n.tx.b*f),g:r2(n.tx.g*f),t:r2((+n.tx.t||0)*f)}}:{})};delete R.srv;delete R.rev;
+  await store.putEntry(R);toast(money(part)+' paid from '+b.name+'. '+money(rest)+' waits in To pay later.')}
+/* clash 121: during the 30 days, the entry form says how much GST money a payment uses; red only above the balance */
+{const s0=showAv;showAv=function(){s0();const el=$('#eAv');if(!el||el.hidden||!gkOn())return;const old=ED.id&&S.entries.get(ED.id),bk=(old&&!$('#eBookL').hidden&&$('#eBook').value)||ED.book||S.cur,b=S.books.get(bk);if(!b)return;
+  const g=gkGrace(b),k=gkNow(b),x=r2(calc($('#eAmt').value)),fr=r2(k.free+(old&&old.book===bk?-val0(old):0));el.classList.remove('bad');
+  if(!(k.kept>0.004))return;el.textContent='Free to spend in '+b.name+': '+money(Math.max(0,fr))+'. '+money(k.kept)+' more is GST kept for the government.';
+  if(g&&isFinite(x)&&x>fr+0.004){const use=r2(Math.min(x,k.bal+(old&&old.book===bk?-val0(old):0))-Math.max(0,fr));if(x>k.bal+0.004){el.classList.add('bad');el.textContent='This is more than the balance of '+b.name+' ('+money(k.bal)+'), so it can’t be saved.'}
+    else el.textContent='This uses '+money(use)+' of GST money. You can still save it until '+new Date(g+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'long'})+'.'}}}
+
+
+async function gkFetch(force){if(!SV.user||!navigator.onLine||!SV.sb)return;const t=Date.now();if(!force&&SV.gkAt&&t-SV.gkAt<60000)return;
+  const L=bookList().filter(b=>!isClosed(b)).slice(0,300).map(b=>[ownerOf(b),b.id]);if(!L.length)return;SV.gkAt=t;
+  try{const {data,error}=await SV.sb.rpc('cb_gst_share',{p_items:L});if(error)throw error;const G=G52();G.start=data&&data.start||'';G.oldest=data&&data.oldest==='on';const gr={},sh={};
+    for(const x of (data&&data.books)||[]){const k=x.owner+'|'+x.book;sh[k]={over:+x.over||0,rest:+x.rest||0};if(x.grace)gr[k]=x.grace}G.grace=gr;G.share=sh;draw()}
+  catch(e){SV.gkAt=0;if(/cb_gst_share|function|404|PGRST202/.test(String(e&&(e.message||e.code))))G52().start=''}}
+{const s1=sync;sync=async function(m){const r=await s1.apply(this,arguments);gkFetch().catch(()=>{});return r}}
+
+
+/* section 5 in Health watch: a book that has used GST money (red in the last 7 days of its 30 days), and a week before the GST due day,
+   how much other money a book needs when its vendors' GST waiting for proof stops counting once */
+{const h0=hwRun;hwRun=function(zid,bid){const r=h0.apply(this,arguments);if(!r||!gkOn())return r;const drop=x=>x.k==='gstspent';r.all=r.all.filter(x=>!drop(x));r.act=r.act.filter(x=>!drop(x));r.eye=r.eye.filter(x=>!drop(x));
+  const bs=(r.full?bizBooks(r.id):[S.books.get(bid)||S.books.get(r.id)]).filter(b=>b&&!isClosed(b)),t=today(),dl=d=>new Date(d+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'long'}),dd=gDue(t.slice(8)<='20'?ds0(t,-1):t.slice(0,7)),add=[];
+  for(const b of bs){const K=gkNow(b),g=gkGrace(b);
+    if(K.free<-0.004){const left=g?HWX.dn(g)-HWX.dn(t):0,x={lv:!g||left<7?2:1,k:'gk',id:b.id,key:'gk|'+b.id,amt:-K.free,b:{name:b.name,up:[]},t:b.name+' has used '+hM(-K.free)+' of GST money',s:g?'Payments that use more save after a warning until '+dl(g)+'. After that it takes only entries that bring money in.':'It takes only entries that bring money in until it has '+hM(-K.free)+' more.'};
+      x.L=[['Balance',hM(K.bal),''],['GST kept for the government',hM(K.kept),''],['Free to spend','− '+hM(-K.free),'tt']];x.C=[{t:'Bring in the money',s:'Capital, a loan, or money from another book. It isn’t counted as income.',a:'cp',bk:b.id,amt:Math.ceil(-K.free/1000)*1000,b:'Open the form'}];add.push(x);continue}
+    const n=HWX.dn(dd)-HWX.dn(t);if(n<0||n>7||!(K.R>0.004))continue;const kd=gkAt(b,dd).kept,need=r2(kd-K.bal);if(need<0.5)continue;
+    const x={lv:1,k:'gk',id:b.id,key:'gkdue|'+b.id+'|'+dd,amt:need,at:HWX.dn(dd),b:{name:b.name,up:[]},t:b.name+' needs '+hM(need)+' of other money by '+dl(dd),s:'Its GST is due then, and the vendors’ GST waiting for proof stays kept too.'};
+    x.L=[['Balance today',hM(K.bal),''],['Kept aside on '+dl(dd),hM(kd),''],['Other money needed',hM(need),'tt']];x.C=[{t:'Bring in the money',s:'Capital, a loan, or money from another book. It isn’t counted as income.',a:'cp',bk:b.id,amt:Math.ceil(need/1000)*1000,b:'Open the form'}];add.push(x)}
+  if(add.length){r.all=add.concat(r.all).sort((a,b)=>b.lv-a.lv);r.act=r.all.filter(x=>x.lv===2);r.eye=r.all.filter(x=>x.lv===1);r.ok=r.ok.filter(b=>!add.some(x=>x.id===b.id))}return r}}
+const ds0=(t,k)=>{let y=+t.slice(0,4),m=+t.slice(5,7)+k;while(m<1){m+=12;y--}while(m>12){m-=12;y++}return y+'-'+String(m).padStart(2,'0')};
+
+
+/* ---------- 1.52: recurring expenses ---------- */
+const REC0=[['salary','Salary'],['rent','Rent'],['electricity','Electricity'],['phone','Phone and internet'],['education','Education'],['water','Water'],['insurance','Insurance'],['software','Software subscriptions'],['ca','CA or accountant fees']];
+const RECNEW={water:/\bwater\b/i,insurance:/insurance/i,software:/software|subscription/i,ca:/\bca\b|accountant|accounting|audit/i};
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const recNames=L=>{const u=[...new Set(L)];return u.length===1?u[0]:u.length===2?u[0]+' and '+u[1].toLowerCase():u[0]+', '+u[1].toLowerCase()+' and other monthly expenses'};
+const mAdd=(m,k)=>{let y=+m.slice(0,4),q=+m.slice(5,7)+k;while(q<1){q+=12;y--}while(q>12){q-=12;y++}return y+'-'+String(q).padStart(2,'0')};
+const mDays=m=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).getUTCDate();
+/* where a book's list lives: its business (the creator's id), or the book itself */
+function recScope(b){if(!b)return null;const z=bizOf(b);return z?{owner:ownerOf(b),biz:mine(b)?z.id:(z.bid||String(z.id).split(':').pop()),z,books:bizBooks(z.id),name:z.name,edit:canRunZ(z)}:{owner:ownerOf(b),biz:'book:'+b.id,z:null,books:[b],name:b.name,edit:mine(b)}}
+function recRows(sc){if(SV.user&&gkOn())return (S.recRows||[]).filter(r=>r.owner===sc.owner&&r.biz===sc.biz);return ((S.settings.rec||{})[sc.biz]||[])}
+function recList(sc){const rows=recRows(sc),by=new Map(rows.map(r=>[r.id,r])),L=[];
+  for(const [id,name] of REC0){const r=by.get('d:'+id);if(r&&r.removed)continue;L.push({id:'d:'+id,cat:r?r.cat:name,name,often:r?+r.often:1,day:r?+r.day:1,month:r?+r.month:1,amode:r?r.amode:'last',fixed:r&&r.fixed!=null?+r.fixed:null,books:r&&r.books&&r.books.length?r.books:null,dflt:id,set:!!r})}
+  for(const r of rows)if(!String(r.id).startsWith('d:')&&!r.removed)L.push({...r,often:+r.often,day:+r.day,month:+r.month,fixed:r.fixed!=null?+r.fixed:null,name:r.cat});return L}
+/* a new default category that the person already has under a similar name waits for their answer (rec-3) */
+function recSim(it){if(!it.dflt||!RECNEW[it.dflt]||it.set)return '';const c=allCats();if(c.some(x=>pk0(x)===pk0(it.cat)))return '';return c.find(x=>RECNEW[it.dflt].test(x))||''}
+/* the month an entry counts in: its own answer (122), else its date's month, and in a month's last 5 days the next month until answered */
+const recMonth=e=>e.x&&e.x.rm?e.x.rm:(+e.date.slice(8)>mDays(e.date.slice(0,7))-5?mAdd(e.date.slice(0,7),1):e.date.slice(0,7));
+/* the amounts to expect: last month's total in the chosen books (a month with none uses the last month with entries), less what is
+   already entered for that month (entries, To pay later and entries dated ahead all count); never below Rs 0 (clash 98) */
+function recCalc(sc,it,H){const t=today(),cur=t.slice(0,7),bks=(it.books?sc.books.filter(b=>it.books.includes(b.id)):sc.books),k=pk0(it.cat),tot=new Map(),per=new Map(),cnt=new Map();
+  for(const b of bks)for(const e of (byBook().get(b.id)||[])){if(e.type!=='out'||e.gov||e.kind||pk0(e.cat)!==k)continue;const m=recMonth(e),v=r2((e.cx?-1:1)*+e.amt);tot.set(m,r2((tot.get(m)||0)+v));cnt.set(m,(cnt.get(m)||0)+1);const p=per.get(m)||per.set(m,new Map()).get(m);p.set(b.id,r2((p.get(b.id)||0)+v))}
+  const before=m=>{let best='';for(const [q,v] of tot)if(q<m&&q<=cur&&v>0.004&&q>best)best=q;return best};
+  const due=m=>it.often===1||((+m.slice(5,7)-it.month)%it.often+it.often)%it.often===0;
+  const out=[],end=HWX.ds(HWX.dn(t)+(H||60));let base0=null;
+  for(let m=cur;m<=end.slice(0,7);m=mAdd(m,1)){if(!due(m))continue;const d=m+'-'+String(Math.min(it.day,mDays(m))).padStart(2,'0');if(d>end)break;
+    let bm=before(m),base=it.amode==='fixed'&&it.fixed!=null?it.fixed:bm?tot.get(bm):0;if(m>cur&&it.amode!=='fixed'&&base0!=null)base=Math.max(base0,tot.get(cur)||0,base);if(m===cur)base0=base;
+    const ent=Math.max(0,tot.get(m)||0),amt=r2(Math.max(0,base-ent));
+    const sp=bm&&per.get(bm)?per.get(bm):null,sb=sp?[...sp].filter(x=>x[1]>0):[],st=sb.reduce((a,x)=>a+x[1],0),split=st>0?sb.map(([id,v])=>[id,r2(amt*v/st)]):[[(bks.find(b=>isMother(b))||bks[0]||{}).id,amt]];
+    out.push({m,d:d<t?t:d,amt,base,bm,n:bm?cnt.get(bm):0,ent,split})}
+  return out}
+function recStatus(sc,it){const sm=recSim(it);if(sm)return 'You have “'+sm+'”. Tap Change to pick which counts.';const L=recCalc(sc,it,400),x=L[0];if(!x)return '';
+  if(it.amode==='fixed'&&it.fixed!=null)return hM(it.fixed)+' · a fixed amount';if(!x.bm)return (it.dflt&&RECNEW[it.dflt]?'New category · ':'')+'no entries yet';
+  const mn=q=>MON[+q.slice(5,7)-1],cur=today().slice(0,7);let s=hM(x.base)+' · '+mn(x.bm)+(x.n>1?', '+x.n+' payments':'');
+  if(x.bm<mAdd(cur,-1)&&it.often===1)s=hM(x.base)+' · '+mn(x.bm)+', the last month with entries';
+  if(x.amt<0.5&&x.ent>0){const y=L.find(q=>q.amt>0.5);s=hM(x.base)+' · '+mn(x.m)+'’s is already entered'+(y?', so '+mn(y.m)+'’s counts':'')}else if(x.ent>0)s+=' · '+hM(x.ent)+' of '+mn(x.m)+'’s is entered, '+hM(x.amt)+' still counts';
+  return s}
+/* for Health watch: this book's part of every recurring expense in the next 60 days */
+function recHw(b){const sc=recScope(b);if(!sc)return {};const rec=[],C=[];for(const it of recList(sc)){if(recSim(it))continue;if(it.books&&!it.books.includes(b.id))continue;C.push(pk0(it.cat));
+    for(const x of recCalc(sc,it,60)){const v=(x.split.find(q=>q[0]===b.id)||[0,0])[1];if(v>0.5)rec.push({d:HWX.dn(x.d),amt:-v,name:it.cat,how:x.bm&&it.amode!=='fixed'?(x.ent>0?'what is left of '+MON[+x.m.slice(5,7)-1]+'’s':'same as '+MON[+x.bm.slice(5,7)-1]):''})}}
+  return {rec,recC:[...new Set(C)]}}
+async function recLoad(){if(!SV.user||!gkOn()||!SV.sb)return;try{const {data,error}=await SV.sb.from('cb_recurring').select('*');if(error)throw error;S.recRows=data||[]}catch(e){}}
+async function recPut(sc,row){const r={owner:sc.owner,biz:sc.biz,id:row.id,cat:String(row.cat).slice(0,60),often:+row.often||1,day:Math.min(31,Math.max(1,+row.day||1)),month:Math.min(12,Math.max(1,+row.month||1)),amode:row.amode==='fixed'?'fixed':'last',fixed:row.amode==='fixed'?r2(+row.fixed||0):null,books:row.books&&row.books.length?row.books:null,removed:!!row.removed,by:myId()||null};
+  if(SV.user&&gkOn()){const {error}=await SV.sb.from('cb_recurring').upsert(r);if(error)throw error;S.recRows=(S.recRows||[]).filter(x=>!(x.owner===r.owner&&x.biz===r.biz&&x.id===r.id)).concat([r])}
+  else{const R=S.settings.rec=S.settings.rec||{},L=(R[sc.biz]||[]).filter(x=>x.id!==r.id);L.push(r);R[sc.biz]=L;await store.putSettings()}}
+{const g0=gkFetch;gkFetch=async function(){await g0.apply(this,arguments);await recLoad()}}
+/* the new default categories go into Money out, unless a similar one exists (then rec-3 asks) */
+async function recCats(sc){let ch=false;for(const it of recList(sc)){if(!it.dflt||!RECNEW[it.dflt]||it.set||recSim(it))continue;if(!allCats().some(x=>pk0(x)===pk0(it.cat))){S.settings.cats.push(it.cat);S.settings.catg={...(S.settings.catg||{}),[pk0(it.cat)]:['out']};ch=true}}if(ch)await store.putSettings().catch(()=>{})}
+/* the list, opened from Health watch */
+function recScopeHw(){const r=HWV.r;if(!r)return null;const b=r.full?bizBooks(r.id)[0]:S.books.get(r.id);const sc=recScope(b);return sc&&sc.edit?sc:null}
+{const d0=drawHw;drawHw=function(){if(HWV.rec){recDraw();return}d0();if(HWV.x)return;const sc=recScopeHw();if(!sc)return;$('#hwB').insertAdjacentHTML('beforeend','<button type="button" class="tglink" data-recl>Recurring expenses ('+recList(sc).length+')</button>')}}
+const oftenTxt=it=>{const d=it.day===1?'1st':it.day===2?'2nd':it.day===3?'3rd':it.day+'th';return it.often===1?d+' of every month':it.often===12?d+' '+MON[it.month-1]+', every year':d+' of every '+it.often+' months, from '+MON[it.month-1]};
+function recDraw(){const sc=recScopeHw(),V=HWV.rec;if(!sc){HWV.rec=null;drawHw();return}const L=recList(sc);$('#hwF').hidden=true;
+  if(V.v==='list'){$('#hwT').textContent='Recurring expenses';const G=new Map();for(const it of L){const k=oftenTxt(it);if(!G.has(k))G.set(k,[]);G.get(k).push(it)}
+    let h='<p class="hwn">'+esc(sc.name)+'</p>';for(const [k,a] of G)h+='<h3 class="pch">'+esc(k[0].toUpperCase()+k.slice(1))+'</h3><section class="hs">'+a.map(it=>'<div class="hr rsrow"><span class="nm"><b>'+esc(it.cat)+'</b><small>'+esc(recStatus(sc,it))+'</small></span><button type="button" class="btn sm" data-rece="'+esc(it.id)+'">Change</button></div>').join('')+'</section>';
+    h+='<button type="button" class="btn rcadd" data-recadd>+ Add a recurring expense</button><p class="pnote">The amount is last month’s total in that category, in all the business’s books, less what is already entered for this month. One with no entries yet isn’t counted until it has one, or until you type an amount.</p><p class="pnote">Water, Insurance, Software subscriptions and CA or accountant fees are added to your Money out categories. Where you already have one with a similar name, it asks which to use.</p><button type="button" class="btn left" data-recback>‹ Health watch</button>';
+    $('#hwB').innerHTML=h;return}
+  const it=V.id==='new'?{id:'c'+newId(),cat:'',often:1,day:1,month:1,amode:'last',fixed:null,books:null}:L.find(q=>q.id===V.id);if(!it){HWV.rec={v:'list'};recDraw();return}
+  const sim=recSim(it);if(V.v==='edit'&&sim&&!V.sim){V.v='sim'}
+  if(V.v==='sim'){$('#hwT').textContent=it.cat;const n=[...byBook().values()].flat().filter(e=>pk0(e.cat)===pk0(sim)).length;
+    $('#hwB').innerHTML='<p class="spq">You already have a category “'+esc(sim)+'”. Which should count?</p><div class="spl">'+spLi('use','Use '+sim,'Yours. '+plural(n,'entry').replace('entrys','entries')+'.',V.pick!=='new')+spLi('new','Add a new category “'+it.cat+'”','Your '+plural(n,'earlier entry').replace('entrys','entries')+' stay under '+sim+'.',V.pick==='new')+'</div><p class="pnote">Entries in the category you pick count on the '+esc(oftenTxt(it))+'.</p><div class="row2 rcb"><button type="button" class="btn left" data-recback>Cancel</button><button type="button" class="btn pri" data-recsim>Save</button></div>';return}
+  V.f=V.f||{...it,books:it.books?[...it.books]:null};const f=V.f,cats=allCats().filter(c=>(S.settings.catg||{})[pk0(c)]?(S.settings.catg[pk0(c)]||[]).includes('out'):CT0[pk0(c)]!=='in');
+  const last=recCalc(sc,{...f,amode:'last'},400)[0],lt=last&&last.bm?hM(last.base)+' · '+MON[+last.bm.slice(5,7)-1]+' '+last.bm.slice(0,4):'No entries yet';
+  $('#hwT').textContent=V.id==='new'?'New recurring expense':it.cat;
+  $('#hwB').innerHTML='<button type="button" class="tglink" data-recback>‹ All recurring expenses</button><label class="fl">Category<select class="inp" id="rcCat">'+(V.id==='new'?'<option value="">Pick one</option>':'')+[...new Set([f.cat,...cats].filter(Boolean))].map(c=>'<option'+(pk0(c)===pk0(f.cat)?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>'
+    +'<p class="spq">How often</p><div class="spl">'+[[1,'Every month'],[3,'Every 3 months'],[6,'Every 6 months'],[12,'Every year']].map(([v,t])=>spLi('o'+v,t,'',f.often===v)).join('')+'</div>'
+    +'<div class="row2"><label class="fl">Day<input class="inp" id="rcDay" inputmode="numeric" value="'+f.day+'"></label>'+(f.often>1?'<label class="fl">Month<select class="inp" id="rcMon">'+MON.map((m,i)=>'<option value="'+(i+1)+'"'+(i+1===f.month?' selected':'')+'>'+m+'</option>').join('')+'</select></label>':'')+'</div>'
+    +'<p class="spq">Amount</p><div class="spl">'+spLi('al','Same as the last one',lt,f.amode!=='fixed')+spLi('af','A fixed amount','Type it once. Change it when it changes.',f.amode==='fixed')+'</div>'+(f.amode==='fixed'?'<label class="fl">Amount<input class="inp" id="rcAmt" inputmode="decimal" value="'+(f.fixed!=null?f.fixed:'')+'"></label>':'')
+    +(sc.books.length>1?'<p class="spq">Books</p><div class="spl">'+spLi('ba','All books of '+sc.name,'',!f.books)+spLi('bs','Only some books','',!!f.books)+'</div>'+(f.books?'<div class="rcbk">'+sc.books.map(b=>'<label class="ck"><input type="checkbox" data-recbk="'+esc(b.id)+'"'+(f.books.includes(b.id)?' checked':'')+'> '+esc(b.name)+'</label>').join('')+'</div>':''):'')
+    +'<p id="rcE" class="err"></p><div class="row2 rcb">'+(V.id==='new'?'<button type="button" class="btn left" data-recback>Cancel</button>':'<button type="button" class="btn left" data-recdel>Remove</button>')+'<button type="button" class="btn pri" data-recsave>Save</button></div>'}
+document.addEventListener('click',async ev=>{const t=ev.target.closest('[data-recl],[data-rece],[data-recadd],[data-recback],[data-recsave],[data-recdel],[data-recsim],#hwB [data-sp]');if(!t||!$('#hwd').open)return;if(t.dataset.sp!==undefined&&!HWV.rec)return;ev.stopPropagation();ev.preventDefault();
+  const sc=recScopeHw();if(!sc)return;const V=HWV.rec;
+  if(t.dataset.recl!==undefined){HWV.rec={v:'list'};await recCats(sc);recDraw();return}
+  if(t.dataset.recback!==undefined){if(V&&V.v!=='list')HWV.rec={v:'list'};else HWV.rec=null;drawHw();return}
+  if(t.dataset.rece!==undefined){HWV.rec={v:'edit',id:t.dataset.rece};recDraw();return}
+  if(t.dataset.recadd!==undefined){HWV.rec={v:'edit',id:'new'};recDraw();return}
+  const it=V&&(V.id==='new'?{id:'c'+newId()}:recList(sc).find(q=>q.id===V.id));
+  if(t.dataset.sp!==undefined&&V){const k=t.dataset.sp;if(V.v==='sim'){V.pick=k;recDraw();return}const f=V.f;if(!f)return;f.day=+($('#rcDay')||{}).value||f.day;if($('#rcMon'))f.month=+$('#rcMon').value;if($('#rcAmt'))f.fixed=+$('#rcAmt').value||null;f.cat=($('#rcCat')||{}).value||f.cat;
+    if(k[0]==='o'){f.often=+k.slice(1)}else if(k==='al')f.amode='last';else if(k==='af')f.amode='fixed';else if(k==='ba')f.books=null;else if(k==='bs')f.books=sc.books.map(b=>b.id);recDraw();return}
+  try{if(t.dataset.recsim!==undefined&&it){const sim=recSim(it);if(V.pick==='new'){if(!allCats().some(x=>pk0(x)===pk0(it.cat))){S.settings.cats.push(it.cat);S.settings.catg={...(S.settings.catg||{}),[pk0(it.cat)]:['out']};await store.putSettings()}await recPut(sc,{...it,cat:it.cat})}else await recPut(sc,{...it,cat:sim});HWV.rec={v:'list'};recDraw();return}
+    if(t.dataset.recdel!==undefined&&it){await recPut(sc,{...it,removed:true});HWV.rec={v:'list'};recDraw();toast(it.cat+' is no longer counted as a recurring expense');return}
+    if(t.dataset.recsave!==undefined&&V&&V.f){const f=V.f;f.cat=$('#rcCat').value;f.day=+$('#rcDay').value;if($('#rcMon'))f.month=+$('#rcMon').value;if($('#rcAmt'))f.fixed=+$('#rcAmt').value;
+      if(!f.cat){$('#rcE').textContent='Pick a category.';return}if(!(f.day>=1&&f.day<=31)){$('#rcE').textContent='The day is a number from 1 to 31.';return}if(f.amode==='fixed'&&!(f.fixed>0)){$('#rcE').textContent='Type the amount.';return}
+      if(f.books)f.books=[...document.querySelectorAll('[data-recbk]')].filter(x=>x.checked).map(x=>x.dataset.recbk);if(f.books&&!f.books.length){$('#rcE').textContent='Tick at least one book.';return}
+      if(V.id==='new'&&recList(sc).some(q=>pk0(q.cat)===pk0(f.cat))){$('#rcE').textContent=f.cat+' is already in the list. Change it there.';return}
+      await recPut(sc,{...f,id:V.id==='new'?'c'+newId():f.id});HWV.rec={v:'list'};recDraw();return}}
+  catch(e){const E=$('#rcE');if(E)E.textContent='It couldn’t be saved. Check the connection and try again.';else toast('It couldn’t be saved. Try again.')}},true);
+/* clash 122: a payment in a recurring category in a month's last 5 days asks once which month it is for */
+{const s0=saveEntry;saveEntry=async function(again){if(ED.type==='out'&&!ED.gov&&ED.rm===undefined&&!ED.id){const d=$('#eDate').value||'',cat=($('#eCat')||{}).value||'',b=S.books.get(ED.book||S.cur),sc=b&&recScope(b);
+    if(d&&cat&&sc&&(gkOn()||!SV.user)&&+d.slice(8)>mDays(d.slice(0,7))-5&&recList(sc).some(it=>!recSim(it)&&pk0(it.cat)===pk0(cat))){const m=d.slice(0,7),n=mAdd(m,1),A=MON[+m.slice(5,7)-1],B=MON[+n.slice(5,7)-1];
+      const r=await ask({title:'For '+A+' or '+B+'?',text:'This '+cat+' payment is near the end of '+A+'. Health watch counts it in the month you pick.',ok:'For '+B,alt:'For '+A,no:'Go back'});if(!r){if(!$('#ed').open)$('#ed').showModal();return}ED.rm=r.b==='alt'?m:n}}
+  try{return await s0.apply(this,arguments)}finally{if(!$('#ed').open)ED.rm=undefined}}}
+{const o0=openEntry;openEntry=function(){ED.rm=undefined;return o0.apply(this,arguments)}}
+
+{const x0=x150;x150=e=>({...x0(e),...(gkOn()&&e.x&&typeof e.x==='object'?{x:e.x}:{})})}
+
+/* the owner and partners of the book's business, as buttons (bring-1) */
+function spPeopleL(b){const z=bizOf(b);if(!z)return [];const L=[];const own=z.shared?(bizPartnersOf(z)[0]||{}).owner_name:(SV.user&&SV.user.name);if(own)L.push(own);for(const m of bizPartnersOf(z)){const n=whoName(m);if(n&&n!=='Someone'&&!L.includes(n))L.push(n)}return L}
+function spPeople(b){const L=spPeopleL(b);if(!L.length)return '';return '<div class="fl"><span>Partner or owner</span><div class="modes spp">'+L.map(n=>'<button type="button" class="'+(SP.name===n?'on':'')+'" data-sp="pp:'+esc(n)+'">'+esc(n)+'</button>').join('')+'</div></div>'}
+
+
+/* ---------- 1.52: Ask first ---------- */
+const DRS=()=>S.dr||[];
+async function drLoad(){if(!SV.user||!gkOn()||!SV.sb)return;try{const {data,error}=await SV.sb.from('cb_delete_requests').select('*').gte('at',new Date(Date.now()-60*864e5).toISOString());if(error)throw error;S.dr=data||[]}catch(e){}}
+{const g0=gkFetch;gkFetch=async function(){await g0.apply(this,arguments);await drLoad();try{draw()}catch(e){}}}
+const drOpenOf=e=>DRS().find(r=>r.state==='open'&&(r.entries||[]).includes(e.id)&&r.owner===entryOwner(e));
+/* whose money it is: the account link of 1.52 (x.pu), else a partner or the creator named on capital, profit share, capital taken back
+   or a partner's loan (as the server's cb_pc_user) */
+function pcUser(e){if(!e)return '';const k=e.type==='cp'||e.type==='wd'?'cap':(e.type==='lr'||e.type==='rp')&&e.ext?'ln':'';if(!k)return '';if(e.x&&e.x.pu)return e.x.pu;const b=S.books.get(e.book),z=b&&bizOf(b),nm=pk0(e.party);if(!z||!nm)return '';
+  for(const m of bizPartnersOf(z))if(pk0(whoName(m))===nm)return m.member_id;const ow=ownerOf(b);if(ow===myId()&&SV.user&&pk0(SV.user.name)===nm)return ow;if(ow!==myId()){const m0=bizPartnersOf(z)[0];if(m0&&pk0(m0.owner_name)===nm)return ow}return ''}
+const pcName=u=>u===myId()?'You':nameOf(u);
+function pcTxt(e){const pc=e.x&&e.x.pc;if(!pc)return '';const n=pcName(pc.u);return pc.st==='wait'?(pc.u===myId()?'Waiting for you to confirm':'Waiting for '+n+' to confirm'):pc.st==='ok'?n+(n==='You'?' confirmed':' confirmed'):pc.st==='no'?n+': not right':n+': agreement recorded by '+nameOf(pc.by||ownerOf(S.books.get(e.book)))+(pc.ans?', '+shortDay(ymd(new Date(+pc.ans))):'')}
+function drChip(e){let h='';const r=drOpenOf(e);if(r)h+='<span class="chip lat">'+(r.kind==='move'?'Move':'Delete')+' asked by '+esc(r.asked_by===myId()?'you':nameOf(r.asked_by))+' · waiting</span>';const pc=e.x&&e.x.pc;if(pc)h+='<span class="chip '+(pc.st==='no'?'hld':pc.st==='wait'?'lat':'cl')+'">'+esc(pcTxt(e))+'</span>';return h}
+/* who may ask: the creator and partners of the business, signed in, once the 1.52 server is in place */
+function drCanAsk(e){if(!SV.user||!gkOn()||!e)return false;const b=S.books.get(e.book),z=b&&bizOf(b);if(!b||!z||!canRunZ(z)||isClosed(b))return false;const pu=pcUser(e);return entryMaker(e)!==myId()||(!!pu&&pu!==myId())}
+const drPair=e=>e.link?[...S.entries.values()].find(x=>x.id!==e.id&&!x.deleted&&x.link===e.link&&entryOwner(x)===entryOwner(e)):null;
+function drWho(e){const b=S.books.get(e.book),z=bizOf(b),L=[],mk=entryMaker(e),ow=ownerOf(b),pu=pcUser(e);if(mk&&mk!==myId())L.push([nameOf(mk),'Made this entry']);if(ow!==myId()&&ow!==mk)L.push([nameOf(ow),'Created '+(z?z.name:b.name)]);if(pu&&pu!==myId()&&pu!==mk)L.push([nameOf(pu),'It is their own money, so they have to agree too']);if(!L.length&&ow===myId()&&pu&&pu!==myId())L.push([nameOf(pu),'It is their own money']);return L}
+/* the delete and move paths: someone else's entry, or a partner's own money, goes to Ask first */
+{const d0=delEntries;delEntries=async function(ids,cover){const L=ids.map(id=>S.entries.get(id)).filter(Boolean);if(L.length===1&&!cover&&drCanAsk(L[0])){const e=L[0],pu=pcUser(e);if(!canManageE(e)||(pu&&pu!==myId())){if(drOpenOf(e))return drOpen({v:'wait',e});return drOpen({v:'ask',e,kind:'delete'})}}return d0.apply(this,arguments)}}
+{const o0=openEntry;openEntry=function(e){const r=o0.apply(this,arguments);try{if(e&&e.id&&S.entries.get(e.id)&&drCanAsk(e)&&!canManageE(e)){const d=$('#eDel');d.hidden=false;d.textContent=drOpenOf(e)?'Delete asked · waiting':'Ask to delete';$('#eWho').textContent='Made by '+nameOf(entryMaker(e))+'. You can ask them, or the creator, to delete it.'}else if($('#eDel'))$('#eDel').textContent='Delete'}catch(x){}return r}}
+/* the window, inside the Health watch dialog */
+function drOpen(V){HWV={...(HWV||{}),dr:V};if(!$('#hwd').open)$('#hwd').showModal();drDraw()}
+{const d0=drawHw;drawHw=function(){if(HWV.dr){drDraw();return}d0()}}
+const drRow=e=>txRow(tyName(e.type)+' · '+shortDay(e.date)+(e.party?' · '+e.party:''),money(e.amt));
+function drDraw(){const V=HWV.dr,e=V.e&&(S.entries.get(V.e.id)||V.e),B=$('#hwB');$('#hwF').hidden=true;const btns=(a,b)=>'<div class="row2 rcb">'+a+b+'</div>';
+  if(V.v==='ask'){$('#hwT').textContent=V.kind==='move'?'Ask to move':'Ask to delete';const W=drWho(e);
+    B.innerHTML='<div class="txc">'+drRow(e)+txRow('Made by',esc(nameOf(entryMaker(e))))+'</div><label class="fl">Why should it '+(V.kind==='move'?'move':'go')+'?<input class="inp" id="drWhy" maxlength="200" value="'+esc(V.why||'')+'"></label><p class="spq">Who can say yes</p><div class="spl">'+W.map(w=>spLi('-',w[0],w[1])).join('')+'</div><p class="pnote">It keeps counting until '+(W.length>1?'they say':'they say')+' yes. You can take the request back before then.</p><p id="drE" class="err"></p>'+btns('<button type="button" class="btn left" data-drx>Cancel</button>','<button type="button" class="btn pri" data-drsend>Send the request</button>');return}
+  const r=V.r||drOpenOf(e);
+  if(V.v==='wait'){$('#hwT').textContent='Request waiting';B.innerHTML='<div class="txc">'+drRow(e)+txRow('Asked by',esc(pcName(r.asked_by))+', '+esc(shortDay(r.at.slice(0,10))))+'</div>'+(r.why?'<div class="txc drw"><b class="txh">Why</b><p>'+esc(r.why)+'</p></div>':'')+(r.why_not?'<p class="pnote bad">Not done yet: '+esc(r.why_not)+'</p>':'')+'<p class="pnote">Still counted until '+esc(drWho(e).map(w=>w[0]).join(' or '))+' says yes.</p>'+btns('<button type="button" class="btn left" data-drx>Close</button>',r.asked_by===myId()?'<button type="button" class="btn" data-drback>Take back</button>':drCanAnswer(r)?'<button type="button" class="btn pri" data-drans>Answer</button>':'');return}
+  if(V.v==='ans'){$('#hwT').textContent=r.kind==='move'?'Move this entry?':'Delete this entry?';const b=S.books.get(e.book),after=r2(ledger0(b.id).end-(r.kind==='delete'?val0(e):0)),K=gkNow(b);
+    B.innerHTML='<div class="txc">'+drRow(e)+txRow('Made by',esc(pcName(entryMaker(e))))+txRow('Asked by',esc(pcName(r.asked_by))+', '+esc(shortDay(r.at.slice(0,10))))+'</div>'+(r.why?'<div class="txc drw"><b class="txh">Why</b><p>'+esc(r.why)+'</p></div>':'')+(r.kind==='delete'?'<div class="txc drw">'+txRow(esc(b.name)+' after deleting',money(after))+txRow('Free to spend after deleting',money(r2(after-K.kept)),'tt')+'</div>':'')+'<p class="pnote">'+(r.kind==='delete'?'Delete it':'Move it')+' asks the usual second time first. The request, the answer and the deletion all go in the Deleted log.</p><p id="drE" class="err"></p>'+btns('<button type="button" class="btn left" data-drkeep>Keep it</button>','<button type="button" class="btn pri" data-dryes>'+(r.kind==='delete'?'Delete it':'Move it')+'</button>');return}
+  if(V.v==='no'){$('#hwT').textContent='Can’t '+(r.kind==='move'?'move':'delete')+' it yet';B.innerHTML='<div class="txc">'+drRow(e)+txRow('Asked by',esc(pcName(r.asked_by))+', '+esc(shortDay(r.at.slice(0,10))))+'</div><p class="spq">'+esc(V.why)+'</p><div class="spl">'+spLi('dr:in','Bring in the money first','Then answer again.')+spLi('dr:keep','Keep it',pcName(r.asked_by)+' is told why.')+'</div><p class="pnote">The request stays open until it is answered or taken back.</p>';return}
+  if(V.v==='pc'){const pc=e.x.pc;$('#hwT').textContent='Did you get '+money(e.amt)+'?';B.innerHTML='<div class="txc">'+drRow(e)+txRow('Entered by',esc(nameOf(pc.by||entryMaker(e))))+'</div><p class="pnote">'+esc(nameOf(pc.by||entryMaker(e)))+' entered this for you. It counts now; tell them if it isn’t right.</p><label class="fl">If it isn’t right, why?<input class="inp" id="pcWhy" maxlength="200"></label><p id="drE" class="err"></p>'+btns('<button type="button" class="btn left" data-pcno>Not right</button>','<button type="button" class="btn pri" data-pcok>Yes, I got it</button>');return}
+  if(V.v==='rec'){const pc=e.x.pc;$('#hwT').textContent='Record it with a note';B.innerHTML='<div class="txc">'+drRow(e)+txRow('For',esc(nameOf(pc.u)))+'</div><p class="pnote">'+esc(nameOf(pc.u))+(V.left?' has left the business.':' hasn’t answered in 30 days.')+' Record what was agreed. It shows as recorded by you, never as their yes.</p><label class="fl">Note<input class="inp" id="pcNote" maxlength="200"></label><p id="drE" class="err"></p>'+btns('<button type="button" class="btn left" data-drx>Cancel</button>','<button type="button" class="btn pri" data-pcrec>Record it</button>')}}
+function drCanAnswer(r){if(!r||r.state!=='open'||!SV.user)return false;const me=myId();if(r.asked_by===me&&!(r.need||[]).includes(me))return false;const es=(r.entries||[]).map(id=>S.entries.get(id)).filter(Boolean);return r.owner===me||(r.need||[]).includes(me)||es.some(e=>entryMaker(e)===me)}
+const drErr=m=>{const E=$('#drE');if(E)E.textContent=m;else toast(m)},drMsg=x=>String(x&&(x.message||x)||'').replace(/^Rezgari: /,'');
+document.addEventListener('click',async ev=>{const t=ev.target.closest('[data-drx],[data-drsend],[data-drback],[data-drans],[data-drkeep],[data-dryes],[data-pcok],[data-pcno],[data-pcrec],#hwB [data-sp^="dr:"]');if(!t||!HWV||!HWV.dr)return;ev.stopPropagation();ev.preventDefault();const V=HWV.dr,e=S.entries.get(V.e.id)||V.e,o=entryOwner(e);
+  const done=async m=>{HWV.dr=null;$('#hwd').close();if(m)toast(m);await drLoad();draw()};
+  try{if(t.dataset.drx!==undefined)return done();
+    if(t.dataset.drsend!==undefined){const why=$('#drWhy').value.trim();if(!why)return drErr('Say why it should '+(V.kind==='move'?'move':'go')+'.');const p=drPair(e),id='dq'+newId();const {data,error}=await SV.sb.rpc('cb_del_ask',{p_owner:o,p_id:id,p_book:e.book,p_entries:p?[e.id,p.id]:[e.id],p_kind:V.kind,p_to_book:V.to||null,p_why:why});if(error)throw error;return done('Request sent. The entry keeps counting until it is answered.')}
+    if(t.dataset.pcok!==undefined||t.dataset.pcno!==undefined){const no=t.dataset.pcno!==undefined,why=($('#pcWhy')||{}).value||'';if(no&&!why.trim())return drErr('Say what isn’t right, so it can be settled.');const {data,error}=await SV.sb.rpc('cb_pc_answer',{p_owner:o,p_entry:e.id,p_yes:!no,p_why:why.trim()});if(error)throw error;SV.cursor='';await sync();return done(no?'Sent. Every partner and the creator see that it isn’t right.':'Confirmed')}
+    if(t.dataset.pcrec!==undefined){const note=$('#pcNote').value.trim();if(!note)return drErr('Write the note first.');await store.putEntry({...e,x:{...e.x,pc:{...e.x.pc,st:'rec',note,by:myId(),ans:Date.now()}},updated:Date.now()});return done('Recorded with your note')}
+    const r=V.r||drOpenOf(e);if(!r)return done();
+    if(t.dataset.drback!==undefined){const {error}=await SV.sb.rpc('cb_del_back',{p_owner:r.owner,p_id:r.id});if(error)throw error;return done('Request taken back')}
+    if(t.dataset.drans!==undefined){HWV.dr={v:'ans',e,r};return drDraw()}
+    if(t.dataset.drkeep!==undefined||t.dataset.sp==='dr:keep'){const {data,error}=await SV.sb.rpc('cb_del_answer',{p_owner:r.owner,p_id:r.id,p_yes:false,p_note:'',p_for:null});if(error)throw error;return done(data&&data.state!=='kept'?'Already answered by '+(data.by||'someone'):'Kept. '+pcName(r.asked_by)+' is told.')}
+    if(t.dataset.sp==='dr:in'){HWV.dr=null;$('#hwd').close();openStop({why:'old',o:null,n:null,x:{b:S.books.get(e.book),short:Math.max(1,-gkNow(S.books.get(e.book)).free||1000),at:today()},done:async c=>{for(const n of c)await store.putEntry(n);toast('Saved in both books. Answer the request again.')}});return}
+    if(t.dataset.dryes!==undefined){if(!(await sure((r.kind==='delete'?'The '+money(e.amt)+' entry of '+shortDay(e.date)+' is deleted for everyone.':'The entry moves to '+((S.books.get(r.to_book)||{}).name||'the other book')+'.')+' It will be kept in the log, with the request and your name.',r.kind==='delete'?'Yes, delete':'Yes, move',true)))return;
+      const {data,error}=await SV.sb.rpc('cb_del_answer',{p_owner:r.owner,p_id:r.id,p_yes:true,p_note:'',p_for:null});if(error)throw error;
+      if(data&&data.why_not){HWV.dr={v:'no',e,r,why:data.why_not};return drDraw()}if(data&&data.waiting)return done('Your yes is saved. It also needs '+drWho(e).filter(w=>/agree/.test(w[1])).map(w=>w[0]).join(', ')+'.');if(data&&data.state!=='yes')return done('Already answered by '+(data.by||'someone'));SV.cursor='';await sync();return done(r.kind==='delete'?'Deleted':'Moved')}}
+  catch(x){drErr(drMsg(x)||'It couldn’t be sent. Check the connection and try again.')}},true);
+/* in Health watch: requests to answer, money to confirm, and "not right" for every partner and the creator */
+{const h0=hwRun;hwRun=function(zid,bid){const r=h0.apply(this,arguments);if(!r||!r.full||!SV.user)return r;const ids=new Set(bizBooks(r.id).map(b=>b.id)),add=[],me=myId();
+  for(const q of DRS())if(q.state==='open'&&ids.has(q.book)&&drCanAnswer(q)){const e=S.entries.get(q.entries[0]);if(!e)continue;add.push({lv:2,k:'dr',id:e.book,key:'dr|'+q.id,t:pcName(q.asked_by)+' asks to '+(q.kind==='move'?'move':'delete')+' '+(e.party||tyName(e.type))+', '+hM(e.amt),s:q.why||'',L:[],C:[{t:'Answer the request',s:'The entry counts until you say yes.',a:'dr',id:q.id,b:'Answer'}]})}
+  for(const e of [...S.entries.values()]){if(e.deleted||!ids.has(e.book)||!e.x||!e.x.pc)continue;const pc=e.x.pc;
+    if(pc.st==='wait'&&pc.u===me)add.push({lv:2,k:'dr',id:e.book,key:'pc|'+e.id,t:'Did you get '+hM(e.amt)+'?',s:nameOf(pc.by||entryMaker(e))+' entered it for you, '+shortDay(e.date)+'.',L:[],C:[{t:'Confirm it',s:'',a:'pc',id:e.id,b:'Answer'}]});
+    else if(pc.st==='no')add.push({lv:2,k:'dr',id:e.book,key:'pcno|'+e.id,t:nameOf(pc.u)+' says '+hM(e.amt)+' isn’t right',s:pc.why?'“'+pc.why+'”':'',L:[],C:ownerOf(S.books.get(e.book))===me?[{t:'Open the entry',s:'Correct it, or cancel it with an opposite entry.',a:'ent',id:e.id,b:'Open'}]:[]});
+    else if(pc.st==='wait'&&ownerOf(S.books.get(e.book))===me&&pc.u!==me){const lft=!bizPartnersOf(bizOf(S.books.get(e.book))).some(m=>m.member_id===pc.u),old=Date.now()-(+pc.at||0)>30*864e5,wk=Date.now()-(+pc.at||0)>7*864e5;
+      if(lft||old)add.push({lv:1,k:'dr',id:e.book,key:'pcrec|'+e.id,t:nameOf(pc.u)+' hasn’t confirmed '+hM(e.amt),s:lft?'They have left the business. You can record what was agreed.':'No answer in 30 days. You can record what was agreed with a note.',L:[],C:[{t:'Record it with a note',s:'',a:'pcrec',id:e.id,left:lft,b:'Record'}]});
+      else if(wk)add.push({lv:1,k:'dr',id:e.book,key:'pcwk|'+e.id,t:'Remind '+nameOf(pc.u)+' to confirm '+hM(e.amt),s:'Entered '+shortDay(e.date)+'. After 30 days with no answer you can record it with a note.',L:[],C:[]})}}
+  if(add.length){r.all=add.concat(r.all).sort((a,b)=>b.lv-a.lv);r.act=r.all.filter(x=>x.lv===2);r.eye=r.all.filter(x=>x.lv===1)}return r}}
+
+
+/* ---------- 1.52: loan to capital, capital to loan, write off, TDS claimed ---------- */
+const k152=()=>gkOn()||!SV.user;
+function cvBtns(x,book){if(!k152()||x.due<=0.004||!canRun(book)||isClosed(book))return '';const l=x.loan,z=bizOf(book),pu=l.type==='lr'&&l.ext?pcUser(l):'',me=myId()||'';let h='';
+  if(pu&&!cvPending(l))h+='<button type="button" class="btn sm" data-cvl="'+esc(l.id)+'">Change to capital</button>';
+  if(!z||ownerOf(book)===me||!SV.user)h+='<button type="button" class="btn sm" data-wol="'+esc(l.id)+'">Write off</button>';return h}
+const cvPending=l=>[...S.entries.values()].find(e=>!e.deleted&&e.type==='cv'&&cvSt(e)==='wait'&&loanOf(e.link)===l.link);
+function cvWaitRows(l,book){const e=cvPending(l);if(!e)return '';const pu=pcUser(l);return '<div class="lnr cvw"><span>Change to capital of '+money(e.amt)+' · waiting for '+esc(pcName(pu))+'’s yes</span><b>'+money(e.amt)+'</b></div>'}
+async function cvSave(n){await store.putEntry(n);render()}
+async function cvL2C(l){const b=S.books.get(l.book),st=loanStatement(b.id).loans.find(q=>q.loan.id===l.id);if(!st)return;const pu=pcUser(l),self=pu===(myId()||pu),z=bizOf(b);
+  const r=await ask({title:'Change to capital',text:pcName(pu)+'’s loan: '+money(st.due)+' still due. Type how much becomes '+(pu===myId()?'your':pcName(pu)+'’s')+' capital (all or part). No money moves; the balance, profit and GST stay the same. '+(self?'':'It waits for '+pcName(pu)+'’s yes.')+(z&&/private limited|pvt/i.test(z.name)?' A private limited company has legal steps for share capital: ask your CA first.':''),input:String(st.due),ok:self?'Change it':'Send for '+pcName(pu)+'’s yes'});
+  if(!r)return;const a=r2(calc(r.v));if(!(a>0)||a>st.due+0.004){toast('Type an amount up to '+money(st.due)+'.');return}const id=newId(),now=Date.now();
+  try{await cvSave({id,book:b.id,type:'cv',amt:a,date:today(),time:hm(new Date()),party:l.party,cat:'',note:'',mode:'',att:'',attType:'',link:l.link+':'+id,created:now,updated:now,by:myId()||'',x:{pu:pu||undefined,cv:{d:'l2c',st:self?'ok':'wait',yes:self?[myId()]:[]}}});toast(self?money(a)+' is now capital':'Sent. It waits for '+pcName(pu)+'’s yes.')}catch(e){toast(drMsg(e)||'It couldn’t be saved.')}}
+async function woLoan(l){const b=S.books.get(l.book),st=loanStatement(b.id).loans.find(q=>q.loan.id===l.id);if(!st)return;
+  const r=await ask({title:'Write off this loan?',text:money(st.due)+' is still due '+(st.given?'from ':'to ')+st.other+'. Writing it off ends the loan; no money moves. '+(st.given?'This book shows it as a loss.':'This book shows it as a gain.')+' Ask your CA whether it counts as income. You can undo it by deleting the write off.',input:'',ok:'Write it off',danger:true});
+  if(!r)return;if(!r.v){toast('Write a note first, for example why it won’t be paid.');return}const id=newId(),now=Date.now();
+  try{await cvSave({id,book:b.id,type:'wo',amt:st.due,date:today(),time:hm(new Date()),party:l.party,cat:'',note:r.v.slice(0,200),mode:'',att:'',attType:'',link:l.link+':'+id,created:now,updated:now,by:myId()||'',x:{wo:{note:r.v.slice(0,200)}}});toast('Written off')}catch(e){toast(drMsg(e)||'It couldn’t be saved.')}}
+/* capital to loan (cv-3): from a partner's capital in the business; every connected partner says yes */
+function capOf152(z,pu){let c=0;for(const e of S.entries.values()){if(e.deleted)continue;const b=S.books.get(e.book);if(!b||bizOf(b)!==z)continue;const q=(e.cx?-1:1)*+e.amt;const u=pcUser(e);if(u!==pu)continue;if(e.type==='cp')c+=q;else if(e.type==='wd'&&e.cr)c-=q;else if(e.type==='cv'&&cvSt(e)==='ok')c+=cvD(e)==='l2c'?q:-q}return r2(c)}
+async function cvC2L(book){const z=bizOf(book);if(!z)return;const me=myId()||'',P=[[ownerOf(book),ownerOf(book)===me?'You':nameOf(ownerOf(book))]].concat(bizPartnersOf(z).map(m=>[m.member_id,whoName(m)])).map(([u,n])=>[u,n,capOf152(z,u)]).filter(x=>x[2]>0.004);
+  if(!P.length){toast('No partner has capital in '+z.name+' yet.');return}
+  const r=await ask({title:'Capital to loan',text:'Part of a partner’s capital becomes a loan the business owes them. No money moves. Every partner says yes first.',select:P.map(x=>({v:x[0],t:x[1]+' · capital '+money(x[2])})),input:'',ok:'Next'});if(!r)return;const pu=r.s,c=P.find(x=>x[0]===pu),a=r2(calc(r.v));
+  if(!(a>0)||a>c[2]+0.004){toast('Type an amount up to '+money(c[2])+'.');return}const id=newId(),now=Date.now(),solo=!bizPartnersOf(z).length;
+  try{await cvSave({id,book:book.id,type:'cv',amt:a,date:today(),time:hm(new Date()),party:c[1]==='You'?(SV.user&&SV.user.name)||'Owner':c[1],cat:'',note:'',mode:'',att:'',attType:'',link:'cv'+id,created:now,updated:now,by:me,x:{pu,cv:{d:'c2l',st:solo?'ok':'wait',yes:[me]}}});toast(solo?'Changed to a loan':'Sent. It waits for every partner’s yes.')}catch(e){toast(drMsg(e)||'It couldn’t be saved.')}}
+/* TDS claimed (44): used against your own tax, or a refund received */
+async function tcOpen(book){const T=txSum(ledger(book.id).arr),left=r2(T.ti-(T.tc||0));if(!(left>0.004)){toast('There is no TDS to claim in '+book.name+'.');return}
+  const r=await ask({title:'TDS claimed',text:money(left)+' of TDS to claim. This lowers it and isn’t income.',select:[{v:'tc',t:'Used against our own tax'},{v:'tr',t:'Refund received in the bank'}],input:String(left),ok:'Save'});if(!r)return;const a=r2(calc(r.v));if(!(a>0)||a>left+0.004){toast('Type an amount up to '+money(left)+'.');return}
+  const id=newId(),now=Date.now();try{await cvSave({id,book:book.id,type:r.s,amt:a,date:today(),time:hm(new Date()),party:'Income Tax Department',cat:'',note:'',mode:r.s==='tr'?'Bank transfer':'',att:'',attType:'',created:now,updated:now,by:myId()||''});toast('Saved')}catch(e){toast(drMsg(e)||'It couldn’t be saved.')}}
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-cvl],[data-wol],[data-c2l],[data-tdc]');if(!t)return;ev.preventDefault();ev.stopPropagation();const b=S.books.get(S.cur);
+  if(t.dataset.cvl){const l=S.entries.get(t.dataset.cvl);if(l)cvL2C(l)}else if(t.dataset.wol){const l=S.entries.get(t.dataset.wol);if(l)woLoan(l)}else if(t.dataset.c2l!==undefined){if(b)cvC2L(b)}else if(t.dataset.tdc!==undefined){if(b)tcOpen(b)}},true);
+{const d0=drawLoans;drawLoans=function(book){d0(book);if(!book||!k152())return;const z=bizOf(book),el=$('#lnlist');if(z&&canRunZ(z)&&!isClosed(book))el.insertAdjacentHTML('afterbegin','<div class="pcb cvtop"><button type="button" class="btn sm" data-c2l>Capital to loan</button><button type="button" class="btn sm" data-tdc>TDS claimed</button></div>');else if(canRun(book)&&!isClosed(book))el.insertAdjacentHTML('afterbegin','<div class="pcb cvtop"><button type="button" class="btn sm" data-tdc>TDS claimed</button></div>')}}
+/* answers in Health watch: a conversion waiting for my yes */
+{const h0=hwRun;hwRun=function(zid,bid){const r=h0.apply(this,arguments);if(!r||!r.full||!SV.user)return r;const ids=new Set(bizBooks(r.id).map(b=>b.id)),me=myId(),add=[];
+  for(const e of S.entries.values()){if(e.deleted||e.type!=='cv'||cvSt(e)!=='wait'||!ids.has(e.book))continue;const yes=(e.x.cv.yes||[]);if(yes.includes(me))continue;const d=cvD(e),L=d==='l2c'?[...S.entries.values()].find(q=>q.link===loanOf(e.link)&&q.type==='lr'):null,pu=d==='l2c'?pcUser(L):'';
+    if(d==='l2c'&&pu!==me)continue;add.push({lv:2,k:'dr',id:e.book,key:'cv|'+e.id,t:d==='l2c'?'Change '+hM(e.amt)+' of your loan to capital?':'Change '+hM(e.amt)+' of '+e.party+'’s capital to a loan?',s:'Asked by '+nameOf(e.by)+'. No money moves.',L:[],C:[{t:'Answer',s:'',a:'cv',id:e.id,b:'Answer'}]})}
+  if(add.length){r.all=add.concat(r.all).sort((a,b)=>b.lv-a.lv);r.act=r.all.filter(x=>x.lv===2);r.eye=r.all.filter(x=>x.lv===1)}return r}}
+async function cvAnswer(e){const r=await ask({title:cvD(e)==='l2c'?'Change to capital?':'Change to a loan?',text:money(e.amt)+(cvD(e)==='l2c'?' of the loan becomes capital in the business.':' of '+e.party+'’s capital becomes a loan the business owes.')+' No money moves; profit share ratios stay the same.',ok:'Yes, agree',alt:'No',no:'Not now'});if(!r)return;
+  try{const {data,error}=await SV.sb.rpc('cb_cv_answer',{p_owner:entryOwner(e),p_entry:e.id,p_yes:r.b!=='alt'});if(error)throw error;SV.cursor='';await sync();toast(data==='ok'?'Agreed. It counts now.':data==='wait'?'Your yes is saved. It waits for the other partners.':'Answered')}catch(x){toast(drMsg(x)||'It couldn’t be sent.')}}
+/* a Cash in that looks like a TDS refund asks once (44) */
+{const s0=saveEntry;saveEntry=async function(again){if(ED.type==='in'&&!ED.id&&k152()&&!ED.tqAsked){const p=($('#eParty').value+' '+(($('#eCat')||{}).value||'')+' '+$('#eNote').value),b=S.books.get(ED.book||S.cur);
+    if(b&&/income tax|tds|refund/i.test(p)){const T=txSum(ledger(b.id).arr),left=r2(T.ti-(T.tc||0));if(left>0.004){ED.tqAsked=true;const r=await ask({title:'Is this a TDS refund?',text:money(left)+' of TDS to claim. A refund lowers it and isn’t income.',ok:'Yes, a TDS refund',alt:'No, income'});if(r&&r.b==='ok'){ED.type='tr'}}}}
+  try{return await s0.apply(this,arguments)}finally{if(!$('#ed').open)ED.tqAsked=false}}}
+
+
+{const u0=useCopy;useCopy=async function(zid){const z=bizGet(zid);if(!z||!zIdle(z))return;const base=n=>nm0(n.replace(/ \(Restored [^)]*\)$/,'')),o=bizList().find(x=>x.id!==z.id&&!zIdle(x)&&!x.del&&!isArc(x)&&base(x.name)===base(z.name));if(!o)return u0.apply(this,arguments);
+  if(o.shared||(z.shared)){toast('Only the creator of '+o.name+' can use this copy in its place.');return}
+  const ob=bizBooks(o.id),zb=bizBooks(z.id),since=+z.rst||0,later=ob.flatMap(b=>(byBook().get(b.id)||[]).filter(e=>+e.created>since&&!e.deleted)),sum=r2(later.reduce((t,e)=>t+Math.abs(val0(e)),0));
+  if(later.length){const r=await ask({title:'The original has newer entries',text:o.name+' has '+plural(later.length,'entry').replace('entrys','entries')+' ('+money(sum)+') made after this copy. Copy them into the copy first, so nothing is lost.',ok:'Copy them first',alt:'Leave them',no:'Cancel'});if(!r)return;
+    if(r.b==='ok'){let n=0;for(const e of later){const tb=zb.find(b=>nm0(b.name)===nm0((S.books.get(e.book)||{}).name||''))||zb.find(b=>isMother(b));if(!tb)continue;const now=Date.now()+n++;const c={...e,id:newId(),book:tb.id,created:now,updated:now};delete c.srv;delete c.rev;try{await store.putEntry(c)}catch(x){}}toast(plural(n,'entry').replace('entrys','entries')+' copied')}}
+  const moves=[o.gst?'GST number '+o.gst:'',ob.some(b=>(byBook().get(b.id)||[]).some(e=>e.later))?'bills to pay later':'',bizPartnersOf(o).length?plural(bizPartnersOf(o).length,'partner'):'',ob.some(b=>loanStatement(b.id).loans.some(x=>x.due>0.004))?'loans still due':''].filter(Boolean);
+  if(!(await ask({title:'Use this copy in place of '+o.name+'?',text:'The copy becomes '+o.name+'. The original is archived, and its GST number and PAN move to the copy.'+(moves.length?' It has: '+moves.join(', ')+'.':'')+(bizPartnersOf(o).length?' Share the copy with the partners again from its menu; they keep seeing the archived original until then.':''),ok:'Use this one'})))return;
+  await putBiz({...o,arc:Date.now(),gst:'',pan:''});await putBiz({...z,use:Date.now(),lock:0,name:o.name,gst:o.gst||z.gst||'',pan:o.pan||z.pan||''});render();toast(o.name+' now uses the restored copy. The original is archived.')}}
+
+
+/* 65: a partner's capital (put in, less taken back, with conversions) never goes below 0 on any day, after any change */
+function capBad(ch){const keys=new Set();for(const c of ch)for(const e of [c.o,c.n])if(e&&(e.type==='cp'||e.type==='wd'||e.type==='cv')&&pk(e.party)){const b=S.books.get(e.book),z=b&&bizOf(b);if(z)keys.add(z.id+'|'+pk(e.party))}
+  const gone=new Set(ch.filter(c=>c.o).map(c=>c.o.id));for(const k of keys){const [zid,p]=k.split('|');const L=[...S.entries.values()].filter(e=>!e.deleted&&!gone.has(e.id)).concat(ch.filter(c=>c.n).map(c=>c.n)).filter(e=>{const b=S.books.get(e.book),z=b&&bizOf(b);return z&&z.id===zid&&pk(e.party)===p&&(e.type==='cp'||e.type==='wd'&&e.cr||e.type==='cv'&&cvSt(e)==='ok')});
+    const D=new Map();for(const e of L){const v=(e.cx?-1:1)*+e.amt*(e.type==='cp'?1:e.type==='wd'?-1:cvD(e)==='l2c'?1:-1);D.set(e.date,(D.get(e.date)||0)+v)}let t=0;for(const d of [...D.keys()].sort()){t=r2(t+D.get(d));if(t<-0.004)return mainName(L[0].party)}}return ''}
+{const n0=negCheck;negCheck=function(ch,skip){const a=n0.apply(this,arguments);if(a.length)return a;const nm=capBad(ch);if(nm)return [{b:{name:nm,id:''},short:0,cap:nm}];return a}}
+{const t0=negText;negText=function(bad,what){if(bad.length&&bad[0].cap)return 'This would leave '+bad[0].cap+'’s capital below ₹0, because more was already taken back. Nothing was saved.';return t0.apply(this,arguments)}}
+/* 62: once a bill's GST is released, neither its payment nor the release moves to another book */
+const relDone=e=>!!e&&(!!e.rel||[...S.entries.values()].some(r=>!r.deleted&&Array.isArray(r.rel)&&r.rel.some(x=>x.e===e.id)));
+{const s0=saveEntry;saveEntry=async function(again){const old=ED.id&&S.entries.get(ED.id);if(old&&!$('#eBookL').hidden&&$('#eBook').value&&$('#eBook').value!==old.book&&relDone(old)){$('#eErr').textContent='Part of this bill’s GST is already released, so the payment and the release stay in '+((S.books.get(old.book)||{}).name||'this book')+'.';return}return s0.apply(this,arguments)}}
+/* 91: someone who sees only their own entries isn't asked "Did it come?" */
+{const a0=alList;alList=function(){return a0.apply(this,arguments).filter(x=>{const id=String(x.id||x.key||'');if(!/^cm/.test(id))return true;const e=S.entries.get(id.replace(/^cm:?/,''));return !(e&&SV.user&&partyOnly(S.books.get(e.book)))})}}
+
+
+/* ---------- 1.52 fix 63: a payment's GST release goes first ---------- */
+const relsOf=e=>e&&e.gw&&!e.cx?[...S.entries.values()].filter(x=>x.rel&&!x.cx&&!isUp(x)&&x.rel.some(r=>r.e===e.id)&&![...S.entries.values()].some(c=>c.cx&&c.link==='rv'+x.id)):[];
+{const c0=cancelEntry;cancelEntry=async function(e){const R=relsOf(e);if(!R.length)return c0.apply(this,arguments);
+  const tot=r2(R.reduce((t,x)=>t+(+x.amt||0),0)),who=nameOf(entryMaker(e)),d=today();
+  const r=await ask({title:'Cancel this entry and its GST release?',text:entLine(e)+'\n\n'+who+' made it and can’t delete it now. Its GST of '+money(tot)+' was released on '+R.map(x=>shortDay(x.date)).join(', ')+'. That release is cancelled first, then the payment. Each gets an equal opposite entry dated '+shortDay(d)+', and the GST kept for '+(e.party||'this party')+' comes back to what it was.',ok:'Cancel both',no:'Keep them'});if(!r)return;
+  const now=Date.now(),mk=x=>({...x,id:newId(),by:myId(),cx:true,link:'rv'+x.id,date:d,time:hm(new Date()),att:'',attType:'',note:'Cancels the entry of '+shortDay(x.date),created:now,updated:now});
+  const L=[...R.map(mk),mk(e)];const m=stopText(L.map(n=>({o:null,n})),'Cancelling this entry');if(m){await ask({title:'Can’t cancel',text:m,ok:'OK',info:true});return}
+  $('#ed').open&&$('#ed').close();for(const n of L)await store.putEntry(n);toast('Entry and its GST release cancelled')}}
+{const d0=delEntries;delEntries=async function(ids,cover){const L=ids.map(id=>S.entries.get(id)).filter(Boolean),R=[];for(const e of L)for(const x of relsOf(e))if(!ids.includes(x.id)&&!R.includes(x))R.push(x);
+  if(!R.length||L.some(e=>!canManageE(e)||(pcUser(e)&&pcUser(e)!==myId())))return d0.apply(this,arguments);
+  if(R.some(x=>!canManageE(x))){await ask({title:'Its GST release comes first',text:'The GST of this payment was released on '+R.map(x=>shortDay(x.date)).join(', ')+' by '+[...new Set(R.map(x=>nameOf(entryMaker(x))))].join(', ')+'. Ask them to delete that release first, or cancel the payment instead, which cancels the release with it.',ok:'OK',info:true});return}
+  const r=await ask({title:'Delete its GST release too?',text:'The GST of this payment was released on '+R.map(x=>shortDay(x.date)+' ('+money(x.amt)+')').join(', ')+'. Without the payment, that release would take the GST kept for the vendor below ₹0, so it is deleted with it.',ok:'Delete both',no:'Keep them'});if(!r)return;
+  return d0.call(this,[...R.map(x=>x.id),...ids],cover)}}
+
+
+/* ---------- 1.52 fixes 85, 86, 87 ---------- */
+const zLater=z=>bizBooks(z.id).flatMap(b=>(byBook().get(b.id)||[]).filter(e=>e.later&&!e.cx&&e.type==='out').map(e=>({e,b,x:billOf(e)})).filter(r=>r.x&&r.x.left>0.004));
+const listBox=(h,rows,foot)=>({title:h,html:'<div class="arl">'+rows.map(r=>'<div class="arr"><span><b>'+esc(r[0])+'</b><small>'+esc(r[1])+'</small></span><b>'+esc(r[2])+'</b></div>').join('')+'</div>'+(foot?'<p class="pnote">'+esc(foot)+'</p>':'')});
+async function arcStop(title,lead,rows,foot){const t=lead+'\n\n'+rows.map(r=>'• '+r[0]+' ('+r[1]+'): '+r[2]).join('\n')+(foot?'\n\n'+foot:'');await ask({title,text:t,ok:'OK',info:true})}
+{const a0=arcBiz;arcBiz=async function(z,back){
+  if(z.shared){await ask({title:back?'Only the creator brings it back':'Only the creator archives it',text:'Only '+(z.ownerName||'the person who created it')+', who created '+z.name+', can '+(back?'bring it back':'archive it')+'.',ok:'OK',info:true});return}
+  if(!back){const L=zLater(z);if(L.length){await arcStop('Can’t archive '+z.name+' yet','Pay or remove these bills first. Archiving locks the books, so nobody could pay them.',L.map(r=>[r.e.party+' · To pay later',r.b.name+', bill of '+shortDay(r.e.date),money(r.x.left)]),'Loans, TDS, GST to pay and vendors’ GST kept until proof are checked too.');return}}
+  return a0.apply(this,arguments)}}
+async function hoStop(z){const L=bizLoans(z).filter(r=>r.x.due>0.004&&!r.x.loan.ext&&!isXo(r.x.loan)&&loanPair(r.x.loan));if(!L.length)return false;
+  await arcStop('Can’t hand over yet','Clear these loans first. A loan with another business stays open after a hand-over, and nobody on this side could record its repayment.',L.map(r=>[r.x.given?r.book.name+' lent '+r.other:r.book.name+' owes '+r.other,'Loan of '+shortDay(r.x.loan.date),money(r.x.due)]),'Once nothing is open, the hand-over can go ahead.');return true}
+
+
+/* ---------- 1.52 answer 76: no new ratio from before the last leaving ---------- */
+function pzLastLeave(o){const R=(o.R||[]).filter(r=>r.st==='ok').sort((a,b)=>(a.from||'').localeCompare(b.from||''));let d='';
+  for(let i=1;i<R.length;i++){const now=new Set(R[i].p.filter(q=>+q.w>0).map(q=>pk(q.n)));if(R[i-1].p.some(q=>+q.w>0&&!now.has(pk(q.n)))&&(R[i].from||'')>d)d=R[i].from||''}return d}
+
+
+/* with the keyboard open, the Save buttons step aside while a name list is open, and come back once it closes */
+document.addEventListener('focusout',()=>setTimeout(()=>{for(const d of document.querySelectorAll('dialog.sgk'))if(![...d.querySelectorAll('.sugl')].some(b=>!b.hidden))d.classList.remove('sgk')},220));
+document.addEventListener('click',()=>setTimeout(()=>{for(const d of document.querySelectorAll('dialog.sgk'))if(![...d.querySelectorAll('.sugl')].some(b=>!b.hidden))d.classList.remove('sgk')},220));
+
+
+/* ---------- 1.52: GST sheet once per business ---------- */
+{const l0=lcOk;lcOk=function(){const v=LC.v,m=LC.m;l0();if(LC.v!==v||LC.m!==m||!LC.gk){LC.gk=new Map();LC.gks=new Map();LC.rc=new Map();LC.rs=new Map()}}}
+/* recurring expenses: the business's amounts are worked out once and each book takes its part, not once per book */
+{const c0=recCalc;recCalc=function(sc,it,days){lcOk();const k=sc.owner+'|'+sc.biz+'|'+it.id+'|'+JSON.stringify(it)+'|'+days+'|'+today();if(LC.rc.has(k))return LC.rc.get(k);const r=c0.apply(this,arguments);LC.rc.set(k,r);return r}}
+{const s0=recScope;recScope=function(b){if(!b)return null;lcOk();if(LC.rs.has(b.id))return LC.rs.get(b.id);const r=s0.apply(this,arguments);LC.rs.set(b.id,r);return r}}
+{const g0=gkAt;gkAt=function(b,d,swap,arrR){if(swap||arrR)return g0.apply(this,arguments);const z=bizOf(b),full=!z||canRunZ(z);if(!full)return g0.apply(this,arguments);
+  lcOk();const k=b.id+'|'+d;if(LC.gk.has(k))return LC.gk.get(k);
+  const zk=(z?z.id:'b:'+b.id)+'|'+d;let SH=LC.gks.get(zk);if(!SH){SH=gstSheet(gkBooks(b,null).map(x=>({...x,arr:x.arr.filter(e=>e.date<=d)})));LC.gks.set(zk,SH)}
+  let over=0,rest=0;for(const m of SH.L)for(const x of m.sh)if(x.u===b.id&&x.left>0.004){if(gDue(m.m)<d)over+=x.left;else rest+=x.left}
+  const R=resv(b.id,d);over=r2(over);rest=r2(rest);const r={over,rest,R,E:r2(over+Math.max(0,rest-R)),kept:r2(over+Math.max(rest,R))};LC.gk.set(k,r);return r}}
+
+
+/* book and business lists: the same order as before (one shared collator in place of a new one for each comparison), and worked out
+   once per draw while nothing can change */
+const COLL152=new Intl.Collator(undefined,{sensitivity:'base',numeric:true}),byName2=(a,b)=>COLL152.compare(String(a.name||''),String(b.name||''))||(a.created||0)-(b.created||0);
+let DRC=null;
+{const d0=draw;draw=function(){const top=!DRC;if(top)DRC=new Map();try{return d0.apply(this,arguments)}finally{if(top)DRC=null}}}
+bookList=function(){if(DRC&&DRC.has('bl'))return DRC.get('bl').slice();const r=[...S.books.values()].sort((a,b)=>(/^mb-/.test(b.id)?1:0)-(/^mb-/.test(a.id)?1:0)||byName2(a,b));if(DRC)DRC.set('bl',r.slice());return r};
+bizList=function(){if(DRC&&DRC.has('zl'))return DRC.get('zl').slice();const r=bizAll().filter(z=>z&&z.id&&!z.del).sort(byName2);if(DRC)DRC.set('zl',r.slice());return r};
+{const b0=bizBooks;bizBooks=function(id){if(!DRC)return b0.apply(this,arguments);const k='bb|'+id;if(DRC.has(k))return DRC.get(k).slice();const r=b0.apply(this,arguments);DRC.set(k,r.slice());return r}}
+
+
+/* ---------- 1.52: Simple or Full ---------- */
+const VSm=()=>localStorage.getItem('cb.view')!=='full';
+function vApply(){document.body.classList.toggle('vsimple',VSm());document.body.classList.toggle('vfull',!VSm())}
+vApply();
+/* the switch, on top of Settings */
+{const d0=drawSettings;drawSettings=function(){d0.apply(this,arguments);const B=document.querySelector('#sd .dbody')||document.querySelector('#sd');if(!B||B.querySelector('#vSw'))return;
+  B.insertAdjacentHTML('afterbegin','<div id="vSw" class="fl vsw"><span>Pages</span><div class="modes"><button type="button" data-view="simple" class="'+(VSm()?'on':'')+'">Simple</button><button type="button" data-view="full" class="'+(VSm()?'':'on')+'">Full</button></div><small class="pnote">Simple shows what you need, with Details one tap away. Full shows every line. Kept on this '+DEV+'.</small></div>')}}
+document.addEventListener('click',ev=>{const v=ev.target.closest('[data-view]');if(v){localStorage.setItem('cb.view',v.dataset.view);vApply();S.allM=false;document.body.classList.remove('vdet');drawSettings();render();return}
+  const d=ev.target.closest('[data-vdet]');if(d){document.body.classList.toggle('vdet');for(const x of document.querySelectorAll('.vdetb'))x.textContent=document.body.classList.contains('vdet')?'Hide details':'Details';return}
+  const m=ev.target.closest('[data-allm]');if(m){S.allM=true;render();return}
+  const x=ev.target.closest('[data-vmore]');if(x){$('#ef').classList.toggle('vmore');x.textContent=$('#ef').classList.contains('vmore')?'Fewer details':'More details';return}},true);
+/* after each draw: the Details button on a book, the earlier months, and the tags that keep their place */
+const KEEP=/Cancel|Waiting|isn’t saved|asked by|confirm|not right|recorded|Capital|Profit share|Loan|Repayment|Transfer|Book closed|Moved|to pay later|Upcoming/i;
+{const d0=draw;draw=function(){d0.apply(this,arguments);try{
+  for(const n of document.querySelectorAll('.hero .net'))if(!n.querySelector('.vdetb'))n.insertAdjacentHTML('beforeend','<button type="button" class="tglink vdetb" data-vdet>Details</button>');
+  for(const x of document.querySelectorAll('.vdetb'))x.textContent=document.body.classList.contains('vdet')?'Hide details':'Details';
+  for(const c of document.querySelectorAll('#list .ent .chip:not(.vk)'))if(KEEP.test(c.textContent)||c.classList.contains('hld')||c.classList.contains('lat'))c.classList.add('vk');
+  const L=$('#list');if(L&&S.early&&!L.querySelector('[data-allm]'))L.insertAdjacentHTML('beforeend','<button type="button" class="btn vearly" data-allm>Earlier months ('+plural(S.early,'entry').replace('entrys','entries')+')</button>')}catch(e){}}}
+/* the entry form: always amount, party, payment mode, date; More details for the rest */
+{const o0=openEntry;openEntry=function(e,t){const r=o0.apply(this,arguments);try{const f=$('#ef');f.classList.remove('vmore');if(!$('#vMore')){const a=$('#ef .dbody'),b=document.createElement('button');b.type='button';b.id='vMore';b.className='tglink vmoreb';b.setAttribute('data-vmore','');b.textContent='More details';a.insertBefore(b,$('#eErr'))}
+  $('#vMore').textContent='More details';const old=e&&e.id&&S.entries.get(e.id);if(old&&(old.note||old.cat&&!vRecent(old.cat)||old.att||(t&&t!=='in'&&t!=='out')))f.classList.add('vmore');if(t&&t!=='in'&&t!=='out')f.classList.add('vmore');
+  $('#toTr').textContent=VSm()?'Not a bill? Loan, capital or transfer':'⇄ Loan, capital or transfer';$('#eNew').textContent=VSm()?'Save and add another':'Save and add new';vParty()}catch(x){}return r}}
+const vRecent=c=>true;
+/* the party: the three most recent as buttons; mode and category from that party's last entry here ("same as last time"), never the amount */
+function vParty(){let el=$('#vPr');if(!el){el=document.createElement('div');el.id='vPr';el.className='vpr';$('#eParty').closest('label').after(el)}el.hidden=false;if(ED.id||$('#eParty').value.trim()){el.innerHTML='';return}
+  const b=S.books.get(ED.book||S.cur);if(!b){el.innerHTML='';return}const seen=[];for(const e of (byBook().get(b.id)||[]).slice().sort((a,b)=>(b.created||0)-(a.created||0))){if(e.type!==ED.type||!e.party||seen.some(x=>pk(x)===pk(e.party)))continue;seen.push(e.party);if(seen.length===3)break}
+  el.innerHTML=seen.length?'<div class="modes">'+seen.map(n=>'<button type="button" data-vp="'+esc(n)+'">'+esc(n)+'</button>').join('')+'</div>':''}
+function vSame(){const p=$('#eParty').value.trim(),b=S.books.get(ED.book||S.cur);if(!p||!b||ED.id)return;const z=bizOf(b),bs=z?bizBooks(z.id):[b];let last=null;for(const x of bs)for(const e of byBook().get(x.id)||[])if(e.type===ED.type&&pk(e.party)===pk(p)&&(!last||(+e.created||0)>(+last.created||0)))last=e;
+  const h=$('#vSame')||(()=>{const d=document.createElement('p');d.id='vSame';d.className='pnote vsame';$('#vPr').after(d);return d})();if(!last){h.textContent='';return}
+  let any=false;if(last.mode&&!ED.vModeSet){ED.mode=last.mode;chipsFor('#eModes',ED.mode);any=true}if(last.cat&&!$('#eCat').value.trim()){$('#eCat').value=last.cat;any=true}h.textContent=any?'Payment mode and category: same as last time'+(last.cat?' ('+(last.mode?last.mode+', ':'')+last.cat+')':'')+'.':''}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-vp]');if(b){$('#eParty').value=b.dataset.vp;$('#eParty').dispatchEvent(new Event('input',{bubbles:true}));$('#eParty').dispatchEvent(new Event('change',{bubbles:true}));$('#vPr').innerHTML='';vSame();return}
+  if(ev.target.closest('#eModes [data-m]'))ED.vModeSet=true});
+document.addEventListener('change',ev=>{if(ev.target&&ev.target.id==='eParty')vSame()});
+document.addEventListener('input',ev=>{if(ev.target&&ev.target.id==='eParty'&&$('#vPr'))$('#vPr').hidden=!!ev.target.value.trim()});
+{const o0=openEntry;openEntry=function(){ED.vModeSet=false;const r=o0.apply(this,arguments);const h=$('#vSame');if(h)h.textContent='';return r}}
+/* figures on screen drop .00 when there are no paise; files and prints keep every detail */
+const v00=n=>{if(!VSm())return;const W=document.createTreeWalker(n,NodeFilter.SHOW_TEXT,{acceptNode:t=>t.parentElement&&!t.parentElement.closest('#printArea,input,textarea,select,.noz')&&/\.00\b/.test(t.nodeValue)?1:2});const L=[];while(W.nextNode())L.push(W.currentNode);for(const t of L){const v=t.nodeValue.replace(/(₹\s?−?\s?[\d,]+)\.00\b/g,'$1').replace(/^([+−-]?[\d,]{1,})\.00$/,'$1');if(v!==t.nodeValue)t.nodeValue=v}};
+new MutationObserver(M=>{if(!VSm())return;for(const m of M){if(m.type==='characterData'){if(m.target.parentElement)v00(m.target.parentElement)}else for(const x of m.addedNodes)if(x.nodeType===1)v00(x);else if(x.nodeType===3&&x.parentElement)v00(x.parentElement)}}).observe(document.body,{subtree:true,childList:true,characterData:true});
+setTimeout(()=>v00(document.body),0);
+
 /* ---------- website: tip, back swipe, keyboard, offline copy ---------- */
 if(WEB){
   document.addEventListener('click',ev=>{const b=ev.target.closest('[data-hometip]');if(!b)return;try{localStorage.setItem('cb.homeTip','1')}catch(e){}setNote();
