@@ -1760,7 +1760,7 @@ function spCover(){const b=SP.x.b,now=Date.now(),e=SP.n||SP.o||{},base={amt:SP.x
 $('#spF').onsubmit=async ev=>{ev.preventDefault();const er=m=>{$('#spE').textContent=m};if(SP.step==='ask')return;
   if(SP.step==='later'){if(SP.due&&SP.due<SP.n.date)return er('The day to pay can’t be before the bill.');$('#spd').close();SP.keep(SP.due);return}
   if(!SP.src)return er('Pick where the money comes from.');if(/^(xl|cp)$/.test(SP.src)&&!SP.name.trim())return er('Type the name.');if(!SP.mode)return er('Pick how the money came: cash, bank or another mode.');
-  const c=spCover(),ch=c.map(n=>({o:null,n}));if(SP.o||SP.n)ch.push({o:SP.o||null,n:SP.n||null});const m=stopText(ch,'This');if(m)return er(m);$('#spd').close();await SP.done(c)};
+  const c=spCover(),ch=c.map(n=>({o:null,n}));if(SP.o||SP.n)ch.push({o:SP.o||null,n:SP.n||null});const m=stopText(ch,'This');if(m)return er(m);await pcWith(ch,async()=>{$('#spd').close();await SP.done(c)})};
 /* ---------- bills to pay later ---------- */
 const billTag=e=>{const b=S.entries.get(e.bill);if(!b)return 'Bill';const P=billPays(e.bill).slice().sort(entOrder),i=P.findIndex(x=>x.id===e.id);return P.length>1||billOf(b).left>0.004?'Bill, part '+(i+1):'Bill paid'};
 function laterBox(b,L){if(!L.later.length||filtersOn())return '';const T=r2(L.later.reduce((t,x)=>t+x.left,0)),can=!isClosed(b)&&canWrite({book:b.id});
@@ -1828,7 +1828,7 @@ async function saveXl(){const er=m=>{$('#xlE').textContent=m},{e,c,rp,b,li}=XL,a
   else{const L=e?loanInfo(e):null;if(L&&a<L.paid-0.004)return er(money(L.paid)+' of this loan is already repaid, so the loan can’t be less than that.');
     out.push({o:e||null,n:{...(e||{created:now}),...base,id:e?e.id:c?c.id:newId(),type:XL.dir,amt:a,cat:'Loan',link:e?e.link:'xl'+newId()}})}
   if(c)out[0].o=c;const m=stopText(out,rp?'This repayment':'This loan');if(m)return er(m);
-  $('#xld').close();await together(async()=>{for(const x of out)if(x.n)await store.putEntry(x.n);else await store.delEntry(x.o.id)});toast(rp?'Repayment saved':'Loan saved')}
+  if(await pcWith(out,async()=>{$('#xld').close();await together(async()=>{for(const x of out)if(x.n)await store.putEntry(x.n);else await store.delEntry(x.o.id)})})===false)return;toast(rp?'Repayment saved':'Loan saved')}
 $('#xlF').onsubmit=ev=>{ev.preventDefault();saveXl()};$('#xlD').onclick=ev=>{const t=ev.target.closest('[data-d]');if(t){XL.dir=t.dataset.d;drawXl()}};$('#xlM').onclick=ev=>{const t=ev.target.closest('[data-m]');if(t){XL.mode=t.dataset.m;drawXl()}};
 for(const q of ['#xlA','#xlI','#xlN'])$(q).addEventListener('input',drawXl);
 $('#xlDel').onclick=async()=>{const {e,rp,li}=XL,all=rp?[e,li].filter(Boolean):[e,...(byBook().get(e.book)||[]).filter(x=>x!==e&&loanOf(x.link)===e.link)],m=stopText(all.map(o=>({o,n:null})),'Deleting this');if(m){$('#xlE').textContent=m;return}
@@ -4625,14 +4625,14 @@ const pzLive=R=>{const m=new Map();for(const r of R.filter(r=>r.st==='ok').sort(
 const pzPf=e=>e.type==='tc'?(e.x&&e.x.tw==='p'?0:-paise(e.amt)):e.type==='wo'?paise(woVal(e)):e.gov||(e.type!=='in'&&e.type!=='out')?0:(e.type==='in'?1:-1)*(e.cx?-1:1)*paise(e.tx?e.tx.b:e.amt);
 let PZC={};
 function pzModel(z,R0){const rec=pzRec(z),key=[DV,z.id,today()].join('|');if(!R0&&PZC.k===key&&PZC.p===S.settings.prt&&PZC.d===S.settings.pdet&&PZC.m===S.bizMem)return PZC.M;
-  const Rt=pzLive(R0||rec.R),P=new Map(),al=new Map(),kOf=n=>{const k=pk(n);return al.get(k)||k},mk=(k,n)=>{let p=P.get(k);if(!p)P.set(k,p={k,n:mainName(n)||n,u:'',T:[],C:[],inR:false});return p};
-  for(const r of Rt)for(const x of r.p){const k=pk(x.n),p=mk(k,x.n);p.inR=true;if(x.u){p.u=x.u;const a=pzAcc(z,x.u);if(a&&!Rt.some(q=>q.p.some(y=>pk(y.n)===pk(a)&&y.u!==x.u)))al.set(pk(a),k)}}
+  const Rt=pzLive(R0||rec.R),P=new Map(),al=new Map(),uK=new Map(),kOf=n=>{const k=pk(n);return al.get(k)||k},kOfE=e=>(e.x&&e.x.pu&&uK.get(e.x.pu))||kOf(e.party),mk=(k,n)=>{let p=P.get(k);if(!p)P.set(k,p={k,n:mainName(n)||n,u:'',T:[],C:[],inR:false});return p};
+  for(const r of Rt)for(const x of r.p){const k=pk(x.n),p=mk(k,x.n);p.inR=true;if(x.u){p.u=x.u;uK.set(x.u,k);const a=pzAcc(z,x.u);if(a&&!Rt.some(q=>q.p.some(y=>pk(y.n)===pk(a)&&y.u!==x.u)))al.set(pk(a),k)}}
   const D=new Map(),LT=[],none={T:[],C:[]};let first='';
   const LV=pzLeaves(Rt);for(const g of pzGhosts(z.id))pzMarks(g,0,LV,D,LT);
   for(const b of bizBooks(z.id))for(const e of ledger(b.id).arr){const v=pzPf(e);if(pzMarks(e,v,LV,D,LT)){}else if(v){const lt=pzLate(e,Rt);if(lt)LT.push({d:e.date,v,x:lt});else D.set(e.date,(D.get(e.date)||0)+v)}if((v||e.type==='wd'||isCap(e.type))&&(!first||e.date<first))first=e.date;
-    if(e.type==='cv'&&cvSt(e)==='ok'){const k=kOf(e.party),t=pk(e.party)?mk(k,e.party):none,q=paise(e.amt);t.C.push({d:e.date,v:cvD(e)==='c2l'?-q:q,e})}
-    if(e.type==='tc'&&e.x&&e.x.tw==='p'&&pk(e.party)){const t=mk(kOf(e.party),e.party);t.T.push({d:e.date,v:paise(e.amt),e})}
-    if(e.type==='wd'||isCap(e.type)){const k=kOf(e.party),t=pk(e.party)?mk(k,e.party):none,q=(e.cx?-1:1)*paise(e.amt);if(e.type==='wd'&&!e.cr)t.T.push({d:e.date,v:q,e});else t.C.push({d:e.date,v:e.type==='wd'?-q:q,e})}}
+    if(e.type==='cv'&&cvSt(e)==='ok'){const k=kOfE(e),t=pk(e.party)?mk(k,e.party):none,q=paise(e.amt);t.C.push({d:e.date,v:cvD(e)==='c2l'?-q:q,e})}
+    if(e.type==='tc'&&e.x&&e.x.tw==='p'&&pk(e.party)){const t=mk(kOfE(e),e.party);t.T.push({d:e.date,v:paise(e.amt),e})}
+    if(e.type==='wd'||isCap(e.type)){const k=kOfE(e),t=pk(e.party)?mk(k,e.party):none,q=(e.cx?-1:1)*paise(e.amt);if(e.type==='wd'&&!e.cr)t.T.push({d:e.date,v:q,e});else t.C.push({d:e.date,v:e.type==='wd'?-q:q,e})}}
   const ds=[...D.keys()].sort(),cu=[];let c=0;for(const d of ds){c+=D.get(d);cu.push(c)}
   /* profit of all days up to and including d ('' = none) */
   const upTo=d=>{if(!d)return 0;let l=0,h=ds.length;while(l<h){const m=(l+h)>>1;if(ds[m]<=d)l=m+1;else h=m}return l?cu[l-1]:0};
@@ -4816,8 +4816,8 @@ function poList(){const R=poRows(),b=S.books.get(PO1.bk),av=paise(lowFrom(b.id,P
   const over=R.filter(x=>x.v>Math.max(0,x.left)),ex=over.reduce((a,x)=>a+x.v-Math.max(0,x.left),0);$('#poR').innerHTML='<div class="txc">'+R.map(x=>'<div class="pzr po"><span>'+esc(x.p.n)+'<small>'+(x.left-x.v>=0?pM(x.left-x.v)+' left after this':pM(x.v-x.left)+' more than their share')+'</small></span><b>'+pM(x.v)+'</b></div>').join('')+pzR('Total',pM(tot),'tt')+'</div>'+(ex&&tot?'<div class="ptw"><b>'+money(rs(ex))+' of this is more than the profit left.</b> It comes out of the capital. If that is what you want, enter it as Capital taken back.</div>':'');
   $('#poOk').textContent=R.filter(x=>x.v>0).length?'Save '+plural(R.filter(x=>x.v>0).length,'entry').replace('entrys','entries'):'Save'}
 async function poSave(){const er=m=>{$('#poE').textContent=m},R=poRows().filter(x=>x.v>0),b=S.books.get(PO1.bk);if(!(poAmt()>0))return er('Enter an amount above zero.');if(!PO1.date||PO1.date>today())return er('Pick today or an earlier date.');if(!PO1.mode)return er('Pick the payment mode.');
-  const now=Date.now(),E=R.map((x,i)=>({id:newId()+i,book:b.id,type:'wd',amt:rs(x.v),date:PO1.date,time:PO1.date===today()?hm(new Date()):'',party:x.p.n,note:'',cat:'Profit share',mode:PO1.mode,att:'',attType:'',created:now+i,updated:now})),m=stopText(E.map(n=>({o:null,n})),'This payout');if(m)return er(m);
-  $('#pod').close();await together(async()=>{for(const e of E)await store.putEntry(e)});render();toast(plural(E.length,'profit share entry').replace('entrys','entries')+' saved in '+b.name)}
+  const now=Date.now(),E=R.map((x,i)=>({id:newId()+i,book:b.id,type:'wd',amt:rs(x.v),date:PO1.date,time:PO1.date===today()?hm(new Date()):'',party:x.p.n,note:'',cat:'Profit share',mode:PO1.mode,att:'',attType:'',created:now+i,updated:now,...(x.p.u?{x:{pu:x.p.u}}:{})})),m=stopText(E.map(n=>({o:null,n})),'This payout');if(m)return er(m);
+  if(await pcWith(E.map(n=>({o:null,n})),async()=>{$('#pod').close();await together(async()=>{for(const e of E)await store.putEntry(e)})})===false)return;render();toast(plural(E.length,'profit share entry').replace('entrys','entries')+' saved in '+b.name)}
 /* ---- fixing a year ---- */
 async function pzFix(to){const z=bizGet(PZ.z),M=pzModel(z),s={},t={},a=(+to.slice(0,4)-1)+'-04-01',K=[...M.P.keys()].filter(k=>(M.sh(to).get(k)||0)||M.sumT(M.P.get(k).T,to));for(const k of M.P.keys()){s[k]=M.sh(to).get(k)||0;t[k]=M.sumT(M.P.get(k).T,to)}
   const r=await ask({title:'Fix the shares of '+(+to.slice(0,4)-1)+'-'+to.slice(2,4)+'?',text:K.map(k=>{const q=M.acct(k,a,to);return '\u2022 '+M.P.get(k).n+': share '+pM(q.share)+', left '+pM(q.left)}).join('\n')+'\n\nThese stay as they are now. If an entry of that year is changed later, the difference is divided in that year\u2019s ratio and shown in the next year. No entry is locked.',ok:'Fix them'});if(!r)return;
@@ -5169,7 +5169,7 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-usecopy]
 
 /* 55: Capital taken back. A profit share entry marked cr: the partner's capital goes down, profit share doesn't, and it can't be more than
    what that partner put in, less what they took back before. The book's own below-zero check still applies */
-const capOf=(name,zid,skip)=>{let c=0;const eq=capKeys(bizGet(zid),name);for(const e of S.entries.values()){if(e.id===skip||isUp(e)||!eq.has(pk(e.party)))continue;const b=S.books.get(e.book),z=b&&bizOf(b);if(!z||z.id!==zid)continue;const v=(e.cx?-1:1)*(+e.amt||0);if(e.type==='cp')c+=v;else if(e.type==='wd'&&e.cr)c-=v;else if(e.type==='cv'&&cvSt(e)==='ok')c+=cvD(e)==='l2c'?v:-v}return r2(c)};
+const capOf=(name,zid,skip)=>{let c=0;const eq=capKeys(bizGet(zid),name),cu=pcAccOf(bizGet(zid),pk0(name));for(const e of S.entries.values()){if(e.id===skip||isUp(e)||!(eq.has(pk(e.party))||cu&&e.x&&e.x.pu===cu))continue;const b=S.books.get(e.book),z=b&&bizOf(b);if(!z||z.id!==zid)continue;const v=(e.cx?-1:1)*(+e.amt||0);if(e.type==='cp')c+=v;else if(e.type==='wd'&&e.cr)c-=v;else if(e.type==='cv'&&cvSt(e)==='ok')c+=cvD(e)==='l2c'?v:-v}return r2(c)};
 {const d0=setType;setType=function(t){d0(t);let el=$('#crB');if(!el){el=document.createElement('div');el.id='crB';$('#txB').before(el)}el.hidden=t!=='wd';if(t!=='wd'){ED.cr=false;return}
    el.innerHTML='<div class="fl"><span>What is this money?</span><div class="modes"><button type="button" data-cr="0" class="'+(ED.cr?'':'on')+'">Profit share</button><button type="button" data-cr="1" class="'+(ED.cr?'on':'')+'">Capital taken back</button></div></div><p class="pnote" id="crN">'+(ED.cr?'It lowers this partner’s capital in the business. It isn’t profit taken.':'')+'</p>'}}
 document.addEventListener('click',ev=>{const t=ev.target.closest('[data-cr]');if(!t)return;ED.cr=t.dataset.cr==='1';const c=$('#eCat');if(ED.cr&&(!c.value.trim()||c.value==='Profit share'))c.value='Capital taken back';else if(!ED.cr&&c.value==='Capital taken back')c.value='Profit share';setType('wd');setTimeout(showBud)});
@@ -5436,7 +5436,7 @@ function gkBooks(b,swap){const z=bizOf(b),L=z?bizBooks(z.id):[b];return L.map(x=
 /* what one book keeps aside on day d. over: months whose due day has passed (they need money of their own); rest: months not yet due;
    R: vendors' GST waiting for proof (already out of free money through val). E: what is kept beyond R. */
 function gkAt(b,d,swap,arrR){const z=bizOf(b),q0=G52().share[g52k(b)],full=z?canRunZ(z):(mine(b)||!q0);
-  if(!full){const q=q0||{over:0,rest:0},R=resv(b.id,d),K=q.kept!=null?r2(q.kept):r2(q.over+Math.max(q.rest,R));return {over:q.over,rest:q.rest,R,E:r2(Math.max(0,K-R)),kept:K}}
+  if(!full){const q=q0||{over:0,rest:0},R=resv(b.id,d),K=q.kept!=null?r2(q.kept+R+gkNew(b,d)):r2(q.over+Math.max(q.rest,R)+gkNew(b,d));return {over:q.over,rest:q.rest,R,E:r2(Math.max(0,K-R)),kept:K}}
   const B=gkBooks(b,swap).map(x=>({...x,arr:x.arr.filter(e=>e.date<=d)})),SH=gstSheet(B);let over=0,rest=0;
   for(const m of SH.L)for(const x of m.sh)if(x.u===b.id&&x.left>0.004){if(gDue(m.m)<d)over+=x.left;else rest+=x.left}
   const R=arrR?r2(arrR.reduce((t,e)=>t+(e.date<=d?gwAmt(e):0),0)):resv(b.id,d);over=r2(over);rest=r2(rest);
@@ -5492,7 +5492,7 @@ async function spPart(){const n=SP.n,b=SP.x.b,part=r2(n.amt-SP.x.short);if(!(par
 async function gkFetch(force){if(!SV.user||!navigator.onLine||!SV.sb)return;const t=Date.now();if(!force&&SV.gkAt&&t-SV.gkAt<60000)return;
   const L=bookList().filter(b=>!isClosed(b)).slice(0,300).map(b=>[ownerOf(b),b.id]);if(!L.length)return;SV.gkAt=t;
   try{const {data,error}=await SV.sb.rpc('cb_gst_share',{p_items:L});if(error)throw error;const G=G52();G.start=data&&data.start||'';G.oldest=data&&data.oldest==='on';const gr={},sh={};
-    for(const x of (data&&data.books)||[]){const k=x.owner+'|'+x.book;sh[k]={over:+x.over||0,rest:+x.rest||0,...(x.kept!=null?{kept:+x.kept}:{})};if(x.grace)gr[k]=x.grace}G.grace=gr;G.share=sh;s152Set(!!G.start);g52Save();draw()}
+    for(const x of (data&&data.books)||[]){const k=x.owner+'|'+x.book;sh[k]={over:+x.over||0,rest:+x.rest||0,...(x.kept!=null?{kept:+x.kept}:{})};if(x.grace)gr[k]=x.grace}G.grace=gr;G.share=sh;G.at=t;s152Set(!!G.start);g52Save();draw()}
   catch(e){SV.gkAt=0;if(/cb_gst_share|function|404|PGRST202|42883/.test(String(e&&(e.message||e.code))+String(e&&e.code))){G52().start='';s152Set(false);g52Save()}}}
 {const s1=sync;sync=async function(m){const r=await s1.apply(this,arguments);gkFetch().catch(()=>{});return r}}
 
@@ -6338,7 +6338,7 @@ function ptnBoth(a,b){for(const z of [...bizList(),...sharedBizList()]){if(z.del
 
 
 {const s0=s152Set;s152Set=function(v){const r=s0.apply(this,arguments);try{if(v===true&&SV.user&&!localStorage.getItem(uk('r152'))){localStorage.setItem(uk('r152'),String(Date.now()));const H=heldMap();let k=0;
-  for(const [id,x] of [...H]){const e=(x&&x.e)||S.entries.get(id);if(!e||x.code==='gone')continue;S.entries.set(id,{...e,updated:Date.now()});H.delete(id);Q('e',id);k++}
+  for(const [id,x] of [...H]){const e=(x&&x.e)||S.entries.get(id);if(!e||x.code==='gone')continue;if(!(/^(RZ007|57P03)$/.test(String(x.code||''))||/Update Rezgari to keep syncing/i.test(String(x.why||''))))continue;S.entries.set(id,{...e,updated:Date.now()});H.delete(id);Q('e',id);k++}
   if(k){saveHeld();saveOut();saveLocal();setTimeout(()=>{toast(plural(k,'entry').replace('entrys','entries')+' that weren’t saved before are being sent again.');sync().catch(()=>{})},300)}}}catch(x){}return r}}
 
 
@@ -6391,7 +6391,7 @@ function clMoved(e){if(!e||!e.gw)return false;const c=e.created||0;return (byBoo
   if(L.length===1&&L[0].type==='wo'&&L[0].x&&L[0].x.wo&&L[0].x.wo.po&&L[0].x.wo.po!==entryOwner(L[0])&&SV.user){const e=L[0];if(drOpenOf(e))return drOpen({v:'wait',e});return drOpen({v:'ask',e,kind:'delete'})}}catch(x){}return d0.call(this,ids,...rest)}}
 
 
-{const s0=saveEntry;saveEntry=async function(){try{if(ED&&!ED.id&&!PCHG){const d={type:ED.type,ext:!!ED.ext,party:($('#eParty')||{}).value?$('#eParty').value.trim():'',book:ED.book||S.cur,x:{}},who=d.party&&pcGone(d);
+{const s0=saveEntry;saveEntry=async function(){try{if(ED&&(!ED.id||heldMap().has(ED.id)&&!(S.entries.get(ED.id)||{}).srv)&&!PCHG&&!PCN){const d={type:ED.type,ext:!!ED.ext,party:($('#eParty')||{}).value?$('#eParty').value.trim():'',book:ED.book||S.cur,x:{}},who=d.party&&pcGone(d);
   if(who){const b=S.books.get(d.book);if(ownerOf(b)!==myId()){$('#eErr').textContent='This is '+who+'’s money, and '+who+' has left the business or has no login. Only the business’s creator can enter it, with a note.';return}
     const r=await ask({title:'Why is '+who+'’s money entered?',text:who+' has left the business or has no login, so the entry is kept with your note, for every partner to see.',input:'',ok:'Save with the note'});if(!r)return;if(!String(r.v||'').trim()){$('#eErr').textContent='Write a note first.';return}
     PCHG={id:'*new',party:d.party,note:String(r.v).trim().slice(0,200)};try{return await s0.apply(this,arguments)}finally{PCHG=null}}}}catch(x){}return s0.apply(this,arguments)}}
@@ -6417,7 +6417,7 @@ function woPartner(l){if(!l||!l.ext||l.type!=='lr')return '';const u=pcUser(l),b
 let PCU=null;
 function ptList(b){const z=b&&bizOf(b);if(!z)return [];const ow=ownerOf(b),L=[[ow,ow===myId()?(SV.user&&SV.user.name||''):nameOf(ow)]].concat(bizPartnersOf(z).map(m=>[m.member_id,whoName(m)]));return L.filter(x=>x[0]&&x[1])}
 {const s0=saveEntry;saveEntry=async function(){try{if(ED&&!PCU&&(['cp','wd'].includes(ED.type)||['lr','rp'].includes(ED.type)&&ED.ext)&&$('#eParty')){const b=S.books.get(ED.book||S.cur),t=$('#eParty').value.trim(),k=pk0(t),L=ptList(b);
-  if(k&&L.length&&!L.some(x=>pk0(x[1])===k)){const c=L.filter(x=>{const n=pk0(x[1]);return n.split(/\s+/)[0]===k||n.startsWith(k+' ')});
+  if(k&&L.length&&!L.some(x=>pk0(x[1])===k)&&!pcAccOf(bizOf(b),k)&&!(ED.id&&((S.entries.get(ED.id)||{}).x||{}).pu)){const c=L.filter(x=>{const n=pk0(x[1]);return n.split(/\s+/)[0]===k||n.startsWith(k+' ')});
     if(c.length){const r=c.length===1?await ask({title:'Is this '+c[0][1]+'?',text:c[0][1]+' is a partner in '+bizOf(b).name+'. Partners are kept by their account, so the entry is shown to '+c[0][1]+'.',ok:'Yes, '+c[0][1],alt:'No, someone else'})
         :await ask({title:'Which partner is '+t+'?',text:'Partners are kept by their account, so pick one.',select:c.map(x=>({v:x[0],t:x[1]})),ok:'Pick',alt:'Someone else'});
       if(!r)return;if(r.b==='ok'){const u=c.length===1?c[0][0]:(r.s||c[0][0]),nm=(c.find(x=>x[0]===u)||c[0])[1];$('#eParty').value=nm;PCU={party:nm,u};try{return await s0.apply(this,arguments)}finally{PCU=null}}}}}}catch(x){}return s0.apply(this,arguments)}}
@@ -6483,6 +6483,35 @@ async function tcWho(book){const P=tcPeople(book);if(P.length<2)return null;
   if(!x.u){if(ownerOf(book)!==myId()){toast(x.n+' has no login, so only the business’s creator can record their tax, with a note.');return false}
     const q=await ask({title:'Why is '+x.n+'’s tax recorded?',text:x.n+' has no login, so it is kept with your note, for every partner to see.',input:'',ok:'Save with the note'});if(!q)return false;const n=String(q.v||'').trim();if(!n){toast('Write a note first.');return false}return {...x,note:n.slice(0,200)}}
   return x}
+
+
+/* round 7, 206 and 207: the account behind a name, from the ratio lines and from entries the server has linked to an account */
+function pcAccOf(z,nm){if(!z||!nm)return '';const o=(S.settings.prt||{})[zBid(z)]||{};
+  for(const r of (o.R||[]).slice().reverse())for(const q of (r.p||[]))if(q.u&&pk0(q.n)===nm)return q.u;
+  const ids=new Set(bizBooks(z.id).map(b=>b.id));for(const e of S.entries.values())if(ids.has(e.book)&&e.x&&e.x.pu&&!e.deleted&&pk0(e.party)===nm)return e.x.pu;return ''}
+const pcTw=e=>e&&e.type==='tc'&&e.x&&e.x.tw==='p'?{...e,type:'wd'}:e;
+{const u0=pcUser;pcUser=function(e){e=pcTw(e);const u=u0(e);if(u||!e)return u;if(!(e.type==='cp'||e.type==='wd'||(e.type==='lr'||e.type==='rp')&&e.ext))return '';const b=S.books.get(e.book);return pcAccOf(b&&bizOf(b),pk0(e.party))}}
+{const g0=pcGone;pcGone=function(e){return g0(pcTw(e))}}
+
+
+/* round 7, 204: the money of a partner who left or has no login is entered, changed or deleted only by the business's creator, with a note.
+   Pay out profit, the loan and repayment window, Bring in the money and deleting ask for that note once, before anything is saved,
+   and it goes on each of those entries. Closing a book needs none: the server lets a closing through. */
+var PCN=null;
+function pcWho(list){const W=[];for(const c of list||[])for(const e of [c&&c.o,c&&c.n]){if(!e)continue;const w=pcGone(e);if(w&&!W.includes(w))W.push(w)}return W}
+async function pcWith(list,fn){const W=pcWho(list);if(!W.length||PCN||PCHG)return fn();
+  const e=(list.find(c=>c&&(c.n||c.o))||{}),b=S.books.get((e.n||e.o||{}).book),who=W.join(' and '),pl=W.length>1;
+  if(b&&ownerOf(b)!==myId()){await ask({title:'Only the business’s creator can do this',text:'This is '+who+'’s money, and '+who+(pl?' have':' has')+' left the business or '+(pl?'have':'has')+' no login. Only the business’s creator can enter or change it, with a note. Nothing was saved.',ok:'OK',info:true});return false}
+  const r=await ask({title:'Why does '+who+'’s money change?',text:who+(pl?' have':' has')+' left the business or '+(pl?'have':'has')+' no login, so this is kept with your note, for every partner to see.',input:'',ok:'Save with the note'});if(!r)return false;
+  const v=String(r.v||'').trim();if(!v){toast('Write a note first. Nothing was saved.');return false}
+  PCN={note:v.slice(0,200),at:Date.now()};try{const x=await fn();return x===undefined?true:x}finally{PCN=null}}
+{const p0=store.putEntry.bind(store);store.putEntry=function(n){if(PCN&&n&&!PCHG){const o=S.entries.get(n.id);if(pcGone(n)||(o&&pcGone(o))){const x={...(n.x||{}),chg:PCN.note,chgAt:PCN.at};if(!x.pu){const u=pcUser(n)||pcLeftU(n);if(u)x.pu=u}n={...n,x}}}return p0(n)}}
+{const d0=store.delEntry.bind(store);store.delEntry=function(id){const o=PCN&&S.entries.get(id);if(o&&pcGone(o))S.entries.set(id,{...o,x:{...(o.x||{}),chg:PCN.note,chgAt:PCN.at}});return d0(id)}}
+{const d0=delEntries;delEntries=async function(ids,...a){const L=(ids||[]).map(id=>S.entries.get(id)).filter(Boolean).map(o=>({o,n:null}));if(PCN||PCHG||!pcWho(L).length)return d0.call(this,ids,...a);let r;const g=await pcWith(L,async()=>{r=await d0.call(this,ids,...a)});return g===false?undefined:r}}
+
+
+/* round 7, 205: GST received in this book on this phone that the server's figures don't have yet */
+function gkNew(b,d){const at=G52().at||0;let g=0;for(const e of byBook().get(b.id)||[])if(!e.deleted&&!e.cx&&e.type==='in'&&e.tx&&e.tx.g>0&&e.date<=d&&((+e.created||0)>at||SV.out['e:'+e.id]))g+=+e.tx.g;return r2(g)}
 
 /* ---------- website: tip, back swipe, keyboard, offline copy ---------- */
 if(WEB){
