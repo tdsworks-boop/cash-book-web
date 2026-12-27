@@ -5828,6 +5828,10 @@ const v00=n=>{if(!VSm())return;const W=document.createTreeWalker(n,NodeFilter.SH
 new MutationObserver(M=>{if(!VSm())return;for(const m of M){if(m.type==='characterData'){if(m.target.parentElement)v00(m.target.parentElement)}else for(const x of m.addedNodes)if(x.nodeType===1)v00(x);else if(x.nodeType===3&&x.parentElement)v00(x.parentElement)}}).observe(document.body,{subtree:true,childList:true,characterData:true});
 setTimeout(()=>v00(document.body),0);
 
+
+/* the message box stays clear of the Cash in and Cash out buttons, whatever their height */
+{const t0=toast;toast=function(){const r=t0.apply(this,arguments);try{const t=$('.toast'),bar=[...document.querySelectorAll('#addIn,#cIn')].map(x=>x.getBoundingClientRect()).find(x=>x.height>0&&x.top<innerHeight);if(t&&bar){t.style.bottom='';const tb=t.getBoundingClientRect();if(tb.bottom>bar.top-8)t.style.bottom=(innerHeight-bar.top+8)+'px'}}catch(e){}return r}}
+
 /* ---------- website: tip, back swipe, keyboard, offline copy ---------- */
 if(WEB){
   document.addEventListener('click',ev=>{const b=ev.target.closest('[data-hometip]');if(!b)return;try{localStorage.setItem('cb.homeTip','1')}catch(e){}setNote();
