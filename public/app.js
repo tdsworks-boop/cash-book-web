@@ -8802,6 +8802,10 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest('[data-r1
     else if(to)await h3PutRow(sc,it,{pbook:[...(it.pbook||[]).filter(x=>x.f<cur),{f:cur,b:to}]});else await h3PutRow(sc,it,{end_:cur})}catch(e){toast(h3Err(e))}}
   return r}}
 
+
+/* ---------- 1.53 join: E's bill check reads F's Filed marks ---------- */
+function gstFiled153(z,ym){try{if(typeof txMark!=='function')return null;const m=txMark(z,'gstr3b',ym);return m&&m.st==='filed'?m:null}catch(e){return null}}
+
 /* ---------- website: tip, back swipe, keyboard, offline copy ---------- */
 if(WEB){
   document.addEventListener('click',ev=>{const b=ev.target.closest('[data-hometip]');if(!b)return;try{localStorage.setItem('cb.homeTip','1')}catch(e){}setNote();
