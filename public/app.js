@@ -9680,6 +9680,12 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest('[data-ra
   if(o&&z&&MGR153.includes(role153(z))&&o.by&&o.by!==myId()&&o.att&&typeof ED.att!=='undefined'&&ED.att!==o.att){const m=$('#eErr');if(m)m.textContent='A manager adds a photo where there is none. Ask '+(nameOf(o.by)||'the person who made it')+' or a partner to replace or remove this one. Nothing was saved.';return}}}catch(x){}
   return s0.apply(this,arguments)}}
 
+/* r5 647: a role learned or changed: everything is fetched again from the server */
+{const r0=roleChanged153;roleChanged153=function(c){try{if(!MGR153.includes(c.role)){const bs=new Set(bizBooks(shKey(c.o,c.b)).map(b=>b.id));
+    for(const [id,e] of [...S.entries])if(bs.has(e.book)&&e.by!==myId()&&(isCap(e.type)||e.type==='wd'||e.type==='cv'||e.type==='tc'))S.entries.delete(id)}}catch(e){}
+  const r=r0.apply(this,arguments);SV.full153=1;try{localStorage.setItem(uk('full153'),'1')}catch(e){}try{saveLocal()}catch(e){}SV.again=true;soon(1200);return r}}
+{const s0=sync;sync=async function(manual){try{if(SV.user&&SV.sb&&!SV.busy&&!SV.pause&&navigator.onLine&&(SV.full153||localStorage.getItem(uk('full153')))){
+    SV.full153=0;localStorage.removeItem(uk('full153'));SV.cursor='';saveOut()}}catch(e){}return s0.apply(this,arguments)}}
 /* ---------- website: tip, back swipe, keyboard, offline copy ---------- */
 if(WEB){
   document.addEventListener('click',ev=>{const b=ev.target.closest('[data-hometip]');if(!b)return;try{localStorage.setItem('cb.homeTip','1')}catch(e){}setNote();
