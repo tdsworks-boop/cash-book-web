@@ -26,6 +26,7 @@ Only the landing page, at `https://www.rezgari.in/`. The app, sign-in, reset lin
 - `public/index.html` keeps its own `noindex` line. `tools/port-from-app.mjs` writes it.
 - `public/robots.txt` lets crawlers read everything. Don't hide pages there: a crawler that can't read a page can't see its `noindex`, and may list its address anyway.
 - `public/sitemap.xml` names only the front address.
+- `public/googled7a393818289fd95.html` is Google Search Console's proof that the site is the owner's. Keep it in every release, with its name and its one line unchanged: Google checks it again from time to time.
 
 ## Bring over a new app version
 
