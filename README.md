@@ -16,7 +16,16 @@ The Cash Book app as a website, made for Safari on iPhone. People sign in with t
 - `vercel.json` uses `routes`, because a file at `/` can't be replaced any other way. Don't add `headers` or `rewrites` beside them: Vercel refuses the mix.
 - `manifest.webmanifest` still starts at `/`. Don't change its `id`, `scope` or `start_url`, or icons people already have would count as another app.
 - The landing page is written by hand in `public/welcome.html` and `public/welcome/`. Names and amounts on it are samples. Nothing typed there is saved or sent.
-- The whole site still asks search engines not to list it: `X-Robots-Tag` in `vercel.json`, and the `robots` line in `welcome.html`.
+
+## What Google may list
+
+Only the landing page, at `https://www.rezgari.in/`. The app, sign-in, reset links and everything else stay unlisted. Keep it so with each release:
+
+- `vercel.json` sends `X-Robots-Tag: noindex` for every path except `/`, `/welcome` and `/welcome.html`, and for `/?reset=…`. Never put it back in the first route, which covers every path: the landing page would drop out of Google.
+- `public/welcome.html` has no `robots` line. Its `canonical` line names `https://www.rezgari.in/`, so `/welcome` and the vercel.app address count as copies of that one page.
+- `public/index.html` keeps its own `noindex` line. `tools/port-from-app.mjs` writes it.
+- `public/robots.txt` lets crawlers read everything. Don't hide pages there: a crawler that can't read a page can't see its `noindex`, and may list its address anyway.
+- `public/sitemap.xml` names only the front address.
 
 ## Bring over a new app version
 
