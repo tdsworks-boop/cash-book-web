@@ -1,2 +1,6 @@
+# Crawlers may read every page, because a page's "noindex" works only if they can see it.
+# Only the landing page has no noindex. See the README, "What Google may list".
 User-agent: *
-Disallow: /
+Allow: /
+
+Sitemap: https://www.rezgari.in/sitemap.xml
