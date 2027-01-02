@@ -46,9 +46,10 @@ small{font-size:16px;font-weight:500;line-height:1.45}
 /* opening: the logo at page size. Phone: coin above, book below */
 .opening{overflow:hidden;padding-bottom:28px}
 .coin{position:relative;overflow:hidden;margin-bottom:12px;padding:160px 24px 28px;isolation:isolate}
-.coin::before,.coin::after{content:"";position:absolute;z-index:-1;left:50%;top:100%;border-radius:50%;translate:-50% -50%}
-.coin::after{--d:max(824px,211vw);width:var(--d);height:var(--d);background:var(--leaf)}
-.coin::before{--d:max(1280px,328vw);width:var(--d);height:var(--d);background:radial-gradient(closest-side,transparent calc(78.1% - .5px),var(--leaf) 78.1%)}
+/* both circles hang from their own top, so the white ring keeps its place however the text wraps; wider phones get a flatter arch */
+.coin::before,.coin::after{content:"";position:absolute;z-index:-1;left:50%;border-radius:50%;translate:-50% 0}
+.coin::after{--d:max(824px,488.6vw - 1082px);top:108px;width:var(--d);height:var(--d);background:var(--leaf)}
+.coin::before{--d:max(1280px,488.6vw - 626px);top:-120px;width:var(--d);height:var(--d);background:radial-gradient(closest-side,transparent calc(100% - 140.5px),var(--leaf) calc(100% - 140px))}
 .offer{max-width:560px;margin-inline:auto;display:grid;gap:18px}
 .offer .btn{width:100%}
 .offer .act p{display:none}
@@ -244,7 +245,6 @@ footer p{font-size:16px;font-weight:500;color:var(--dim)}
 /* tablet: the same column as the rest of the page, and a wide, flat arch so the text stays on the coin */
 @media(min-width:600px) and (max-width:959px){
   .coin{padding:212px var(--gap) 48px}
-  .coin::before,.coin::after{translate:-50% 0}
   .coin::after{--d:1800px;top:96px}
   .coin::before{--d:2600px;top:-340px;background:radial-gradient(closest-side,transparent calc(72.3% - .5px),var(--leaf) 72.3%)}
   .offer{max-width:none;gap:22px}
