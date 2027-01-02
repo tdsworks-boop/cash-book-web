@@ -19,6 +19,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#F1F9F3">
 <script>try{var cbT=localStorage.getItem('cb.theme');if(cbT==='light'||cbT==='dark')document.documentElement.dataset.theme=cbT}catch(e){}</script>
+<script src="/welcome/door.js" data-app></script>
 <title>Rezgari</title>
 <style>
 @font-face{font-family:Figtree;font-weight:300 900;font-display:swap;src:url(/fonts/figtree-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
@@ -1059,6 +1060,7 @@ dialog{overscroll-behavior:contain}
 #pvB:has(.pvt){grid-auto-rows:max-content}
 .steps{margin:0 0 10px;padding-left:22px;display:grid;gap:8px;font-size:15px}
 </style>
+<link rel="stylesheet" href="/signin/signin.css">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -1455,6 +1457,7 @@ dialog{overscroll-behavior:contain}
 <div id="printArea" aria-hidden="true"></div>
 <input type="file" id="rFile" accept=".rezgari,.json,application/json" hidden>
 
+<script src="/signin/signin.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

@@ -11846,6 +11846,10 @@ async function bpPull(){if(!SV.user||!SV.sb)return;if(typeof on154==='function'&
    for(const q of [...S.entries.values()])if(q.id!==id&&lk(q)===l){BPF=1;try{await d0.call(this,q.id)}finally{BPF=0}}return r}}
 
 const H=window.claude&&window.claude.hot;
+/* ---------- website: the sign-in page in public/signin/ ---------- */
+if(WEB&&window.rezgariSignIn)window.rezgariSignIn({S,SV,DEV,draw:()=>drawSettings(),
+  onDraw:f=>{const d0=drawSettings;drawSettings=function(){return f(()=>d0.apply(this,arguments))}},
+  onOut:f=>{const o0=signOut;signOut=async function(){return f(()=>o0.apply(this,arguments))}}});
 if(H&&H.snapshot)H.snapshot(()=>({d:$('#ed').open?readForm():null}));
 if(H&&H.ready)H.ready(boot);else boot(H&&H.data||{});
 }

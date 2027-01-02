@@ -66,6 +66,12 @@ dialog{overscroll-behavior:contain}
 .steps{margin:0 0 10px;padding-left:22px;display:grid;gap:8px;font-size:15px}
 </style>`, 'style end');
 
+/* ---- the website's own sign-in page (public/signin/), decided before anything shows ---- */
+sub('<title>Rezgari</title>', `<script src="/welcome/door.js" data-app></script>
+<title>Rezgari</title>`, 'title');
+sub('</head>', `<link rel="stylesheet" href="/signin/signin.css">
+</head>`, 'head end');
+
 /* ---- which shell are we in ---- */
 sub(`APP=!!(AND||DESK),DEV=DESK?'computer':'phone';`,
 `WEB=!AND&&!DESK&&!(window.claude&&window.claude.use),APP=!!(AND||DESK||WEB),
@@ -154,12 +160,18 @@ if(WEB){
 
 /* ---------- boot ---------- */`, 'extras');
 
+sub(`if(H&&H.snapshot)H.snapshot(()=>({d:$('#ed').open?readForm():null}));`, `/* ---------- website: the sign-in page in public/signin/ ---------- */
+if(WEB&&window.rezgariSignIn)window.rezgariSignIn({S,SV,DEV,draw:()=>drawSettings(),
+  onDraw:f=>{const d0=drawSettings;drawSettings=function(){return f(()=>d0.apply(this,arguments))}},
+  onOut:f=>{const o0=signOut;signOut=async function(){return f(()=>o0.apply(this,arguments))}}});
+if(H&&H.snapshot)H.snapshot(()=>({d:$('#ed').open?readForm():null}));`, 'sign-in page');
+
 if (bad) { console.error(`${bad} change(s) no longer fit this app version. Nothing was written.`); process.exit(1); }
 
 /* ---- the script goes in its own file, so the site can forbid inline scripts ---- */
 const a = h.indexOf('<script>\n'), b = h.lastIndexOf('</script>');
 const js = h.slice(a + 9, b);
-h = h.slice(0, a) + `<script src="/app.js"></script>` + h.slice(b + 9);
+h = h.slice(0, a) + `<script src="/signin/signin.js"></script>\n<script src="/app.js"></script>` + h.slice(b + 9);
 writeFileSync(pub + 'index.html', h);
 writeFileSync(pub + 'app.js', js);
 console.log(`Website ${VERSION} written: index.html ${h.length} bytes, app.js ${js.length} bytes`);
