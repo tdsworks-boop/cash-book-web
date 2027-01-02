@@ -4,18 +4,51 @@
   "buildCommand": "",
   "installCommand": "",
   "outputDirectory": "public",
-  "headers": [
+  "routes": [
     {
-      "source": "/(.*)",
-      "headers": [
-        {"key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' https://cprwkmafopijplolaenl.supabase.co wss://cprwkmafopijplolaenl.supabase.co; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"},
-        {"key": "X-Content-Type-Options", "value": "nosniff"},
-        {"key": "Referrer-Policy", "value": "no-referrer"},
-        {"key": "Permissions-Policy", "value": "camera=(self), microphone=(), geolocation=()"},
-        {"key": "X-Robots-Tag", "value": "noindex"}
-      ]
+      "src": "/(.*)",
+      "headers": {
+        "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' https://cprwkmafopijplolaenl.supabase.co wss://cprwkmafopijplolaenl.supabase.co; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+        "Permissions-Policy": "camera=(self), microphone=(), geolocation=()",
+        "X-Robots-Tag": "noindex"
+      },
+      "continue": true
     },
-    {"source": "/sw.js", "headers": [{"key": "Cache-Control", "value": "no-cache"}]},
-    {"source": "/gst-rates.json", "headers": [{"key": "Access-Control-Allow-Origin", "value": "*"}, {"key": "Cache-Control", "value": "public, max-age=300"}, {"key": "Content-Type", "value": "application/json; charset=utf-8"}]}
+    {
+      "src": "/sw\\.js",
+      "headers": {
+        "Cache-Control": "no-cache"
+      },
+      "continue": true
+    },
+    {
+      "src": "/gst-rates\\.json",
+      "headers": {
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "public, max-age=300",
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "continue": true
+    },
+    {
+      "src": "/(?:welcome/?)?",
+      "dest": "/welcome.html"
+    },
+    {
+      "src": "/app/",
+      "status": 308,
+      "headers": {
+        "Location": "/app"
+      }
+    },
+    {
+      "src": "/app",
+      "dest": "/index.html"
+    },
+    {
+      "handle": "filesystem"
+    }
   ]
 }
