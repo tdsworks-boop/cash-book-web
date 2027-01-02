@@ -47,7 +47,14 @@
       "continue": true
     },
     {
-      "src": "/(?:welcome/?)?",
+      "src": "/welcome(?:/|\\.html)?",
+      "status": 308,
+      "headers": {
+        "Location": "/"
+      }
+    },
+    {
+      "src": "/",
       "dest": "/welcome.html"
     },
     {

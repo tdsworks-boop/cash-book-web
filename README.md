@@ -9,20 +9,28 @@ The Cash Book app as a website, made for Safari on iPhone. People sign in with t
 
 ## Landing page and the app's address
 
-- `/` is the front door. Visitors see the landing page (`public/welcome.html`). People who already use Rezgari in that browser go straight to the app, and so do home screen icons and links from Rezgari's emails.
-- `/app` is the app. `/welcome` always shows the landing page, for everyone.
-- `public/welcome/door.js` decides who goes where at `/`. It looks for a signed-in account or books kept in the browser. If a release renames the browser's `cb.auth`, `cb.lastUser`, `cb.u.…` or `cb.local.v1`, change it there too. If Rezgari's emails start using another kind of link, add it there too.
-- `public/sw.js` keeps the app for use without internet under `/app`, and never keeps the landing page. Raise the number in `CACHE` with each release, as before.
+- `/` is the front door. Visitors see the landing page (`public/welcome.html`). So does anyone who has signed out, also in a browser that has used the app. People who are signed in go straight to the app, and so do browsers with books made without an account or changes not yet sent, home screen icons, and links from Rezgari's emails. Without internet, `/` is always the app, where it has been opened before.
+- `/app` is the app. Someone signed out, with nothing in the browser, sees the sign-in page there, never an empty "Your businesses".
+- `/welcome` is no longer an address of its own: it sends people to `/`.
+- `public/welcome/door.js` decides who goes where at `/`. It looks for a signed-in account (`cb.auth`), books made without one (`cb.local.v1`), and, for an account kept in the browser (`cb.u.…`), its lists of things not yet sent (`cb.out.…`, `cb.held.…` and the others named there). If a release renames one of these or adds another such list, change it there too. If Rezgari's emails start using another kind of link, add it there too.
+- `public/sw.js` keeps the app for use without internet under `/app`, and never keeps the landing page. `/` is asked from the network each time, so that `door.js` can decide. Only `/app` itself is saved as the app, so opening a plain file such as `/robots.txt` can't take its place. Raise the number in `CACHE` with each release, as before.
 - `vercel.json` uses `routes`, because a file at `/` can't be replaced any other way. Don't add `headers` or `rewrites` beside them: Vercel refuses the mix.
 - `manifest.webmanifest` still starts at `/`. Don't change its `id`, `scope` or `start_url`, or icons people already have would count as another app.
 - The landing page is written by hand in `public/welcome.html` and `public/welcome/`. Names and amounts on it are samples. Nothing typed there is saved or sent.
+
+## The sign-in page
+
+- `public/signin/` shows the app's own Account form as a full page with **Sign in** and **Create account**. It holds no sign-in code: fields, checks, messages, "Forgot password?" and the confirmation email all stay in `app.js`. When phone number sign-in replaces the email form there, this page shows the new form. Its text in `signin.js` (`words`) and the field ids it keeps typed text for (`auN`, `auE`, `auP`) need a look then.
+- `app.js` calls it once, just before it starts, and hands over the few things it uses. `tools/port-from-app.mjs` adds that call and the three lines in `index.html`. Don't add them by hand.
+- It steps aside when someone signs in, or when books made without an account are in the browser. Those open as before, with the app's own sign-in window over them. Signing out ends on the landing page.
+- **For the Android, Windows and iPhone apps, still to do with their next version:** signed out with nothing on the device, open on Sign in and Create account as a full page instead of an empty "Your businesses"; stay on that page after signing out (the apps have no landing page); keep opening books made without an account, and entries not yet sent, as now. Once the shared app source does this itself, take `public/signin/` and its lines in the port tool out.
 
 ## What Google may list
 
 Only the landing page, at `https://www.rezgari.in/`. The app, sign-in, reset links and everything else stay unlisted. Keep it so with each release:
 
-- `vercel.json` sends `X-Robots-Tag: noindex` for every path except `/`, `/welcome` and `/welcome.html`, and for `/?reset=…`. Never put it back in the first route, which covers every path: the landing page would drop out of Google.
-- `public/welcome.html` has no `robots` line. Its `canonical` line names `https://www.rezgari.in/`, so `/welcome` and the vercel.app address count as copies of that one page.
+- `vercel.json` sends `X-Robots-Tag: noindex` for every path except `/` (and `/welcome`, which only sends people there), and for `/?reset=…`. Never put it back in the first route, which covers every path: the landing page would drop out of Google.
+- `public/welcome.html` has no `robots` line. Its `canonical` line names `https://www.rezgari.in/`, so the vercel.app address counts as a copy of that one page.
 - `public/index.html` keeps its own `noindex` line. `tools/port-from-app.mjs` writes it.
 - `public/robots.txt` lets crawlers read everything. Don't hide pages there: a crawler that can't read a page can't see its `noindex`, and may list its address anyway.
 - `public/sitemap.xml` names only the front address.
